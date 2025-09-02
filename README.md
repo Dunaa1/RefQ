@@ -18,16 +18,15 @@ Our mission is to make pet adoption, boarding, and rescue **easier, safer, and f
 
 ---
 
-## 📱 Platforms
+## Platforms
 
-Refq is being developed as an ** android mobile app** with a user-friendly interface.  
+Refq is being developed as an **android mobile app** with a user-friendly interface.  
 
 ---
 
-## 🛠️ Tech Stack
+##  Tech Stack
 
 - **Frontend**: Flutter  
-- **Backend**: Node.js / Express  
 - **Database**: Firebase  
 - **Payment Integration**: Stripe 
 - **Maps & Geolocation**: Google Maps API
