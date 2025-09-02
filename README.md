@@ -11,8 +11,8 @@ Our mission is to make pet adoption, boarding, and rescue **easier, safer, and f
 -  **Boarding Services**: Connect with nearby boarding providers for safe pet care.  
 -  **In-App Payments**: Secure and seamless payments for boarding services.  
 -  **Interactive Map**:  
-  - Shows locations of injured pets.  
-  - Displays nearby boarding providers.  
+     - Shows locations of injured pets.  
+     - Displays nearby boarding providers.  
 - **Real-Time Alerts**: Sends notifications to volunteers to help injured animals immediately.  
 - **Community-Driven**: Designed to connect pet lovers, volunteers, and service providers.  
 
