@@ -31,7 +31,7 @@ class WelcomePage extends StatelessWidget {
                     },));
                 },
                   style: FilledButton.styleFrom(
-                    backgroundColor: Colors.teal,
+                    backgroundColor: Colors.white,
                     minimumSize: Size(double.infinity, 40),
                   ),
                   child: Text("Get started"),),

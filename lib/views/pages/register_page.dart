@@ -1,4 +1,4 @@
-import 'package:another_try/data/notifier.dart';
+import 'package:refq_app/data/notifier.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:email_validator/email_validator.dart';
