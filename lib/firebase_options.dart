@@ -2,6 +2,8 @@
 // ignore_for_file: type=lint
 import 'package:firebase_core/firebase_core.dart' show FirebaseOptions;
 import 'package:flutter/foundation.dart'
+
+
     show defaultTargetPlatform, kIsWeb, TargetPlatform;
 
 /// Default [FirebaseOptions] for use with your Firebase apps.
@@ -40,49 +42,49 @@ class DefaultFirebaseOptions {
     }
   }
 
-  static const FirebaseOptions web = FirebaseOptions(
+  static final FirebaseOptions web = FirebaseOptions(
     apiKey: 'AIzaSyDRcUjdizFymbiroFipJOHvijcD7OFpPCI',
     appId: '1:77872014989:web:ce0358eff10df2b7dee4c4',
     messagingSenderId: '77872014989',
     projectId: 'refq-e43ce',
     authDomain: 'refq-e43ce.firebaseapp.com',
-    storageBucket: 'refq-e43ce.firebasestorage.app',
+    storageBucket: 'refq-e43ce.appspot.com',
     measurementId: 'G-MXC0W4X0KK',
   );
 
-  static const FirebaseOptions android = FirebaseOptions(
+  static final FirebaseOptions android = FirebaseOptions(
     apiKey: 'AIzaSyCfCun-2ZUE3i9vw51L-51bwbJt46jbifk',
     appId: '1:77872014989:android:b4a3775487a745bbdee4c4',
     messagingSenderId: '77872014989',
     projectId: 'refq-e43ce',
-    storageBucket: 'refq-e43ce.firebasestorage.app',
+    storageBucket: 'refq-e43ce.appspot.com',
   );
 
-  static const FirebaseOptions ios = FirebaseOptions(
+  static final FirebaseOptions ios = FirebaseOptions(
     apiKey: 'AIzaSyARXQL6OvVSk-L7BSKOOfDEZ8DuxbNcFwU',
     appId: '1:77872014989:ios:88dea95ddb084bd0dee4c4',
     messagingSenderId: '77872014989',
     projectId: 'refq-e43ce',
-    storageBucket: 'refq-e43ce.firebasestorage.app',
+    storageBucket: 'refq-e43ce.appspot.com',
     iosBundleId: 'com.example.refqApp',
   );
 
-  static const FirebaseOptions macos = FirebaseOptions(
+  static final FirebaseOptions macos = FirebaseOptions(
     apiKey: 'AIzaSyARXQL6OvVSk-L7BSKOOfDEZ8DuxbNcFwU',
     appId: '1:77872014989:ios:88dea95ddb084bd0dee4c4',
     messagingSenderId: '77872014989',
     projectId: 'refq-e43ce',
-    storageBucket: 'refq-e43ce.firebasestorage.app',
+    storageBucket: 'refq-e43ce.appspot.com',
     iosBundleId: 'com.example.refqApp',
   );
 
-  static const FirebaseOptions windows = FirebaseOptions(
+  static final FirebaseOptions windows = FirebaseOptions(
     apiKey: 'AIzaSyDRcUjdizFymbiroFipJOHvijcD7OFpPCI',
     appId: '1:77872014989:web:cd4d085557dc1c75dee4c4',
     messagingSenderId: '77872014989',
     projectId: 'refq-e43ce',
     authDomain: 'refq-e43ce.firebaseapp.com',
-    storageBucket: 'refq-e43ce.firebasestorage.app',
+    storageBucket: 'refq-e43ce.appspot.com',
     measurementId: 'G-VKYTHFS13H',
   );
 
