@@ -5,7 +5,7 @@ import 'package:refq_app/views/pages/add_pet_button.dart'; // update path if nee
 class Adoption_page extends StatelessWidget {
   final FirebaseFirestore _db = FirebaseFirestore.instance;
 
-  // Accept userId from outside
+  // Accept userId from outside ggg
   final String userId;
 
   // Constructor
