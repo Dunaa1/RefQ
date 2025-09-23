@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
-import 'package:refq_app/views/pages/Adoption_page.dart';
+import 'package:refq_app/views/pages/adoption_page.dart';
 
 class SelectPetForAdop extends StatefulWidget {
   final String currentUserId;
@@ -42,11 +42,13 @@ class _SelectPetForAdopState extends State<SelectPetForAdop> {
                   .where('ownerId', isEqualTo: widget.currentUserId)
                   .snapshots(),
               builder: (context, snapshot) {
-                if (!snapshot.hasData)
+                if (!snapshot.hasData) {
                   return Center(child: CircularProgressIndicator());
+                }
                 final docs = snapshot.data!.docs;
-                if (docs.isEmpty)
+                if (docs.isEmpty) {
                   return Center(child: Text('No pets added yet.'));
+                }
 
                 return ListView.builder(
                   itemCount: docs.length,
