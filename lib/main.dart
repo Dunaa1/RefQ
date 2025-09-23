@@ -58,8 +58,8 @@ class _MyAppState extends State<MyApp> {
               brightness: value ? Brightness.dark : Brightness.light,
             ),
           ),
-          // هنا قمنا بتغيير الصفحة من WelcomePage إلى ServicesMenu
-          home: WelcomePage(),
+
+          home: AdoptionPage(userId: "0iG5PFrprvYsXjj5GcHQ"),
         );
       },
     );
