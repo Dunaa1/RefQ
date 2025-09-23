@@ -1,21 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:cached_network_image/cached_network_image.dart';
+import '../../data/theme_colors.dart';
 import 'profile_provider.dart';
 import 'user_model.dart';
-
-// Refq App Colors
-class AppColors {
-  static const Color lightBlue = Color(0xFFAEE1F9);
-  static const Color primaryBlue = Color(0xFF4A90E2);
-  static const Color yellow = Color(0xFFF9D648);
-  static const Color white = Colors.white;
-  static const Color grey = Color(0xFF757575);
-  static const Color darkGrey = Color(0xFF424242);
-  static const Color lightGrey = Color(0xFFF5F5F5);
-  static const Color error = Color(0xFFE74C3C);
-  static const Color success = Color(0xFF27AE60);
-}
 
 /// Profile screen for viewing and editing user profile
 class ProfileScreen extends StatefulWidget {
@@ -52,7 +40,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
           gradient: LinearGradient(
             begin: Alignment.topCenter,
             end: Alignment.bottomCenter,
-            colors: [AppColors.lightBlue, AppColors.white],
+            colors: [ThemeColors.lighterBlue, ThemeColors.white],
           ),
         ),
         child: SafeArea(
@@ -70,7 +58,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
               if (profileProvider.isLoading) {
                 return const Center(
                   child: CircularProgressIndicator(
-                    color: AppColors.primaryBlue,
+                    color: ThemeColors.primaryBlue,
                     strokeWidth: 3,
                   ),
                 );
@@ -113,11 +101,11 @@ class _ProfileScreenState extends State<ProfileScreen> {
         Container(
           padding: const EdgeInsets.all(15),
           decoration: BoxDecoration(
-            color: AppColors.yellow,
+            color: ThemeColors.yellow,
             borderRadius: BorderRadius.circular(15),
             boxShadow: [
               BoxShadow(
-                color: AppColors.yellow.withOpacity(0.4),
+                color: ThemeColors.yellow.withOpacity(0.4),
                 blurRadius: 15,
                 offset: const Offset(0, 8),
               ),
@@ -125,7 +113,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
           ),
           child: const Icon(
             Icons.person,
-            color: AppColors.white,
+            color: ThemeColors.white,
             size: 28,
           ),
         ),
@@ -138,14 +126,14 @@ class _ProfileScreenState extends State<ProfileScreen> {
               style: TextStyle(
                 fontSize: 28,
                 fontWeight: FontWeight.bold,
-                color: AppColors.darkGrey,
+                color: ThemeColors.darkGrey,
               ),
             ),
             Text(
               'إدارة بياناتك الشخصية',
               style: TextStyle(
                 fontSize: 16,
-                color: AppColors.grey,
+                color: ThemeColors.grey,
               ),
             ),
           ],
@@ -158,7 +146,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
   Widget _buildProfileCard(UserModel? user, ProfileProvider provider) {
     return Card(
       elevation: 15,
-      shadowColor: AppColors.primaryBlue.withOpacity(0.3),
+      shadowColor: ThemeColors.primaryBlue.withOpacity(0.3),
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(25)),
       child: Container(
         width: double.infinity,
@@ -169,8 +157,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
             begin: Alignment.topLeft,
             end: Alignment.bottomRight,
             colors: [
-              AppColors.white,
-              AppColors.lightBlue.withOpacity(0.2),
+              ThemeColors.white,
+              ThemeColors.lighterBlue.withOpacity(0.2),
             ],
           ),
         ),
@@ -199,10 +187,10 @@ class _ProfileScreenState extends State<ProfileScreen> {
             height: 150,
             decoration: BoxDecoration(
               shape: BoxShape.circle,
-              border: Border.all(color: AppColors.primaryBlue, width: 5),
+              border: Border.all(color: ThemeColors.primaryBlue, width: 5),
               boxShadow: [
                 BoxShadow(
-                  color: AppColors.primaryBlue.withOpacity(0.4),
+                  color: ThemeColors.primaryBlue.withOpacity(0.4),
                   blurRadius: 25,
                   offset: const Offset(0, 15),
                 ),
@@ -221,12 +209,12 @@ class _ProfileScreenState extends State<ProfileScreen> {
           child: Container(
             padding: const EdgeInsets.all(12),
             decoration: BoxDecoration(
-              color: AppColors.yellow,
+              color: ThemeColors.yellow,
               shape: BoxShape.circle,
-              border: Border.all(color: AppColors.white, width: 4),
+              border: Border.all(color: ThemeColors.white, width: 4),
               boxShadow: [
                 BoxShadow(
-                  color: AppColors.yellow.withOpacity(0.5),
+                  color: ThemeColors.yellow.withOpacity(0.5),
                   blurRadius: 10,
                   offset: const Offset(0, 5),
                 ),
@@ -234,7 +222,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
             ),
             child: const Icon(
               Icons.camera_alt,
-              color: AppColors.white,
+              color: ThemeColors.white,
               size: 20,
             ),
           ),
@@ -250,7 +238,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
               ),
               child: const Center(
                 child: CircularProgressIndicator(
-                  color: AppColors.white,
+                  color: ThemeColors.white,
                   strokeWidth: 4,
                 ),
               ),
@@ -267,29 +255,29 @@ class _ProfileScreenState extends State<ProfileScreen> {
         imageUrl: user!.profileImageUrl!,
         fit: BoxFit.cover,
         placeholder: (context, url) => Container(
-          color: AppColors.lightBlue,
+          color: ThemeColors.lighterBlue,
           child: const Icon(
             Icons.person,
             size: 75,
-            color: AppColors.primaryBlue,
+            color: ThemeColors.primaryBlue,
           ),
         ),
         errorWidget: (context, url, error) => Container(
-          color: AppColors.lightBlue,
+          color: ThemeColors.lighterBlue,
           child: const Icon(
             Icons.person,
             size: 75,
-            color: AppColors.primaryBlue,
+            color: ThemeColors.primaryBlue,
           ),
         ),
       );
     } else {
       return Container(
-        color: AppColors.lightBlue,
+        color: ThemeColors.lighterBlue,
         child: const Icon(
           Icons.person,
           size: 75,
-          color: AppColors.primaryBlue,
+          color: ThemeColors.primaryBlue,
         ),
       );
     }
@@ -306,33 +294,33 @@ class _ProfileScreenState extends State<ProfileScreen> {
             controller: _nameController,
             decoration: InputDecoration(
               labelText: 'الاسم',
-              labelStyle: const TextStyle(color: AppColors.grey),
+              labelStyle: const TextStyle(color: ThemeColors.grey),
               prefixIcon: Container(
                 margin: const EdgeInsets.all(10),
                 decoration: BoxDecoration(
-                  color: AppColors.yellow,
+                  color: ThemeColors.yellow,
                   borderRadius: BorderRadius.circular(10),
                 ),
                 child: const Icon(
                   Icons.person,
-                  color: AppColors.white,
+                  color: ThemeColors.white,
                   size: 22,
                 ),
               ),
               border: OutlineInputBorder(
                 borderRadius: BorderRadius.circular(15),
-                borderSide: const BorderSide(color: AppColors.lightBlue),
+                borderSide: const BorderSide(color: ThemeColors.lighterBlue),
               ),
               focusedBorder: OutlineInputBorder(
                 borderRadius: BorderRadius.circular(15),
-                borderSide: const BorderSide(color: AppColors.primaryBlue, width: 2),
+                borderSide: const BorderSide(color: ThemeColors.primaryBlue, width: 2),
               ),
               errorBorder: OutlineInputBorder(
                 borderRadius: BorderRadius.circular(15),
-                borderSide: const BorderSide(color: AppColors.error),
+                borderSide: const BorderSide(color: ThemeColors.error),
               ),
               filled: true,
-              fillColor: AppColors.white,
+              fillColor: ThemeColors.white,
               contentPadding: const EdgeInsets.symmetric(
                 horizontal: 20,
                 vertical: 20,
@@ -349,32 +337,32 @@ class _ProfileScreenState extends State<ProfileScreen> {
             initialValue: user?.phoneNumber ?? '',
             decoration: InputDecoration(
               labelText: 'رقم الهاتف',
-              labelStyle: const TextStyle(color: AppColors.grey),
+              labelStyle: const TextStyle(color: ThemeColors.grey),
               prefixIcon: Container(
                 margin: const EdgeInsets.all(10),
                 decoration: BoxDecoration(
-                  color: AppColors.grey,
+                  color: ThemeColors.grey,
                   borderRadius: BorderRadius.circular(10),
                 ),
                 child: const Icon(
                   Icons.phone,
-                  color: AppColors.white,
+                  color: ThemeColors.white,
                   size: 22,
                 ),
               ),
               border: OutlineInputBorder(
                 borderRadius: BorderRadius.circular(15),
-                borderSide: const BorderSide(color: AppColors.lightGrey),
+                borderSide: const BorderSide(color: ThemeColors.lightGrey),
               ),
               filled: true,
-              fillColor: AppColors.lightGrey,
+              fillColor: ThemeColors.lightGrey,
               contentPadding: const EdgeInsets.symmetric(
                 horizontal: 20,
                 vertical: 20,
               ),
               suffixIcon: const Icon(
                 Icons.verified,
-                color: AppColors.success,
+                color: ThemeColors.success,
                 size: 24,
               ),
             ),
@@ -398,31 +386,31 @@ class _ProfileScreenState extends State<ProfileScreen> {
       child: ElevatedButton(
         onPressed: provider.isUpdating ? null : () => _handleProfileUpdate(provider),
         style: ElevatedButton.styleFrom(
-          backgroundColor: AppColors.primaryBlue,
+          backgroundColor: ThemeColors.primaryBlue,
           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
           elevation: 10,
-          shadowColor: AppColors.primaryBlue.withOpacity(0.5),
+          shadowColor: ThemeColors.primaryBlue.withOpacity(0.5),
         ),
         child: provider.isUpdating
             ? const SizedBox(
           width: 28,
           height: 28,
           child: CircularProgressIndicator(
-            color: AppColors.white,
+            color: ThemeColors.white,
             strokeWidth: 3,
           ),
         )
             : const Row(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            Icon(Icons.save, color: AppColors.white, size: 24),
+            Icon(Icons.save, color: ThemeColors.white, size: 24),
             SizedBox(width: 15),
             Text(
               'تحديث الملف الشخصي',
               style: TextStyle(
                 fontSize: 18,
                 fontWeight: FontWeight.bold,
-                color: AppColors.white,
+                color: ThemeColors.white,
               ),
             ),
           ],
@@ -439,20 +427,20 @@ class _ProfileScreenState extends State<ProfileScreen> {
       child: OutlinedButton(
         onPressed: () => _showSignOutDialog(provider),
         style: OutlinedButton.styleFrom(
-          side: const BorderSide(color: AppColors.error, width: 3),
+          side: const BorderSide(color: ThemeColors.error, width: 3),
           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
         ),
         child: const Row(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            Icon(Icons.logout, color: AppColors.error, size: 24),
+            Icon(Icons.logout, color: ThemeColors.error, size: 24),
             SizedBox(width: 15),
             Text(
               'تسجيل الخروج',
               style: TextStyle(
                 fontSize: 18,
                 fontWeight: FontWeight.bold,
-                color: AppColors.error,
+                color: ThemeColors.error,
               ),
             ),
           ],
@@ -490,21 +478,21 @@ class _ProfileScreenState extends State<ProfileScreen> {
         title: const Text(
           'تسجيل الخروج',
           style: TextStyle(
-            color: AppColors.darkGrey,
+            color: ThemeColors.darkGrey,
             fontWeight: FontWeight.bold,
             fontSize: 20,
           ),
         ),
         content: const Text(
           'هل أنت متأكد من تسجيل الخروج من التطبيق؟',
-          style: TextStyle(color: AppColors.grey, fontSize: 16),
+          style: TextStyle(color: ThemeColors.grey, fontSize: 16),
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.of(context).pop(),
             child: const Text(
               'إلغاء',
-              style: TextStyle(color: AppColors.grey, fontSize: 16),
+              style: TextStyle(color: ThemeColors.grey, fontSize: 16),
             ),
           ),
           ElevatedButton(
@@ -513,12 +501,12 @@ class _ProfileScreenState extends State<ProfileScreen> {
               provider.signOut();
             },
             style: ElevatedButton.styleFrom(
-              backgroundColor: AppColors.error,
+              backgroundColor: ThemeColors.error,
               shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
             ),
             child: const Text(
               'تسجيل الخروج',
-              style: TextStyle(color: AppColors.white, fontSize: 16),
+              style: TextStyle(color: ThemeColors.white, fontSize: 16),
             ),
           ),
         ],
@@ -532,9 +520,9 @@ class _ProfileScreenState extends State<ProfileScreen> {
       SnackBar(
         content: Text(
           message,
-          style: const TextStyle(color: AppColors.white, fontSize: 16),
+          style: const TextStyle(color: ThemeColors.white, fontSize: 16),
         ),
-        backgroundColor: isError ? AppColors.error : AppColors.success,
+        backgroundColor: isError ? ThemeColors.error : ThemeColors.success,
         behavior: SnackBarBehavior.floating,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
         margin: const EdgeInsets.all(20),

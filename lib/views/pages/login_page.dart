@@ -1,7 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:firebase_auth/firebase_auth.dart';
+import '../../data/theme_colors.dart';
 import 'otp_verification_page.dart';
-
+import 'package:flutter_custom_clippers/flutter_custom_clippers.dart';
 class LoginPage extends StatefulWidget {
   const LoginPage({super.key});
 
@@ -68,11 +69,13 @@ class _LoginPageState extends State<LoginPage> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-            Image.asset(
-            "assets/images/test.png",
-              width: MediaQuery.of(context).size.width,
-              fit: BoxFit.cover,
-            ),
+              ClipPath(
+                clipper: OvalBottomBorderClipper(),
+                child: Container(
+                  height: 300,
+                  color: ThemeColors.babyBlue,
+                ),
+              ),
               const SizedBox(height: 40),
               const Text(
                 "Enter your phone number",

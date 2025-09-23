@@ -16,7 +16,7 @@ class WelcomePage extends StatelessWidget {
             child: Column(
               mainAxisAlignment: MainAxisAlignment.center ,
               children: [
-                Image.asset("assets/images/welcome.png"),
+                Image.asset("assets/images/logo.png"),
                 FittedBox(
                   child: Text("RefQ",
                     style: TextStyle(fontSize:50, fontWeight:FontWeight.bold,fontStyle: FontStyle.italic, ),

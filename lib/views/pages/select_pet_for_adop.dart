@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
-import 'package:refq_app/views/pages/adoption_page.dart';
+import 'package:refq_app/views/pages/Adoption_page.dart';
 
 class SelectPetForAdop extends StatefulWidget {
   final String currentUserId;
@@ -31,7 +31,7 @@ class _SelectPetForAdopState extends State<SelectPetForAdop> {
       Navigator.pushReplacement(
         context,
         MaterialPageRoute(
-          builder: (context) => Adoption_page(userId: widget.currentUserId),
+          builder: (context) => AdoptionPage(userId: widget.currentUserId),
         ),
       );
     }
