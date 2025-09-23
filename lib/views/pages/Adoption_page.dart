@@ -132,7 +132,7 @@ class _AdoptionPageState extends State<AdoptionPage> {
             ),
 
 
-            const SizedBox(height: 12),
+            const SizedBox(height: 70),
 
             // القائمة
             Expanded(
