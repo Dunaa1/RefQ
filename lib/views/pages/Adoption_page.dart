@@ -94,30 +94,32 @@ class _AdoptionPageState extends State<AdoptionPage> {
             Row(
               children: [
                 // كبسولة الفلتر: خلفية baby blue ونص/أيقونة green
+                // كبسولة الفلتر
                 GestureDetector(
                   onTap: _openFilterSheet,
                   child: Container(
                     padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
                     decoration: BoxDecoration(
-                      color: kBabyBlue,
+                      color: kBabyBlue,                         // الخلفية: baby blue
                       borderRadius: BorderRadius.circular(999),
                     ),
                     child: Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        const Icon(Icons.filter_list, size: 18, color: kGreen),
+                        const Icon(Icons.filter_list, size: 18, color: kNavy), // الأيقونة: نفس لون النصوص
                         const SizedBox(width: 6),
                         Text(
                           _isFiltering ? _currentFiltersLabel : 'Filter pet…',
                           style: const TextStyle(
                             fontWeight: FontWeight.w600,
-                            color: kGreen,
+                            color: kNavy,                        // ← هنا تغيّر اللون
                           ),
                         ),
                       ],
                     ),
                   ),
                 ),
+
                 const Spacer(),
 
                 // عدّاد النتائج بنفس ألوان الفلتر
