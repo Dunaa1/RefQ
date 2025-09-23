@@ -1,3 +1,6 @@
+import 'package:flutter/material.dart';
+
+/// User model representing user profile data structure
 class UserModel {
   final String uid;
   final String name;
@@ -15,6 +18,7 @@ class UserModel {
     required this.updatedAt,
   });
 
+  /// Convert UserModel to Map for Firestore storage
   Map<String, dynamic> toMap() {
     return {
       'uid': uid,
@@ -26,6 +30,7 @@ class UserModel {
     };
   }
 
+  /// Create UserModel from Firestore document
   factory UserModel.fromMap(Map<String, dynamic> map) {
     return UserModel(
       uid: map['uid'] ?? '',
@@ -37,6 +42,7 @@ class UserModel {
     );
   }
 
+  /// Create copy of UserModel with updated values
   UserModel copyWith({
     String? uid,
     String? name,
