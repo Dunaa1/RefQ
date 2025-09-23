@@ -1,8 +1,10 @@
 import 'package:refq_app/data/constants.dart';
 import 'package:refq_app/data/notifier.dart';
-import 'package:flutter/material.dart';
 import 'package:refq_app/views/pages/Adoption_page.dart';
-import 'package:refq_app/views/pages/splash_screen.dart';
+import 'package:refq_app/views/pages/welcome_page.dart';
+import 'package:refq_app/views/pages/servicesMenu.dart';
+
+import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'firebase_options.dart';
@@ -56,8 +58,8 @@ class _MyAppState extends State<MyApp> {
               brightness: value ? Brightness.dark : Brightness.light,
             ),
           ),
-          // هنا قمنا بتغيير الصفحة من WelcomePage إلى ServicesMenu
-          home: AdoptionPage(userId: "")
+
+          home: AdoptionPage(userId: "0iG5PFrprvYsXjj5GcHQ"),
         );
       },
     );
