@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-
+import 'package:refq_app/views/pages/welcome_page.dart';
 import '../../data/theme_colors.dart';
 
 class AnimatedSplashScreen extends StatefulWidget {
@@ -110,7 +110,10 @@ class _AnimatedSplashScreenState extends State<AnimatedSplashScreen>
 
     // Navigate to next screen after animations complete
     await Future.delayed(const Duration(milliseconds: 3000));
-    // Navigator.pushReplacement(...); // Navigate to your main screen
+    if (mounted) {
+      // Navigate to your main screen
+      Navigator.pushReplacement(context, MaterialPageRoute(builder: (context) => WelcomePage()));
+    }
   }
 
   @override
@@ -164,7 +167,7 @@ class _AnimatedSplashScreenState extends State<AnimatedSplashScreen>
                           child: Column(
                             mainAxisAlignment: MainAxisAlignment.center,
                             children: [
-                              // Main logo
+                              // Main logo using image asset
                               Container(
                                 width: 200,
                                 height: 200,
@@ -181,13 +184,34 @@ class _AnimatedSplashScreenState extends State<AnimatedSplashScreen>
                                 ),
                                 child: Padding(
                                   padding: const EdgeInsets.all(20),
-                                  child: _buildLogo(),
+                                  child: Image.asset(
+                                    'assets/images/logo.png', // Replace with your logo path
+                                    width: 160,
+                                    height: 160,
+                                    fit: BoxFit.contain,
+                                    errorBuilder: (context, error, stackTrace) {
+                                      // Fallback if image doesn't load
+                                      return Container(
+                                        width: 160,
+                                        height: 160,
+                                        decoration: BoxDecoration(
+                                          color: Colors.blue.shade100,
+                                          shape: BoxShape.circle,
+                                        ),
+                                        child: Icon(
+                                          Icons.pets,
+                                          size: 80,
+                                          color: Colors.blue.shade600,
+                                        ),
+                                      );
+                                    },
+                                  ),
                                 ),
                               ),
 
                               const SizedBox(height: 40),
 
-                              // App name (optional)
+                              // App name
                               Text(
                                 'Refq',
                                 style: TextStyle(
@@ -228,6 +252,10 @@ class _AnimatedSplashScreenState extends State<AnimatedSplashScreen>
                 builder: (context, child) {
                   return FadeTransition(
                     opacity: _fadeAnimation,
+                    child: Column(
+                      children: [
+                      ],
+                    ),
                   );
                 },
               ),
@@ -235,13 +263,6 @@ class _AnimatedSplashScreenState extends State<AnimatedSplashScreen>
           ],
         ),
       ),
-    );
-  }
-
-  Widget _buildLogo() {
-    return CustomPaint(
-      size: const Size(160, 160),
-      painter: LogoPainter(),
     );
   }
 
@@ -287,134 +308,23 @@ class _AnimatedSplashScreenState extends State<AnimatedSplashScreen>
   }
 
   Widget _buildPawPrint(double size) {
-    return CustomPaint(
-      size: Size(size, size),
-      painter: PawPrintPainter(),
+    return Image.asset(
+      'assets/images/paw_print.png', // Replace with your paw print asset
+      width: size,
+      height: size,
+      color: Colors.blue.shade300,
+      errorBuilder: (context, error, stackTrace) {
+        // Fallback custom paw print if image doesn't load
+        return CustomPaint(
+          size: Size(size, size),
+          painter: PawPrintPainter(),
+        );
+      },
     );
   }
 }
 
-class LogoPainter extends CustomPainter {
-  @override
-  void paint(Canvas canvas, Size size) {
-    final center = Offset(size.width / 2, size.height / 2);
-
-    // Draw hands (cream/beige color)
-    final handsPaint = Paint()
-      ..color = const Color(0xFFF5E6D3)
-      ..style = PaintingStyle.fill;
-
-    // Left hand
-    final leftHandPath = Path();
-    leftHandPath.moveTo(size.width * 0.2, size.height * 0.8);
-    leftHandPath.quadraticBezierTo(
-      size.width * 0.1, size.height * 0.6,
-      size.width * 0.3, size.height * 0.5,
-    );
-    leftHandPath.quadraticBezierTo(
-      size.width * 0.4, size.height * 0.4,
-      size.width * 0.45, size.height * 0.6,
-    );
-    leftHandPath.close();
-    canvas.drawPath(leftHandPath, handsPaint);
-
-    // Right hand
-    final rightHandPath = Path();
-    rightHandPath.moveTo(size.width * 0.8, size.height * 0.8);
-    rightHandPath.quadraticBezierTo(
-      size.width * 0.9, size.height * 0.6,
-      size.width * 0.7, size.height * 0.5,
-    );
-    rightHandPath.quadraticBezierTo(
-      size.width * 0.6, size.height * 0.4,
-      size.width * 0.55, size.height * 0.6,
-    );
-    rightHandPath.close();
-    canvas.drawPath(rightHandPath, handsPaint);
-
-    // Draw rabbit (blue)
-    final rabbitPaint = Paint()
-      ..color = const Color(0xFF4A90E2)
-      ..style = PaintingStyle.fill;
-
-    // Rabbit body
-    canvas.drawOval(
-      Rect.fromCenter(
-        center: Offset(size.width * 0.6, size.height * 0.45),
-        width: size.width * 0.25,
-        height: size.height * 0.35,
-      ),
-      rabbitPaint,
-    );
-
-    // Rabbit ears
-    canvas.drawOval(
-      Rect.fromCenter(
-        center: Offset(size.width * 0.55, size.height * 0.25),
-        width: size.width * 0.08,
-        height: size.height * 0.2,
-      ),
-      rabbitPaint,
-    );
-    canvas.drawOval(
-      Rect.fromCenter(
-        center: Offset(size.width * 0.65, size.height * 0.22),
-        width: size.width * 0.08,
-        height: size.height * 0.25,
-      ),
-      rabbitPaint,
-    );
-
-    // Draw bird (darker blue)
-    final birdPaint = Paint()
-      ..color = const Color(0xFF2E5C8A)
-      ..style = PaintingStyle.fill;
-
-    // Bird body
-    canvas.drawOval(
-      Rect.fromCenter(
-        center: Offset(size.width * 0.35, size.height * 0.35),
-        width: size.width * 0.15,
-        height: size.height * 0.12,
-      ),
-      birdPaint,
-    );
-
-    // Cat silhouette (golden yellow)
-    final catPaint = Paint()
-      ..color = const Color(0xFFFDB813)
-      ..style = PaintingStyle.fill;
-
-    // Cat body (simplified)
-    canvas.drawOval(
-      Rect.fromCenter(
-        center: Offset(size.width * 0.4, size.height * 0.55),
-        width: size.width * 0.2,
-        height: size.height * 0.25,
-      ),
-      catPaint,
-    );
-
-    // Cat ears
-    final catEarPath = Path();
-    catEarPath.moveTo(size.width * 0.32, size.height * 0.45);
-    catEarPath.lineTo(size.width * 0.36, size.height * 0.38);
-    catEarPath.lineTo(size.width * 0.4, size.height * 0.45);
-    catEarPath.close();
-    canvas.drawPath(catEarPath, catPaint);
-
-    catEarPath.reset();
-    catEarPath.moveTo(size.width * 0.4, size.height * 0.45);
-    catEarPath.lineTo(size.width * 0.44, size.height * 0.38);
-    catEarPath.lineTo(size.width * 0.48, size.height * 0.45);
-    catEarPath.close();
-    canvas.drawPath(catEarPath, catPaint);
-  }
-
-  @override
-  bool shouldRepaint(CustomPainter oldDelegate) => false;
-}
-
+// Fallback painter for paw prints
 class PawPrintPainter extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
