@@ -17,9 +17,9 @@ class AdoptionPage extends StatefulWidget {
 
 class _AdoptionPageState extends State<AdoptionPage> {
   // --- حالة الفلاتر ---
-  String _nameQuery = '';
+
   String? _species;
-  String? _gender;
+
   final Set<String> _availableSpecies = {};
 
   // --- Stream مباشر من Firestore (بدون Repository) ---
@@ -32,28 +32,20 @@ class _AdoptionPageState extends State<AdoptionPage> {
       .map((d) => Pet.fromMap(d.id, d.data() as Map<String, dynamic>))
       .toList());
 
-  bool get _isFiltering =>
-      _nameQuery.isNotEmpty || _species != null || _gender != null;
+  bool get _isFiltering => _species != null;
 
-  String get _currentFiltersLabel {
-    final parts = <String>[];
-    if (_nameQuery.isNotEmpty) parts.add('“$_nameQuery”');
-    if (_species != null) parts.add(_species!);
-    if (_gender != null) parts.add(_gender!);
-    return parts.join(' • ');
-  }
+
+  String get _currentFiltersLabel => _species ?? 'Filter pet…';
+
 
   List<Pet> _applyFilters(List<Pet> list) {
     return list.where((p) {
-      final matchesName =
-          _nameQuery.isEmpty || p.name.toLowerCase().contains(_nameQuery.toLowerCase());
-      final matchesSpecies =
-          _species == null || p.species.toLowerCase() == _species!.toLowerCase();
-      final matchesGender =
-          _gender == null || p.gender.toLowerCase() == _gender!.toLowerCase();
-      return matchesName && matchesSpecies && matchesGender;
+      final matchesSpecies = _species == null ||
+          p.species.toLowerCase() == _species!.toLowerCase();
+      return matchesSpecies;
     }).toList();
   }
+
 
   void _openFilterSheet() {
     showModalBottomSheet(
@@ -63,29 +55,20 @@ class _AdoptionPageState extends State<AdoptionPage> {
         borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
       ),
       builder: (_) => FilterSheet(
-        nameQuery: _nameQuery,
         species: _species,
-        gender: _gender,
         availableSpecies: _availableSpecies.toList()..sort(),
         onClear: () {
-          setState(() {
-            _nameQuery = '';
-            _species = null;
-            _gender = null;
-          });
+          setState(() => _species = null);
           Navigator.pop(context);
         },
-        onApply: (name, species, gender) {
-          setState(() {
-            _nameQuery = name;
-            _species = species;
-            _gender = gender;
-          });
+        onApply: (species) {
+          setState(() => _species = species);
           Navigator.pop(context);
         },
       ),
     );
   }
+
 
   @override
   Widget build(BuildContext context) {
