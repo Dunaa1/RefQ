@@ -7,6 +7,13 @@ import 'package:refq_app/views/pages/pet_details_page.dart';
 import 'package:refq_app/views/pages/count_pill.dart';
 import 'package:refq_app/views/pages/pet_card.dart';
 
+// لوحة الألوان
+const kPurple   = Color(0xFFD8CBF5);
+const kOrange   = Color(0xFFFFE9C2);
+const kBabyBlue = Color(0xFFC2EBFF);
+const kGreen    = Color(0xFFE2F5CB);
+const kNavy     = Color(0xFF0C1B4D);
+
 class AdoptionPage extends StatefulWidget {
   final String userId;
   const AdoptionPage({super.key, required this.userId});
@@ -16,13 +23,10 @@ class AdoptionPage extends StatefulWidget {
 }
 
 class _AdoptionPageState extends State<AdoptionPage> {
-  // --- حالة الفلاتر ---
-
   String? _species;
-
   final Set<String> _availableSpecies = {};
 
-  // --- Stream مباشر من Firestore (بدون Repository) ---
+  // مصدر البيانات
   late final Stream<List<Pet>> _petsStream = FirebaseFirestore.instance
       .collection('pets')
       .where('isForAdoption', isEqualTo: true)
@@ -33,19 +37,15 @@ class _AdoptionPageState extends State<AdoptionPage> {
       .toList());
 
   bool get _isFiltering => _species != null;
-
-
   String get _currentFiltersLabel => _species ?? 'Filter pet…';
-
 
   List<Pet> _applyFilters(List<Pet> list) {
     return list.where((p) {
-      final matchesSpecies = _species == null ||
-          p.species.toLowerCase() == _species!.toLowerCase();
+      final matchesSpecies =
+          _species == null || p.species.toLowerCase() == _species!.toLowerCase();
       return matchesSpecies;
     }).toList();
   }
-
 
   void _openFilterSheet() {
     showModalBottomSheet(
@@ -69,10 +69,13 @@ class _AdoptionPageState extends State<AdoptionPage> {
     );
   }
 
-
   @override
   Widget build(BuildContext context) {
+    // بالِت لتلوين البطاقات بالتتابع
+    const palette = [kPurple, kOrange, kBabyBlue, kGreen];
+
     return Scaffold(
+      backgroundColor: Colors.white, // الخلفية المطلوبة
       appBar: AppBar(title: const Text('Adoption Page')),
       body: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
@@ -87,40 +90,55 @@ class _AdoptionPageState extends State<AdoptionPage> {
               ),
             ),
 
-            // شريط الفلاتر + العدّاد
+            // شريط الفلتر + العدّاد
             Row(
               children: [
+                // كبسولة الفلتر: خلفية baby blue ونص/أيقونة green
                 GestureDetector(
                   onTap: _openFilterSheet,
                   child: Container(
                     padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
                     decoration: BoxDecoration(
-                      color: const Color(0xFFEAF6FF),
+                      color: kBabyBlue,
                       borderRadius: BorderRadius.circular(999),
                     ),
                     child: Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        const Icon(Icons.filter_list, size: 18),
+                        const Icon(Icons.filter_list, size: 18, color: kGreen),
                         const SizedBox(width: 6),
                         Text(
                           _isFiltering ? _currentFiltersLabel : 'Filter pet…',
-                          style: const TextStyle(fontWeight: FontWeight.w600),
+                          style: const TextStyle(
+                            fontWeight: FontWeight.w600,
+                            color: kGreen,
+                          ),
                         ),
                       ],
                     ),
                   ),
                 ),
                 const Spacer(),
+
+                // عدّاد النتائج بنفس ألوان الفلتر
                 CountPill(
                   countStream: _petsStream.map((all) => _applyFilters(all).length),
+                  // لو ويدجت CountPill عندك لا يقبل تخصيص ألوان،
+                  // إمّا عدّله ليأخذ bg/fg أو استخدم كبسولة مخصّصة هنا:
+                  // child: _Pill(count: ...),
                 ),
               ],
             ),
 
             const SizedBox(height: 12),
-            const Text('Adopt Pet',
-                style: TextStyle(fontSize: 24, fontWeight: FontWeight.w800)),
+            const Text(
+              'Adopt Pet',
+              style: TextStyle(
+                fontSize: 24,
+                fontWeight: FontWeight.w800,
+                color: kNavy, // عنوان داكن
+              ),
+            ),
             const SizedBox(height: 12),
 
             // القائمة
@@ -139,7 +157,7 @@ class _AdoptionPageState extends State<AdoptionPage> {
                     return const Center(child: Text('No pets for adoption yet.'));
                   }
 
-                  // اجمع الأنواع المتاحة ديناميكيًا
+                  // تجميع الأنواع المتاحة
                   for (final p in all) {
                     final s = p.species.trim();
                     if (s.isNotEmpty) _availableSpecies.add(s);
@@ -159,15 +177,19 @@ class _AdoptionPageState extends State<AdoptionPage> {
                       childAspectRatio: .9,
                     ),
                     itemCount: pets.length,
-                    itemBuilder: (_, i) => PetCard(
-                      pet: pets[i],
-                      onTap: () => Navigator.push(
-                        context,
-                        MaterialPageRoute(
-                          builder: (_) => PetDetailsPage(pet: pets[i]),
+                    itemBuilder: (_, i) {
+                      final bg = palette[i % palette.length]; // تتابع الألوان
+                      return PetCard(
+                        pet: pets[i],
+                        bgColor: bg, // ← مرر اللون للبطاقة
+                        onTap: () => Navigator.push(
+                          context,
+                          MaterialPageRoute(
+                            builder: (_) => PetDetailsPage(pet: pets[i]),
+                          ),
                         ),
-                      ),
-                    ),
+                      );
+                    },
                   );
                 },
               ),
