@@ -89,7 +89,7 @@ class _OtpVerificationPageState extends State<OtpVerificationPage> {
               Center(
                 child: Column(
                   children: [
-                    Image.asset("assets/images/welcome_image.png", height: 150), // your image
+                    Image.asset("assets/images/test.png", height: 150), // your image
                     const SizedBox(height: 20),
                     const Text(
                       "OTP Verification",

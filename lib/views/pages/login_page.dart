@@ -68,21 +68,12 @@ class _LoginPageState extends State<LoginPage> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Image.asset("assets/images/curve.png"),
+            Image.asset(
+            "assets/images/test.png",
+              width: MediaQuery.of(context).size.width,
+              fit: BoxFit.cover,
+            ),
               const SizedBox(height: 40),
-
-              const Center(
-                child: Text(
-                  "Phone Login",
-                  style: TextStyle(
-                    fontSize: 28,
-                    fontWeight: FontWeight.bold,
-                  ),
-                ),
-              ),
-
-              const SizedBox(height: 20),
-
               const Text(
                 "Enter your phone number",
                 style: TextStyle(fontSize: 16),
