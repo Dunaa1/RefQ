@@ -1,9 +1,6 @@
-import 'package:refq_app/data/notifier.dart';
-import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
-import 'package:email_validator/email_validator.dart';
-
-import '../../auth_services.dart';
+import 'package:firebase_auth/firebase_auth.dart';
+import 'otp_verification_page.dart';
 
 class LoginPage extends StatefulWidget {
   const LoginPage({super.key});
@@ -13,121 +10,108 @@ class LoginPage extends StatefulWidget {
 }
 
 class _LoginPageState extends State<LoginPage> {
-  TextEditingController controllerEmail = TextEditingController();
-  TextEditingController controllerPw = TextEditingController();
-  String errorMessage = "";
-  final _formKey = GlobalKey<FormState>();
-  @override
-  void dispose() {
-    // TODO: implement dispose
-    controllerEmail.dispose();
-    controllerPw.dispose();
-    super.dispose();
-  }
-  void login() async{
-    try{
-      await authService.value.signIn(email:controllerEmail.text,password:controllerPw.text);
+  final TextEditingController _phoneController = TextEditingController();
+  bool isLoading = false;
+
+  void _sendOTP() async {
+    String phone = _phoneController.text.trim();
+
+    if (phone.isEmpty || phone.length < 10) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text("Enter a valid phone number")),
+      );
+      return;
     }
-    on FirebaseAuthException catch(e){
-      setState(() {
-        errorMessage = e.message ?? 'There is an error';
-      });
-    }
+
+    setState(() => isLoading = true);
+
+    await FirebaseAuth.instance.verifyPhoneNumber(
+      phoneNumber: phone,
+      timeout: const Duration(seconds: 60),
+      verificationCompleted: (PhoneAuthCredential credential) async {
+        // Auto sign in if possible
+        await FirebaseAuth.instance.signInWithCredential(credential);
+      },
+      verificationFailed: (FirebaseAuthException e) {
+        setState(() => isLoading = false);
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text("Failed ${e.message}")),
+        );
+      },
+      codeSent: (String verificationId, int? resendToken) {
+        setState(() => isLoading = false);
+
+        // Navigate to OTP page
+        Navigator.push(
+          context,
+          MaterialPageRoute(
+            builder: (context) => OtpVerificationPage(
+              phoneNumber: phone,
+              verificationId: verificationId,
+            ),
+          ),
+        );
+      },
+      codeAutoRetrievalTimeout: (String verificationId) {
+        setState(() => isLoading = false);
+      },
+    );
   }
-  void popPage(){
-    Navigator.pop(context);
-  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(),
-      body: Form(
-        key: _formKey,
-        child: Center(
-          child: SingleChildScrollView(
-            child: Padding(
-              padding: const EdgeInsets.all(20),
-              child: Column(
-                children: [
-                  Text("Login",
-                    style: TextStyle(
-                      fontWeight: FontWeight.bold,
-                      letterSpacing: 10,
-                      fontSize: 50,
-                      color: isDarkModeNotifier.value? Colors.white: Colors.black26,
-                    ),
-                  ),
-                  SizedBox(
-                    height: 50,
-                  ),
-                  TextFormField(
-                    validator: (value) {
-                      if (value == null || value.isEmpty) {
-                        return 'Please enter some text';
-                      }
-                      else if(!EmailValidator.validate(value)){
-                        return 'The email is not valid';
-                      }
-                      return null;
-                    },
-                    controller: controllerEmail,
-                    decoration: InputDecoration(
-                      hintText: 'Email',
-                      border: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(20),
-
-                      ),
-
-                    ),
-                  ),
-                  SizedBox(
-                    height: 20,
-                  ),
-                  TextFormField(
-                    validator: (value) {
-                      if (value == null || value.isEmpty) {
-                        return 'Please enter some text';
-                      }
-                      else if(value.length<8){
-                        return "Please Input at least 8 characters";
-                      }
-                      return null;
-                    },
-                    controller: controllerPw,
-                    decoration: InputDecoration(
-                      hintText: 'Password',
-                      border: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(20),
-
-                      ),
-
-                    ),
-                  ),
-                  Text(
-                      errorMessage
-                  ),
-                  SizedBox(
-                    height: 100,
-                  ),
-                  FilledButton(onPressed: (){
-                    if(_formKey.currentState!.validate()){
-                      login();
-                    }
-
-                  },
-                    style: FilledButton.styleFrom(
-                      backgroundColor: Colors.teal,
-                      minimumSize: Size(double.infinity, 40),
-                    ),
-                    child: Text("Login"),),
-
-                ],
-              ),
+      backgroundColor: Colors.white,
+      body: SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 16),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+            Image.asset(
+            "assets/images/test.png",
+              width: MediaQuery.of(context).size.width,
+              fit: BoxFit.cover,
             ),
+              const SizedBox(height: 40),
+              const Text(
+                "Enter your phone number",
+                style: TextStyle(fontSize: 16),
+              ),
+
+              const SizedBox(height: 10),
+
+              TextField(
+                controller: _phoneController,
+                keyboardType: TextInputType.phone,
+                decoration: InputDecoration(
+                  hintText: "+9665XXXXXXXX",
+                  border: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                ),
+              ),
+
+              const SizedBox(height: 20),
+
+              Center(
+                child: ElevatedButton(
+                  onPressed: isLoading ? null : _sendOTP,
+                  style: ElevatedButton.styleFrom(
+                    minimumSize: const Size(200, 50),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(30),
+                    ),
+                  ),
+                  child: isLoading
+                      ? const CircularProgressIndicator(color: Colors.white)
+                      : const Text("Send OTP"),
+                ),
+              ),
+            ],
           ),
         ),
       ),
     );
   }
 }
-
