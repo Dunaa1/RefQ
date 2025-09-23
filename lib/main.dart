@@ -59,7 +59,7 @@ class _MyAppState extends State<MyApp> {
             ),
           ),
           // هنا قمنا بتغيير الصفحة من WelcomePage إلى ServicesMenu
-          home: WelcomePage(),
+          home: Adoption_page(userId: "0iG5PFrprvYsXjj5GcHQ"),
         );
       },
     );
