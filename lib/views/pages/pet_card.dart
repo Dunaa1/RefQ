@@ -22,8 +22,7 @@ class PetCard extends StatelessWidget {
     if (s.contains('cat') || s.contains('قط')) return FontAwesomeIcons.cat;
     if (s.contains('dog') || s.contains('كلب')) return FontAwesomeIcons.dog;
     if (s.contains('fish') || s.contains('سمك') || s.contains('سمكة')) return FontAwesomeIcons.fish;
-    if (s.contains('rabbit') || s.contains('أرنب')) return FontAwesomeIcons.rabbit;
-    if (s.contains('turtle') || s.contains('سلحف')) return FontAwesomeIcons.turtle;
+
     // افتراضيًا (لو نوع غير مدعوم) نختار كلب كأيقونة عامة
     return FontAwesomeIcons.dog;
   }
