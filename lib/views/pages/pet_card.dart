@@ -19,7 +19,12 @@ class PetCard extends StatelessWidget {
   String? _assetForSpecies(String raw) {
     final s = raw.trim().toLowerCase();
     if (s.contains('cat')) return 'assets/images/cat.png';
-    // أضف غيرها لاحقًا: dog/fish/rabbit/turtle ...
+    if (s.contains('dog')) return 'assets/images/dog.png';
+    if (s.contains('turtl')) return 'assets/images/turtl.png';
+    if (s.contains('fish')) return 'assets/images/fish.png';
+    if (s.contains('bird')) return 'assets/images/bird.png';
+    if (s.contains('rabbit')) return 'assets/images/rabbit.png';
+
     return null; // الأنواع الثانية حالياً بدون صورة → ما نعرض شي
   }
 
