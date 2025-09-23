@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import 'package:refq_app/models/pet.dart';
-import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 
 const _kNavy = Color(0xFF0C1B4D);
 
@@ -16,20 +15,21 @@ class PetCard extends StatelessWidget {
     this.onTap,
   });
 
-  IconData _iconForSpecies(String raw) {
+  // English-only mapping, icons from assets/images/*.png
+  String _assetForSpecies(String raw) {
     final s = raw.trim().toLowerCase();
-    // دعم أسماء عربية/إنجليزي
-    if (s.contains('cat') || s.contains('قط')) return FontAwesomeIcons.cat;
-    if (s.contains('dog') || s.contains('كلب')) return FontAwesomeIcons.dog;
-    if (s.contains('fish') || s.contains('سمك') || s.contains('سمكة')) return FontAwesomeIcons.fish;
-
-    // افتراضيًا (لو نوع غير مدعوم) نختار كلب كأيقونة عامة
-    return FontAwesomeIcons.dog;
+    if (s.contains('cat'))    return 'assets/images/cat.png';
+    //if (s.contains('dog'))    return 'assets/images/dog.png';
+    //if (s.contains('fish'))   return 'assets/images/fish.png';
+    //if (s.contains('rabbit')) return 'assets/images/rabbit.png';
+    //if (s.contains('turtle')) return 'assets/images/turtle.png';
+    // default fallback
+    return 'assets/images/dog.png';
   }
 
   @override
   Widget build(BuildContext context) {
-    final icon = _iconForSpecies(pet.species);
+    final iconPath = _assetForSpecies(pet.species);
 
     return InkWell(
       borderRadius: BorderRadius.circular(24),
@@ -45,10 +45,10 @@ class PetCard extends StatelessWidget {
           children: [
             Align(
               alignment: Alignment.topRight,
-              child: FaIcon(
-                icon,
-                size: 28,
-                color: Colors.black87, // ← أسود
+              // Try to tint PNG to black; ideally provide black PNGs directly
+              child: ColorFiltered(
+                colorFilter: const ColorFilter.mode(Colors.black, BlendMode.srcIn),
+                child: Image.asset(iconPath, width: 28, height: 28),
               ),
             ),
             const Spacer(),
