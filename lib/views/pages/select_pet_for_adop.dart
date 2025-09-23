@@ -31,7 +31,7 @@ class _SelectPetForAdopState extends State<SelectPetForAdop> {
       Navigator.pushReplacement(
         context,
         MaterialPageRoute(
-          builder: (context) => Adoption_page(userId: widget.currentUserId),
+          builder: (context) => AdoptionPage(userId: widget.currentUserId),
         ),
       );
     }
