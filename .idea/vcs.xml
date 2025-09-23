@@ -3,9 +3,5 @@
   <component name="VcsDirectoryMappings">
     <mapping directory="" vcs="Git" />
     <mapping directory="$PROJECT_DIR$" vcs="Git" />
-<<<<<<< HEAD
-    <mapping directory="$USER_HOME$/dev/flutter" vcs="Git" />
-=======
->>>>>>> 1af7a9fc2a87e1a2b4ccfcb93876be291c195900
   </component>
 </project>
