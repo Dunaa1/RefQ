@@ -15,22 +15,19 @@ class PetCard extends StatelessWidget {
     this.onTap,
   });
 
-  // English-only mapping, icons from assets/images/*.png
-  String _assetForSpecies(String raw) {
+  /// English-only. رجّع null لو ما عندنا أيقونة لهالنوع
+  String? _assetForSpecies(String raw) {
     final s = raw.trim().toLowerCase();
-    if (s.contains('cat'))    return 'assets/images/cat.png';
-    //if (s.contains('dog'))    return 'assets/images/dog.png';
-    //if (s.contains('fish'))   return 'assets/images/fish.png';
-    //if (s.contains('rabbit')) return 'assets/images/rabbit.png';
-    //if (s.contains('turtle')) return 'assets/images/turtle.png';
-    // default fallback
-    return 'assets/images/dog.png';
+    if (s.contains('cat')) return 'assets/images/cat.png';
+    // أضف غيرها لاحقًا: dog/fish/rabbit/turtle ...
+    return null; // الأنواع الثانية حالياً بدون صورة → ما نعرض شي
   }
 
   @override
   Widget build(BuildContext context) {
     final iconPath = _assetForSpecies(pet.species);
 
+    // داخل build()
     return InkWell(
       borderRadius: BorderRadius.circular(24),
       onTap: onTap,
@@ -39,32 +36,47 @@ class PetCard extends StatelessWidget {
           color: bgColor,
           borderRadius: BorderRadius.circular(24),
         ),
-        padding: const EdgeInsets.all(16),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
+        padding: const EdgeInsets.all(14),
+        child: Stack(
+          clipBehavior: Clip.none, // ← لا تقص الدوران
           children: [
-            Align(
-              alignment: Alignment.topRight,
-              // Try to tint PNG to black; ideally provide black PNGs directly
-              child: ColorFiltered(
-                colorFilter: const ColorFilter.mode(Colors.black, BlendMode.srcIn),
-                child: Image.asset(iconPath, width: 28, height: 28),
+            if (iconPath != null)
+              Align(
+                alignment: Alignment.bottomRight,
+                child: Transform.rotate(
+                  angle: 10 * 3.1415926535 / 180, // ← لفّة يمين ~10 درجات
+                  alignment: Alignment.bottomRight, // ← محور الدوران
+                  child: FractionallySizedBox(
+                    widthFactor: 0.90,
+                    heightFactor: 0.90,
+                    child: Image.asset(
+                      iconPath,
+                      fit: BoxFit.contain,
+                      filterQuality: FilterQuality.high,
+                    ),
+                  ),
+                ),
+              ),
+
+            Positioned(
+              left: 0,
+              bottom: 0,
+              child: Text(
+                pet.name,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(
+                  fontWeight: FontWeight.w800,
+                  fontSize: 18,
+                  color: Color(0xFF0C1B4D),
+                ),
               ),
             ),
-            const Spacer(),
-            Text(
-              pet.name,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: const TextStyle(
-                fontWeight: FontWeight.w800,
-                fontSize: 18,
-                color: _kNavy,
-              ),
-            ),
+ 
           ],
         ),
       ),
     );
+
   }
 }
