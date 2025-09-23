@@ -3,10 +3,12 @@ import 'package:refq_app/data/notifier.dart';
 import 'package:refq_app/views/pages/welcome_page.dart';
 import 'package:refq_app/views/pages/servicesMenu.dart';
 
+import 'package:refq_app/views/pages/Adoption_page.dart';
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'firebase_options.dart';
+
 
 
 void main() async {
@@ -58,7 +60,7 @@ class _MyAppState extends State<MyApp> {
             ),
           ),
           // هنا قمنا بتغيير الصفحة من WelcomePage إلى ServicesMenu
-          home: ServicesMenu(),
+          home: Adoption_page(userId: '0iG5PFrprvYsXjj5GcHQ'),
         );
       },
     );

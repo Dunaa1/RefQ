@@ -2,9 +2,14 @@ import 'package:flutter/material.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:refq_app/views/pages/add_pet_button.dart'; // update path if needed
 
-class AdoptionPage extends StatelessWidget {
+class Adoption_page extends StatelessWidget {
   final FirebaseFirestore _db = FirebaseFirestore.instance;
-  final String currentUserId = 'user_001'; // Replace with the logged-in user ID
+
+  // Accept userId from outside
+  final String userId;
+
+  // Constructor
+  Adoption_page({Key? key, required this.userId}) : super(key: key);
 
   @override
   Widget build(BuildContext context) {
@@ -14,18 +19,15 @@ class AdoptionPage extends StatelessWidget {
         children: [
           Padding(
             padding: const EdgeInsets.all(16.0),
-            child: AddPetButton(currentUserId: currentUserId),
+            child: AddPetButton(currentUserId: userId),
           ),
           Expanded(
             child: StreamBuilder<QuerySnapshot>(
-              stream:
-              _db.collection('pets').where('isForAdoption', isEqualTo: true).snapshots(),
+              stream: _db.collection('pets').where('isForAdoption', isEqualTo: true).snapshots(),
               builder: (context, snapshot) {
-                if (!snapshot.hasData)
-                  return Center(child: CircularProgressIndicator());
+                if (!snapshot.hasData) return Center(child: CircularProgressIndicator());
                 final docs = snapshot.data!.docs;
-                if (docs.isEmpty)
-                  return Center(child: Text('No pets for adoption yet.'));
+                if (docs.isEmpty) return Center(child: Text('No pets for adoption yet.'));
 
                 return ListView.builder(
                   itemCount: docs.length,
