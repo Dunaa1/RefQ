@@ -34,14 +34,14 @@ class _OtpVerificationPageState extends State<OtpVerificationPage> {
       // If successful, navigate to home
       if (context.mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text("OTP Verified ✅")),
+          const SnackBar(content: Text("OTP Verified")),
         );
         Navigator.pushReplacementNamed(context, "/home");
       }
     } catch (e) {
       setState(() => isLoading = false);
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text("Invalid OTP ❌ $e")),
+        SnackBar(content: Text("Invalid OTP $e")),
       );
     }
   }
@@ -89,7 +89,7 @@ class _OtpVerificationPageState extends State<OtpVerificationPage> {
               Center(
                 child: Column(
                   children: [
-                    Image.asset("assets/images/welcome_page.png", height: 150), // your image
+                    Image.asset("assets/images/welcome_image.png", height: 150), // your image
                     const SizedBox(height: 20),
                     const Text(
                       "OTP Verification",

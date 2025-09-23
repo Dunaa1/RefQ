@@ -18,7 +18,7 @@ class _LoginPageState extends State<LoginPage> {
 
     if (phone.isEmpty || phone.length < 10) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text("Enter a valid phone number 📱")),
+        const SnackBar(content: Text("Enter a valid phone number")),
       );
       return;
     }
@@ -35,7 +35,7 @@ class _LoginPageState extends State<LoginPage> {
       verificationFailed: (FirebaseAuthException e) {
         setState(() => isLoading = false);
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text("Failed ❌ ${e.message}")),
+          SnackBar(content: Text("Failed ${e.message}")),
         );
       },
       codeSent: (String verificationId, int? resendToken) {
