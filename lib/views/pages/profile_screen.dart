@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:cached_network_image/cached_network_image.dart';
-import 'package:refq_app/controllers/profile_provider.dart';
-import 'package:refq_app/models/user_model.dart';
+import 'package:refq_app/views/pages/profile_provider.dart';
+import 'package:refq_app/views/pages/user_model.dart';
 
 // ألوان التطبيق
 class AppColors {
