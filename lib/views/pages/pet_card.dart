@@ -15,73 +15,76 @@ class PetCard extends StatelessWidget {
     this.onTap,
   });
 
-  /// English-only. رجّع null لو ما عندنا أيقونة لهالنوع
+  // map species -> asset (English only)
   String? _assetForSpecies(String raw) {
     final s = raw.trim().toLowerCase();
-    if (s.contains('cat')) return 'assets/images/cat.png';
-    if (s.contains('dog')) return 'assets/images/dog.png';
-    if (s.contains('turtl')) return 'assets/images/turtl.png';
-    if (s.contains('fish')) return 'assets/images/fish.png';
-    if (s.contains('bird')) return 'assets/images/bird.png';
+    if (s.contains('cat'))    return 'assets/images/cat.png';
+    if (s.contains('dog'))    return 'assets/images/dog.png';
+    if (s.contains('turtle')) return 'assets/images/turtle.png'; // تصحيح
+    if (s.contains('fish'))   return 'assets/images/fish.png';
+    if (s.contains('bird'))   return 'assets/images/bird.png';
     if (s.contains('rabbit')) return 'assets/images/rabbit.png';
-
-    return null; // الأنواع الثانية حالياً بدون صورة → ما نعرض شي
+    return null;
   }
 
   @override
   Widget build(BuildContext context) {
     final iconPath = _assetForSpecies(pet.species);
 
-    // داخل build()
     return InkWell(
-      borderRadius: BorderRadius.circular(24),
+      borderRadius: BorderRadius.circular(28),
       onTap: onTap,
       child: Container(
         decoration: BoxDecoration(
           color: bgColor,
-          borderRadius: BorderRadius.circular(24),
+          borderRadius: BorderRadius.circular(28),
         ),
-        padding: const EdgeInsets.all(14),
-        child: Stack(
-          clipBehavior: Clip.none, // ← لا تقص الدوران
-          children: [
-            if (iconPath != null)
-              Align(
-                alignment: Alignment.bottomRight,
-                child: Transform.rotate(
-                  angle: 10 * 3.1415926535 / 180, // ← لفّة يمين ~10 درجات
-                  alignment: Alignment.bottomRight, // ← محور الدوران
-                  child: FractionallySizedBox(
-                    widthFactor: 0.90,
-                    heightFactor: 0.90,
-                    child: Image.asset(
-                      iconPath,
-                      fit: BoxFit.contain,
-                      filterQuality: FilterQuality.high,
+        padding: const EdgeInsets.all(16),
+        child: LayoutBuilder(
+          builder: (context, c) {
+            final shortest = c.biggest.shortestSide;
+            final iconSize = shortest * 0.92; // حجم كبير مثل التصميم
+
+            return Stack(
+              clipBehavior: Clip.none,
+              children: [
+                // الاسم: أعلى يسار
+                Positioned(
+                  left: 8,
+                  top: 8,
+                  child: Text(
+                    pet.name,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                      fontWeight: FontWeight.w800,
+                      fontSize: 18,
+                      color: _kNavy,
                     ),
                   ),
                 ),
-              ),
 
-            Positioned(
-              left: 0,
-              bottom: 0,
-              child: Text(
-                pet.name,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: const TextStyle(
-                  fontWeight: FontWeight.w800,
-                  fontSize: 18,
-                  color: Color(0xFF0C1B4D),
-                ),
-              ),
-            ),
- 
-          ],
+                // الأيقونة: أسفل يمين، كبيرة وبدون ميلان
+                if (iconPath != null)
+                  Positioned(
+                    right: 6,
+                    bottom: 6,
+                    child: SizedBox(
+                      width: iconSize,
+                      height: iconSize,
+                      child: Image.asset(
+                        iconPath,
+                        fit: BoxFit.contain,
+                        alignment: Alignment.bottomRight,
+                        filterQuality: FilterQuality.high,
+                      ),
+                    ),
+                  ),
+              ],
+            );
+          },
         ),
       ),
     );
-
   }
 }
