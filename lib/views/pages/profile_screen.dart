@@ -4,18 +4,7 @@ import 'package:cached_network_image/cached_network_image.dart';
 import 'package:refq_app/views/pages/profile_provider.dart';
 import 'package:refq_app/views/pages/user_model.dart';
 
-// ألوان التطبيق
-class AppColors {
-  static const Color lightBlue = Color(0xFFAEE1F9);
-  static const Color primaryBlue = Color(0xFF4A90E2);
-  static const Color yellow = Color(0xFFF9D648);
-  static const Color white = Colors.white;
-  static const Color grey = Color(0xFF757575);
-  static const Color darkGrey = Color(0xFF424242);
-  static const Color lightGrey = Color(0xFFF5F5F5);
-  static const Color error = Color(0xFFE74C3C);
-  static const Color success = Color(0xFF27AE60);
-}
+import '../../data/theme_colors.dart';
 
 class ProfileScreen extends StatefulWidget {
   const ProfileScreen({super.key});
@@ -51,7 +40,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
           gradient: LinearGradient(
             begin: Alignment.topCenter,
             end: Alignment.bottomCenter,
-            colors: [AppColors.lightBlue, AppColors.white],
+            colors: [ThemeColors.lighterBlue, ThemeColors.white],
           ),
         ),
         child: SafeArea(
@@ -74,7 +63,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
               if (provider.isLoading && provider.userModel == null) {
                 return const Center(
                   child: CircularProgressIndicator(
-                    color: AppColors.primaryBlue,
+                    color: ThemeColors.primaryBlue,
                     strokeWidth: 3,
                   ),
                 );
@@ -114,17 +103,17 @@ class _ProfileScreenState extends State<ProfileScreen> {
         Container(
           padding: const EdgeInsets.all(15),
           decoration: BoxDecoration(
-            color: AppColors.yellow,
+            color: ThemeColors.yellow,
             borderRadius: BorderRadius.circular(15),
             boxShadow: [
               BoxShadow(
-                color: AppColors.yellow.withOpacity(0.4),
+                color: ThemeColors.yellow.withOpacity(0.4),
                 blurRadius: 15,
                 offset: const Offset(0, 8),
               ),
             ],
           ),
-          child: const Icon(Icons.person, color: AppColors.white, size: 28),
+          child: const Icon(Icons.person, color: ThemeColors.white, size: 28),
         ),
         const SizedBox(width: 20),
         const Column(
@@ -132,11 +121,11 @@ class _ProfileScreenState extends State<ProfileScreen> {
           children: [
             Text(
               'الملف الشخصي',
-              style: TextStyle(fontSize: 28, fontWeight: FontWeight.bold, color: AppColors.darkGrey),
+              style: TextStyle(fontSize: 28, fontWeight: FontWeight.bold, color: ThemeColors.darkGrey),
             ),
             Text(
               'إدارة بياناتك الشخصية',
-              style: TextStyle(fontSize: 16, color: AppColors.grey),
+              style: TextStyle(fontSize: 16, color: ThemeColors.grey),
             ),
           ],
         ),
@@ -147,7 +136,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
   Widget _buildProfileCard(UserModel? user, ProfileProvider provider) {
     return Card(
       elevation: 15,
-      shadowColor: AppColors.primaryBlue.withOpacity(0.3),
+      shadowColor: ThemeColors.primaryBlue.withOpacity(0.3),
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(25)),
       child: Container(
         width: double.infinity,
@@ -157,7 +146,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
           gradient: LinearGradient(
             begin: Alignment.topLeft,
             end: Alignment.bottomRight,
-            colors: [AppColors.white, AppColors.lightBlue.withOpacity(0.2)],
+            colors: [ThemeColors.white, ThemeColors.lighterBlue.withOpacity(0.2)],
           ),
         ),
         child: Column(
@@ -182,10 +171,10 @@ class _ProfileScreenState extends State<ProfileScreen> {
             height: 150,
             decoration: BoxDecoration(
               shape: BoxShape.circle,
-              border: Border.all(color: AppColors.primaryBlue, width: 5),
+              border: Border.all(color: ThemeColors.primaryBlue, width: 5),
               boxShadow: [
                 BoxShadow(
-                  color: AppColors.primaryBlue.withOpacity(0.4),
+                  color: ThemeColors.primaryBlue.withOpacity(0.4),
                   blurRadius: 25,
                   offset: const Offset(0, 15),
                 ),
@@ -200,11 +189,11 @@ class _ProfileScreenState extends State<ProfileScreen> {
           child: Container(
             padding: const EdgeInsets.all(12),
             decoration: BoxDecoration(
-              color: AppColors.yellow,
+              color: ThemeColors.yellow,
               shape: BoxShape.circle,
-              border: Border.all(color: AppColors.white, width: 4),
+              border: Border.all(color: ThemeColors.white, width: 4),
             ),
-            child: const Icon(Icons.camera_alt, color: AppColors.white, size: 20),
+            child: const Icon(Icons.camera_alt, color: ThemeColors.white, size: 20),
           ),
         ),
         if (provider.isUpdating)
@@ -215,7 +204,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                 shape: BoxShape.circle,
               ),
               child: const Center(
-                child: CircularProgressIndicator(color: AppColors.white, strokeWidth: 4),
+                child: CircularProgressIndicator(color: ThemeColors.white, strokeWidth: 4),
               ),
             ),
           ),
@@ -229,12 +218,12 @@ class _ProfileScreenState extends State<ProfileScreen> {
         imageUrl: user.profileImageUrl!,
         fit: BoxFit.cover,
         placeholder: (context, url) => const Center(child: CircularProgressIndicator()),
-        errorWidget: (context, url, error) => const Icon(Icons.person, size: 75, color: AppColors.primaryBlue),
+        errorWidget: (context, url, error) => const Icon(Icons.person, size: 75, color: ThemeColors.primaryBlue),
       );
     } else {
       return Container(
-        color: AppColors.lightBlue,
-        child: const Icon(Icons.person, size: 75, color: AppColors.primaryBlue),
+        color: ThemeColors.lighterBlue,
+        child: const Icon(Icons.person, size: 75, color: ThemeColors.primaryBlue),
       );
     }
   }
@@ -256,13 +245,13 @@ class _ProfileScreenState extends State<ProfileScreen> {
             initialValue: user?.phoneNumber ?? 'غير متوفر',
             decoration: _inputDecoration('رقم الهاتف', Icons.phone),
             enabled: false,
-            style: const TextStyle(fontSize: 16, color: AppColors.grey),
+            style: const TextStyle(fontSize: 16, color: ThemeColors.grey),
           ),
           const SizedBox(height: 40),
           ElevatedButton(
             style: ElevatedButton.styleFrom(
-              backgroundColor: AppColors.primaryBlue,
-              foregroundColor: AppColors.white,
+              backgroundColor: ThemeColors.primaryBlue,
+              foregroundColor: ThemeColors.white,
               shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(15)),
               padding: const EdgeInsets.symmetric(horizontal: 50, vertical: 15),
               elevation: 8,
@@ -286,29 +275,29 @@ class _ProfileScreenState extends State<ProfileScreen> {
   InputDecoration _inputDecoration(String label, IconData icon) {
     return InputDecoration(
       labelText: label,
-      labelStyle: const TextStyle(color: AppColors.grey),
+      labelStyle: const TextStyle(color: ThemeColors.grey),
       prefixIcon: Container(
         margin: const EdgeInsets.all(10),
         decoration: BoxDecoration(
-          color: AppColors.yellow,
+          color: ThemeColors.yellow,
           borderRadius: BorderRadius.circular(10),
         ),
-        child: Icon(icon, color: AppColors.white, size: 22),
+        child: Icon(icon, color: ThemeColors.white, size: 22),
       ),
       border: OutlineInputBorder(
         borderRadius: BorderRadius.circular(15),
-        borderSide: const BorderSide(color: AppColors.lightBlue),
+        borderSide: const BorderSide(color: ThemeColors.lighterBlue),
       ),
       focusedBorder: OutlineInputBorder(
         borderRadius: BorderRadius.circular(15),
-        borderSide: const BorderSide(color: AppColors.primaryBlue, width: 2),
+        borderSide: const BorderSide(color: ThemeColors.primaryBlue, width: 2),
       ),
       errorBorder: OutlineInputBorder(
         borderRadius: BorderRadius.circular(15),
-        borderSide: const BorderSide(color: AppColors.error),
+        borderSide: const BorderSide(color: ThemeColors.error),
       ),
       filled: true,
-      fillColor: AppColors.white,
+      fillColor: ThemeColors.white,
       contentPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 20),
     );
   }
@@ -319,7 +308,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(message),
-          backgroundColor: isError ? AppColors.error : AppColors.success,
+          backgroundColor: isError ? ThemeColors.error : ThemeColors.success,
         ),
       );
     }
@@ -334,7 +323,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
   Widget _buildSignOutButton(ProfileProvider provider) {
     return TextButton(
       style: TextButton.styleFrom(
-        foregroundColor: AppColors.error,
+        foregroundColor: ThemeColors.error,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(15),
         ),
