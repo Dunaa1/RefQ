@@ -7,7 +7,7 @@ import 'package:refq_app/views/pages/pet_details_page.dart';
 import 'package:refq_app/views/pages/count_pill.dart';
 import 'package:refq_app/views/pages/pet_card.dart';
 
-// لوحة الألوان
+
 const kPurple   = Color(0xFFD8CBF5);
 const kOrange   = Color(0xFFFFE9C2);
 const kBabyBlue = Color(0xFFC2EBFF);
@@ -76,7 +76,6 @@ class _AdoptionPageState extends State<AdoptionPage> {
 
     return Scaffold(
       backgroundColor: Colors.white, // الخلفية المطلوبة
-      appBar: AppBar(title: const Text('Adoption Page')),
       body: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
         child: Column(
@@ -132,15 +131,7 @@ class _AdoptionPageState extends State<AdoptionPage> {
               ],
             ),
 
-            const SizedBox(height: 12),
-            const Text(
-              'Adopt Pet',
-              style: TextStyle(
-                fontSize: 24,
-                fontWeight: FontWeight.w800,
-                color: kNavy, // عنوان داكن
-              ),
-            ),
+
             const SizedBox(height: 12),
 
             // القائمة
