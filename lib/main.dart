@@ -5,13 +5,12 @@ import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'firebase_options.dart';
-void main() async{
+void main() async {
   WidgetsFlutterBinding.ensureInitialized();
-  await Firebase.initializeApp(
-    options: DefaultFirebaseOptions.currentPlatform,
-  );
+  await Firebase.initializeApp();
   runApp(const MyApp());
 }
+
 
 class MyApp extends StatefulWidget {
   const MyApp({super.key});
@@ -26,6 +25,8 @@ class _MyAppState extends State<MyApp> {
     // TODO: implement initState
     initThemeMode();
     super.initState();
+
+
   }
   void initThemeMode() async{
     final prefs = await SharedPreferences.getInstance();

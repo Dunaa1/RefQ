@@ -15,7 +15,7 @@ class WelcomePage extends StatelessWidget {
             child: Column(
               mainAxisAlignment: MainAxisAlignment.center ,
               children: [
-                Lottie.asset("assets/images/welcome_image"),
+                Image.asset("assets/images/welcome_image.png"),
                 FittedBox(
                   child: Text("RefQ",
                     style: TextStyle(fontSize:50, fontWeight:FontWeight.bold,fontStyle: FontStyle.italic, ),
