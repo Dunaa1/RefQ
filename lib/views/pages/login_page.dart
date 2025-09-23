@@ -68,6 +68,7 @@ class _LoginPageState extends State<LoginPage> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
+              Image.asset("assets/images/curve.png"),
               const SizedBox(height: 40),
 
               const Center(

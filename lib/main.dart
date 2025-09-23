@@ -2,6 +2,7 @@ import 'package:refq_app/data/constants.dart';
 import 'package:refq_app/data/notifier.dart';
 import 'package:refq_app/views/pages/servicesMenu.dart';
 import 'package:flutter/material.dart';
+import 'package:refq_app/views/pages/welcome_page.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'firebase_options.dart';
@@ -56,7 +57,7 @@ class _MyAppState extends State<MyApp> {
             ),
           ),
           // هنا قمنا بتغيير الصفحة من WelcomePage إلى ServicesMenu
-          home: ServicesMenu(),
+          home: WelcomePage(),
         );
       },
     );
