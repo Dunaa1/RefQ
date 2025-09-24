@@ -1,16 +1,17 @@
 import 'package:refq_app/data/constants.dart';
 import 'package:refq_app/data/notifier.dart';
 import 'package:flutter/material.dart';
+import 'package:refq_app/views/pages/servicesMenu.dart';
 import 'package:refq_app/views/pages/splash_screen.dart';
+import 'package:refq_app/views/pages/welcome_page.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:firebase_core/firebase_core.dart';
+import 'data/theme_colors.dart';
 import 'firebase_options.dart';
-
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
 
-  // إضافة التحقق لتجنب تكرار التهيئة
   try {
     await Firebase.initializeApp(
       options: DefaultFirebaseOptions.currentPlatform,
@@ -51,12 +52,19 @@ class _MyAppState extends State<MyApp> {
           debugShowCheckedModeBanner: false,
           theme: ThemeData(
             colorScheme: ColorScheme.fromSeed(
-              seedColor: Colors.teal,
+              seedColor: ThemeColors.lighterBlue,
               brightness: value ? Brightness.dark : Brightness.light,
             ),
           ),
-          // هنا قمنا بتغيير الصفحة من WelcomePage إلى ServicesMenu
+          // default page
           home: AnimatedSplashScreen(),
+
+
+          routes: {
+            "/splash": (context) => AnimatedSplashScreen(),
+            "/welcome": (context) => WelcomePage(),
+            "/home": (context) => ServicesMenu(),
+          },
         );
       },
     );

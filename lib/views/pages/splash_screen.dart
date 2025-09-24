@@ -48,71 +48,43 @@ class _AnimatedSplashScreenState extends State<AnimatedSplashScreen>
     );
 
     // Setup animations
-    _logoScale = Tween<double>(
-      begin: 0.0,
-      end: 1.0,
-    ).animate(CurvedAnimation(
-      parent: _logoController,
-      curve: Curves.elasticOut,
-    ));
+    _logoScale = Tween<double>(begin: 0.0, end: 1.0).animate(
+      CurvedAnimation(parent: _logoController, curve: Curves.elasticOut),
+    );
 
-    _logoRotation = Tween<double>(
-      begin: -0.5,
-      end: 0.0,
-    ).animate(CurvedAnimation(
-      parent: _logoController,
-      curve: Curves.easeOutBack,
-    ));
+    _logoRotation = Tween<double>(begin: -0.5, end: 0.0).animate(
+      CurvedAnimation(parent: _logoController, curve: Curves.easeOutBack),
+    );
 
-    _pawAnimation = Tween<double>(
-      begin: 0.0,
-      end: 1.0,
-    ).animate(CurvedAnimation(
-      parent: _pawController,
-      curve: Curves.easeInOut,
-    ));
+    _pawAnimation = Tween<double>(begin: 0.0, end: 1.0).animate(
+      CurvedAnimation(parent: _pawController, curve: Curves.easeInOut),
+    );
 
-    _fadeAnimation = Tween<double>(
-      begin: 0.0,
-      end: 1.0,
-    ).animate(CurvedAnimation(
-      parent: _fadeController,
-      curve: Curves.easeIn,
-    ));
+    _fadeAnimation = Tween<double>(begin: 0.0, end: 1.0).animate(
+      CurvedAnimation(parent: _fadeController, curve: Curves.easeIn),
+    );
 
-    _bounceAnimation = Tween<double>(
-      begin: 0.8,
-      end: 1.0,
-    ).animate(CurvedAnimation(
-      parent: _scaleController,
-      curve: Curves.bounceOut,
-    ));
+    _bounceAnimation = Tween<double>(begin: 0.8, end: 1.0).animate(
+      CurvedAnimation(parent: _scaleController, curve: Curves.bounceOut),
+    );
 
-    // Start animations sequence
     _startAnimations();
   }
 
   void _startAnimations() async {
-    // Start fade in
     _fadeController.forward();
-
-    // Wait a bit then start logo animation
     await Future.delayed(const Duration(milliseconds: 300));
     _logoController.forward();
-
-    // Start paw prints animation
     await Future.delayed(const Duration(milliseconds: 500));
     _pawController.forward();
-
-    // Start bounce animation
     await Future.delayed(const Duration(milliseconds: 800));
     _scaleController.forward();
 
-    // Navigate to next screen after animations complete
+    // Navigate after animations
     await Future.delayed(const Duration(milliseconds: 3000));
     if (mounted) {
-      // Navigate to your main screen
-      Navigator.pushReplacement(context, MaterialPageRoute(builder: (context) => WelcomePage()));
+      Navigator.pushReplacement(
+          context, MaterialPageRoute(builder: (_) => const WelcomePage()));
     }
   }
 
@@ -144,17 +116,13 @@ class _AnimatedSplashScreenState extends State<AnimatedSplashScreen>
         ),
         child: Stack(
           children: [
-            // Floating paw prints background
+            // Floating paw prints
             ...List.generate(6, (index) => _buildFloatingPaw(index)),
 
-            // Main content
+            // Center content
             Center(
               child: AnimatedBuilder(
-                animation: Listenable.merge([
-                  _logoController,
-                  _fadeController,
-                  _scaleController,
-                ]),
+                animation: Listenable.merge([_logoController, _fadeController, _scaleController]),
                 builder: (context, child) {
                   return FadeTransition(
                     opacity: _fadeAnimation,
@@ -165,53 +133,31 @@ class _AnimatedSplashScreenState extends State<AnimatedSplashScreen>
                         child: Transform.rotate(
                           angle: _logoRotation.value,
                           child: Column(
-                            mainAxisAlignment: MainAxisAlignment.center,
+                            mainAxisSize: MainAxisSize.min,
                             children: [
-                              // Main logo using image asset
-                              Container(
-                                width: 200,
-                                height: 200,
-                                decoration: BoxDecoration(
-                                  color: Colors.white,
-                                  shape: BoxShape.circle,
-                                  boxShadow: [
-                                    BoxShadow(
-                                      color: Colors.black.withOpacity(0.1),
-                                      blurRadius: 20,
-                                      spreadRadius: 5,
-                                    ),
-                                  ],
-                                ),
-                                child: Padding(
-                                  padding: const EdgeInsets.all(20),
-                                  child: Image.asset(
-                                    'assets/images/logo.png', // Replace with your logo path
+                              // Logo
+                              Image.asset(
+                                'assets/images/logo.png',
+                                width: 160,
+                                height: 160,
+                                fit: BoxFit.contain,
+                                errorBuilder: (context, error, stackTrace) {
+                                  return Container(
                                     width: 160,
                                     height: 160,
-                                    fit: BoxFit.contain,
-                                    errorBuilder: (context, error, stackTrace) {
-                                      // Fallback if image doesn't load
-                                      return Container(
-                                        width: 160,
-                                        height: 160,
-                                        decoration: BoxDecoration(
-                                          color: Colors.blue.shade100,
-                                          shape: BoxShape.circle,
-                                        ),
-                                        child: Icon(
-                                          Icons.pets,
-                                          size: 80,
-                                          color: Colors.blue.shade600,
-                                        ),
-                                      );
-                                    },
-                                  ),
-                                ),
+                                    decoration: BoxDecoration(
+                                      color: Colors.blue.shade100,
+                                      shape: BoxShape.circle,
+                                    ),
+                                    child: Icon(
+                                      Icons.pets,
+                                      size: 80,
+                                      color: Colors.blue.shade600,
+                                    ),
+                                  );
+                                },
                               ),
-
-                              const SizedBox(height: 40),
-
-                              // App name
+                              const SizedBox(height: 20),
                               Text(
                                 'Refq',
                                 style: TextStyle(
@@ -221,9 +167,7 @@ class _AnimatedSplashScreenState extends State<AnimatedSplashScreen>
                                   letterSpacing: 2,
                                 ),
                               ),
-
                               const SizedBox(height: 10),
-
                               Text(
                                 'Caring for your beloved pets',
                                 style: TextStyle(
@@ -236,25 +180,6 @@ class _AnimatedSplashScreenState extends State<AnimatedSplashScreen>
                           ),
                         ),
                       ),
-                    ),
-                  );
-                },
-              ),
-            ),
-
-            // Loading indicator at bottom
-            Positioned(
-              bottom: 80,
-              left: 0,
-              right: 0,
-              child: AnimatedBuilder(
-                animation: _fadeController,
-                builder: (context, child) {
-                  return FadeTransition(
-                    opacity: _fadeAnimation,
-                    child: Column(
-                      children: [
-                      ],
                     ),
                   );
                 },
@@ -280,17 +205,16 @@ class _AnimatedSplashScreenState extends State<AnimatedSplashScreen>
     return AnimatedBuilder(
       animation: _pawController,
       builder: (context, child) {
-        final delayedAnimation = Tween<double>(
-          begin: 0.0,
-          end: 1.0,
-        ).animate(CurvedAnimation(
-          parent: _pawController,
-          curve: Interval(
-            delays[index] / 2000.0,
-            (delays[index] + 800) / 2000.0,
-            curve: Curves.easeOut,
+        final delayedAnimation = Tween<double>(begin: 0.0, end: 1.0).animate(
+          CurvedAnimation(
+            parent: _pawController,
+            curve: Interval(
+              delays[index] / 2000.0,
+              (delays[index] + 800) / 2000.0,
+              curve: Curves.easeOut,
+            ),
           ),
-        ));
+        );
 
         return Positioned(
           left: positions[index].dx,
@@ -309,12 +233,11 @@ class _AnimatedSplashScreenState extends State<AnimatedSplashScreen>
 
   Widget _buildPawPrint(double size) {
     return Image.asset(
-      'assets/images/paw_print.png', // Replace with your paw print asset
+      'assets/images/paw_print.png',
       width: size,
       height: size,
       color: Colors.blue.shade300,
       errorBuilder: (context, error, stackTrace) {
-        // Fallback custom paw print if image doesn't load
         return CustomPaint(
           size: Size(size, size),
           painter: PawPrintPainter(),
@@ -324,7 +247,6 @@ class _AnimatedSplashScreenState extends State<AnimatedSplashScreen>
   }
 }
 
-// Fallback painter for paw prints
 class PawPrintPainter extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
