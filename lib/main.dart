@@ -3,7 +3,8 @@ import 'package:refq_app/data/notifier.dart';
 import 'package:refq_app/views/pages/Adoption_page.dart';
 import 'package:refq_app/views/pages/welcome_page.dart';
 import 'package:refq_app/views/pages/services_page.dart';
-
+import 'package:refq_app/views/pages/splash_screen.dart';
+import 'package:refq_app/data/theme_colors.dart';
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:firebase_core/firebase_core.dart';
@@ -54,12 +55,12 @@ class _MyAppState extends State<MyApp> {
           debugShowCheckedModeBanner: false,
           theme: ThemeData(
             colorScheme: ColorScheme.fromSeed(
-              seedColor: Colors.teal,
+              seedColor: ThemeColors.babyBlue,
               brightness: value ? Brightness.dark : Brightness.light,
             ),
           ),
 
-          home: ServicesPage(currentUserId:"0iG5PFrprvYsXjj5GcHQ"),
+          home: AnimatedSplashScreen(),
         );
       },
     );
