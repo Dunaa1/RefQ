@@ -163,13 +163,15 @@ class _AdoptionPageState extends State<AdoptionPage> {
                     }
 
                     return GridView.builder(
-                      padding: const EdgeInsets.only(bottom: 8),
                       gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
                         crossAxisCount: 2,
                         mainAxisSpacing: 14,
                         crossAxisSpacing: 14,
-                        childAspectRatio: .9,
+                        // childAspectRatio: 0.75,   // لو كنتِ تستخدمينه، امسحيه
+                        mainAxisExtent: 280,          // ← زيديها (جرّبي 280 أو 285)
                       ),
+
+
                       itemCount: pets.length,
                       itemBuilder: (_, i) {
                         final bg = palette[i % palette.length];

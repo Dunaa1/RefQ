@@ -60,7 +60,7 @@ class _MyAppState extends State<MyApp> {
             ),
           ),
 
-          home: AnimatedSplashScreen(),
+          home:AdoptionPage(userId:",")
         );
       },
     );
