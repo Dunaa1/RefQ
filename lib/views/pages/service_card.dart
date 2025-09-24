@@ -1,35 +1,35 @@
 import 'package:flutter/material.dart';
 
-const _kNavy = Color(0xFF0C1B4D);
-const _kOrange = Color(0xFFFFE9C2); // same as PetCards
-
 class ServiceCard extends StatelessWidget {
   final String title;
   final String imageAsset;
   final Color bgColor;
+  final Color textColor;
   final VoidCallback? onTap;
 
   const ServiceCard({
     Key? key,
     required this.title,
     required this.imageAsset,
-    this.bgColor = _kOrange,
+    this.bgColor = const Color(0xFFFFE9C2), // Lighter yellow background
+    this.textColor = const Color(0xFFF9D03A), // Yellow text color
     this.onTap,
   }) : super(key: key);
 
   @override
   Widget build(BuildContext context) {
     return Container(
-      margin: const EdgeInsets.symmetric(vertical: 40), // more space between cards
+      margin: const EdgeInsets.symmetric(vertical: 20),
       child: InkWell(
         borderRadius: BorderRadius.circular(28),
         onTap: onTap ?? () => print('$title tapped'),
         child: Stack(
           clipBehavior: Clip.none,
           children: [
-            // Card rectangle
+            // Card rectangle (vertical shape)
             Container(
-              height: 180,
+              height: 250, // Adjusted height
+              width: 320,  // Increased card width
               decoration: BoxDecoration(
                 color: bgColor,
                 borderRadius: BorderRadius.circular(28),
@@ -41,28 +41,41 @@ class ServiceCard extends StatelessWidget {
                   ),
                 ],
               ),
-              padding: const EdgeInsets.fromLTRB(16, 60, 16, 16), // top padding for image
-              alignment: Alignment.topLeft,
+              alignment: Alignment.center, // Center the text inside the card
               child: Text(
                 title,
-                style: const TextStyle(
+                style: TextStyle(
                   fontWeight: FontWeight.w800,
-                  fontSize: 18,
-                  color: _kNavy,
+                  fontSize: 22, // Increased text size
+                  color: textColor, // Set text color to yellow
                 ),
               ),
             ),
 
-            // Image floating above the card (smaller size)
+            // Pet image at the top center (partially outside the card)
             Positioned(
-              top: -15,
-              right: 16,
+              top: -50, // Move the image outside of the card
+              left: 110, // Center horizontally based on the width
               child: SizedBox(
-                width: 80, // smaller width
-                height: 80, // smaller height
+                width: 120, // Increased image size
+                height: 120, // Increased image size
                 child: Image.asset(
                   imageAsset,
                   fit: BoxFit.contain,
+                ),
+              ),
+            ),
+
+            // Paw icon at the bottom right (larger and rotated)
+            Positioned(
+              bottom: 10,
+              right: 10,
+              child: Transform.rotate(
+                angle: 0.3, // Slight rotation for the right paw print
+                child: Icon(
+                  Icons.pets, // Paw print icon
+                  color: Color(0xFFF9D03A), // Yellow paw color
+                  size: 60, // Larger paw print
                 ),
               ),
             ),

@@ -18,30 +18,36 @@ class ServicesPage extends StatelessWidget {
 
           Expanded(
             child: Container(
-              color: Colors.grey[200],
-              padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 20),
-              child: ListView(
-                children: [
-                  ServiceCard(
-                    title: 'Adoption',
-                    imageAsset: 'assets/images/bird.png',
-                    onTap: () {
-                      // Navigate to AdoptionPage, passing the userId
-                      Navigator.push(
-                        context,
-                        MaterialPageRoute(
-                          builder: (_) => AdoptionPage(userId: currentUserId),
-                        ),
-                      );
-                    },
-                  ),
-                  const SizedBox(height: 30), // more space between boxes
+              color: Colors.white,
+              padding: const EdgeInsets.symmetric(horizontal: 40, vertical: 20), // Increased left padding
+              child: Center( // Center the content on the screen
+                child: ListView(
+                  children: [
+                    ServiceCard(
+                      title: 'Adoption',
+                      imageAsset: 'assets/images/bird.png',
+                      bgColor: Color(0xFFFFE9C2), // Lighter yellow background
+                      textColor: Color(0xFFF9D03A), // Text color set to yellow
+                      onTap: () {
+                        // Navigate to AdoptionPage, passing the userId
+                        Navigator.push(
+                          context,
+                          MaterialPageRoute(
+                            builder: (_) => AdoptionPage(userId: currentUserId),
+                          ),
+                        );
+                      },
+                    ),
+                    const SizedBox(height: 30), // More space between boxes
 
-                  const ServiceCard(
-                    title: 'Boarding Service',
-                    imageAsset: 'assets/images/cat.png',
-                  ),
-                ],
+                    const ServiceCard(
+                      title: 'Boarding Service',
+                      imageAsset: 'assets/images/cat.png',
+                      bgColor: Color(0xFFFFE9C2), // Lighter yellow background
+                      textColor: Color(0xFFF9D03A), // Text color set to yellow
+                    ),
+                  ],
+                ),
               ),
             ),
           ),

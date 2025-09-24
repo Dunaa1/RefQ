@@ -1,7 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:refq_app/models/pet.dart';
-import 'package:refq_app/views/pages/add_pet_button.dart';
+import 'package:refq_app/views/pages/select_pet_for_adop.dart';
+
 import 'package:refq_app/views/pages/filter_sheet.dart';
 import 'package:refq_app/views/pages/pet_details_page.dart';
 import 'package:refq_app/views/pages/count_pill.dart';
@@ -76,12 +77,10 @@ class _AdoptionPageState extends State<AdoptionPage> {
     return Scaffold(
       backgroundColor: Colors.white,
 
-
       appBar: PreferredSize(
         preferredSize: const Size.fromHeight(56),
         child: const CustomTopBar(title: 'Adoption'),
       ),
-
 
       bottomNavigationBar: CustomBottomNavBar(),
 
@@ -91,16 +90,6 @@ class _AdoptionPageState extends State<AdoptionPage> {
           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
           child: Column(
             children: [
-              // زر إضافة حيوان
-              Align(
-                alignment: Alignment.centerLeft,
-                child: Padding(
-                  padding: const EdgeInsets.only(bottom: 12),
-                  child: AddPetButton(currentUserId: widget.userId),
-                ),
-              ),
-
-
               Row(
                 children: [
                   GestureDetector(
@@ -136,7 +125,6 @@ class _AdoptionPageState extends State<AdoptionPage> {
 
               const SizedBox(height: 12),
 
-
               Expanded(
                 child: StreamBuilder<List<Pet>>(
                   stream: _petsStream,
@@ -167,11 +155,8 @@ class _AdoptionPageState extends State<AdoptionPage> {
                         crossAxisCount: 2,
                         mainAxisSpacing: 14,
                         crossAxisSpacing: 14,
-                        // childAspectRatio: 0.75,
                         mainAxisExtent: 280,
                       ),
-
-
                       itemCount: pets.length,
                       itemBuilder: (_, i) {
                         final bg = palette[i % palette.length];
@@ -194,6 +179,26 @@ class _AdoptionPageState extends State<AdoptionPage> {
           ),
         ),
       ),
+
+      // Floating Action Button (Add Pet Button)
+      floatingActionButtonLocation: FloatingActionButtonLocation.endFloat,  // Move the button to the right corner
+      floatingActionButton: Padding(
+        padding: const EdgeInsets.only(bottom: 30), // Adjust the space from the bottom
+        child: FloatingActionButton(
+          backgroundColor: kNavy, // Button color
+          onPressed: () {
+            // Navigate to SelectPetForAdop page
+            Navigator.push(
+              context,
+              MaterialPageRoute(
+                builder: (_) => SelectPetForAdop(currentUserId: widget.userId),
+              ),
+            );
+          },
+          child: const Icon(Icons.add, size: 40, color: Colors.white), // Plus icon in the middle
+        ),
+      ),
+
     );
   }
 }

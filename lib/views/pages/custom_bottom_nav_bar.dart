@@ -52,7 +52,7 @@ class CustomBottomNavBar extends StatelessWidget {
                   onPressed: () {},
                   icon: Icon(
                     Icons.menu,
-                    color: Color(0xFFFFD700), // Yellow
+                    color: Color(0xFF64ADEF), // Yellow
                     size: 32,
                   ),
                 ),
