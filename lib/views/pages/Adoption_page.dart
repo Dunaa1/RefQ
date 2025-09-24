@@ -76,17 +76,17 @@ class _AdoptionPageState extends State<AdoptionPage> {
     return Scaffold(
       backgroundColor: Colors.white,
 
-      // ✅ التوب بار المخصص
+
       appBar: PreferredSize(
         preferredSize: const Size.fromHeight(56),
         child: const CustomTopBar(title: 'Adoption'),
       ),
 
-      // ✅ البوتوم ناف بار المخصص
+
       bottomNavigationBar: CustomBottomNavBar(),
 
       body: SafeArea(
-        top: false, // لأن عندنا AppBar بالفعل
+        top: false,
         child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
           child: Column(
@@ -100,7 +100,7 @@ class _AdoptionPageState extends State<AdoptionPage> {
                 ),
               ),
 
-              // صف الفلتر + العداد
+
               Row(
                 children: [
                   GestureDetector(
@@ -136,7 +136,7 @@ class _AdoptionPageState extends State<AdoptionPage> {
 
               const SizedBox(height: 12),
 
-              // شبكة البطاقات
+
               Expanded(
                 child: StreamBuilder<List<Pet>>(
                   stream: _petsStream,
@@ -167,8 +167,8 @@ class _AdoptionPageState extends State<AdoptionPage> {
                         crossAxisCount: 2,
                         mainAxisSpacing: 14,
                         crossAxisSpacing: 14,
-                        // childAspectRatio: 0.75,   // لو كنتِ تستخدمينه، امسحيه
-                        mainAxisExtent: 280,          // ← زيديها (جرّبي 280 أو 285)
+                        // childAspectRatio: 0.75,
+                        mainAxisExtent: 280,
                       ),
 
 

@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:refq_app/models/pet.dart';
 
-const kLightBlue = Color(0xFFC2EBFF); // الخلفية الفاتحة (plain)
-const kBlue      = Color(0xFF64ADEF); // الأزرق الغامق
+const kLightBlue = Color(0xFFC2EBFF);
+const kBlue      = Color(0xFF64ADEF);
 const kNavy      = Color(0xFF0C1B4D);
 
 class PetDetailsPage extends StatelessWidget {
@@ -14,21 +14,21 @@ class PetDetailsPage extends StatelessWidget {
     final ageLabel = _formatAgePretty(pet.age);
 
     return Scaffold(
-      backgroundColor: kLightBlue, // خلفية سادة
+      backgroundColor: kLightBlue,
       body: SafeArea(
         child: LayoutBuilder(
           builder: (context, c) {
-            // نزّل اللوح الأبيض شوي عشان الصورة تبان فوق
+
             final shortestSide = c.biggest.shortestSide;
-// صندوق كبير وواضح
+
             final double photoSize = (shortestSide * 0.68).clamp(280.0, 460.0);
-// نزّل اللوح الأبيض شوي لأن الصورة كبرت
+
             final double sheetTop  = c.maxHeight * 0.60;
 
 
             return Stack(
               children: [
-                // زر رجوع
+
                 Positioned(
                   top: 12,
                   left: 12,
@@ -39,19 +39,19 @@ class PetDetailsPage extends StatelessWidget {
                   ),
                 ),
 
-                // صندوق صورة الحيوان — بالنص فوق
+
                 Align(
                   alignment: const Alignment(0, -0.62),
                   child: _PetPhotoBox(
                     size: photoSize,
                     imageUrl: (pet.imageUrl ?? '').trim().isEmpty ? null : pet.imageUrl,
-                    // ركّز الاقتصاص للأعلى قليلًا عشان الوجه يبان أكثر
+
                     alignment: Alignment.topCenter,
                   ),
                 ),
 
 
-                // اللوح الأبيض (المحتوى)
+
                 Positioned.fill(
                   top: sheetTop,
                   child: Container(
@@ -63,7 +63,7 @@ class PetDetailsPage extends StatelessWidget {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.center, // وسط
                       children: [
-                        // الاسم + العمر (سنتر)
+
                         Text(
                           pet.name,
                           textAlign: TextAlign.center,
@@ -82,7 +82,7 @@ class PetDetailsPage extends StatelessWidget {
 
                         const SizedBox(height: 18),
 
-                        // بوكسات المعلومات — بالوسط ومنزّلة شوي
+
                         Wrap(
                           alignment: WrapAlignment.center,
                           spacing: 12,
@@ -222,11 +222,11 @@ class _InfoPill extends StatelessWidget {
   }
 }
 
-// إطار صورة الحيوان
+
 class _PetPhotoBox extends StatelessWidget {
   final double size;
   final String? imageUrl;
-  final Alignment alignment; // جديد
+  final Alignment alignment;
   const _PetPhotoBox({
     required this.size,
     this.imageUrl,
@@ -261,8 +261,8 @@ class _PetPhotoBox extends StatelessWidget {
 
     return Image.network(
       imageUrl!,
-      fit: BoxFit.cover,                 // يملىء البوكس بالكامل
-      alignment: alignment,             // ← نتحكم وين يتركز الاقتصاص
+      fit: BoxFit.cover,
+      alignment: alignment,
       filterQuality: FilterQuality.high,
       loadingBuilder: (c, w, p) =>
       p == null ? w : const Center(child: CircularProgressIndicator()),

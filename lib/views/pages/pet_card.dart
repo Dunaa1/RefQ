@@ -134,6 +134,7 @@ class _Chip extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
+      alignment: Alignment.center,
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
       decoration: BoxDecoration(
         color: kBabyBlue,
@@ -142,8 +143,9 @@ class _Chip extends StatelessWidget {
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
+        mainAxisAlignment: MainAxisAlignment.center,  // ← سنتر أفقي
+        crossAxisAlignment: CrossAxisAlignment.center, // ← سنتر عمودي
         children: [
-
           Container(
             width: 6,
             height: 6,
@@ -152,6 +154,7 @@ class _Chip extends StatelessWidget {
           const SizedBox(width: 6),
           Text(
             text,
+            textAlign: TextAlign.center, // ← سنتر النص نفسه
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
             style: const TextStyle(
@@ -166,3 +169,4 @@ class _Chip extends StatelessWidget {
     );
   }
 }
+
