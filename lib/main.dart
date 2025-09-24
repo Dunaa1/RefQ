@@ -2,7 +2,7 @@ import 'package:refq_app/data/constants.dart';
 import 'package:refq_app/data/notifier.dart';
 import 'package:refq_app/views/pages/Adoption_page.dart';
 import 'package:refq_app/views/pages/welcome_page.dart';
-import 'package:refq_app/views/pages/servicesMenu.dart';
+import 'package:refq_app/views/pages/services_page.dart';
 
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -59,7 +59,7 @@ class _MyAppState extends State<MyApp> {
             ),
           ),
 
-          home: AdoptionPage(userId: "0iG5PFrprvYsXjj5GcHQ"),
+          home: ServicesPage(),
         );
       },
     );
