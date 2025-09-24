@@ -48,6 +48,8 @@ dependencies:
   provider: ^6.0.5
   cached_network_image: ^3.2.3
   flutter_custom_clippers: ^2.1.0
+  equatable: ^2.0.7
+  flutter_riverpod: ^3.0.0
 
 dev_dependencies:
   flutter_test:
