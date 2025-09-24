@@ -19,9 +19,12 @@ class PetDetailsPage extends StatelessWidget {
         child: LayoutBuilder(
           builder: (context, c) {
             // نزّل اللوح الأبيض شوي عشان الصورة تبان فوق
-            final double sheetTop  = c.maxHeight * 0.50;
-            // حجم إطار صورة الحيوان
-            final double photoSize = 210;
+            final shortestSide = c.biggest.shortestSide;
+// صندوق كبير وواضح
+            final double photoSize = (shortestSide * 0.68).clamp(280.0, 460.0);
+// نزّل اللوح الأبيض شوي لأن الصورة كبرت
+            final double sheetTop  = c.maxHeight * 0.60;
+
 
             return Stack(
               children: [
@@ -38,12 +41,15 @@ class PetDetailsPage extends StatelessWidget {
 
                 // صندوق صورة الحيوان — بالنص فوق
                 Align(
-                  alignment: const Alignment(0, -0.60), // وسط مائل للأعلى
+                  alignment: const Alignment(0, -0.62),
                   child: _PetPhotoBox(
                     size: photoSize,
-                    // imageUrl: (pet.imageUrl ?? '').trim().isEmpty ? null : pet.imageUrl,
+                    imageUrl: (pet.imageUrl ?? '').trim().isEmpty ? null : pet.imageUrl,
+                    // ركّز الاقتصاص للأعلى قليلًا عشان الوجه يبان أكثر
+                    alignment: Alignment.topCenter,
                   ),
                 ),
+
 
                 // اللوح الأبيض (المحتوى)
                 Positioned.fill(
@@ -220,11 +226,16 @@ class _InfoPill extends StatelessWidget {
 class _PetPhotoBox extends StatelessWidget {
   final double size;
   final String? imageUrl;
-  const _PetPhotoBox({required this.size, this.imageUrl});
+  final Alignment alignment; // جديد
+  const _PetPhotoBox({
+    required this.size,
+    this.imageUrl,
+    this.alignment = Alignment.center,
+  });
 
   @override
   Widget build(BuildContext context) {
-    final border = BorderRadius.circular(28);
+    final border = BorderRadius.circular(36);
     return Container(
       width: size,
       height: size,
@@ -233,26 +244,37 @@ class _PetPhotoBox extends StatelessWidget {
         borderRadius: border,
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withOpacity(.06),
-            blurRadius: 18,
-            offset: const Offset(0, 8),
+            color: Colors.black.withAlpha(28),
+            blurRadius: 24,
+            offset: const Offset(0, 10),
           ),
         ],
+        border: Border.all(color: Colors.black12, width: 1),
       ),
       clipBehavior: Clip.antiAlias,
-      child: imageUrl == null
-          ? Container(
-        color: kLightBlue,
-        child: const Icon(Icons.pets, color: kBlue, size: 72),
-      )
-          : Image.network(
-        imageUrl!,
-        fit: BoxFit.cover,
-        errorBuilder: (_, __, ___) => Container(
-          color: kLightBlue,
-          child: const Icon(Icons.pets, color: kBlue, size: 72),
-        ),
-      ),
+      child: _buildImage(),
+    );
+  }
+
+  Widget _buildImage() {
+    if (imageUrl == null || imageUrl!.trim().isEmpty) return _placeholder();
+
+    return Image.network(
+      imageUrl!,
+      fit: BoxFit.cover,                 // يملىء البوكس بالكامل
+      alignment: alignment,             // ← نتحكم وين يتركز الاقتصاص
+      filterQuality: FilterQuality.high,
+      loadingBuilder: (c, w, p) =>
+      p == null ? w : const Center(child: CircularProgressIndicator()),
+      errorBuilder: (c, e, s) => _placeholder(),
+    );
+  }
+
+  Widget _placeholder() {
+    return Container(
+      color: kLightBlue,
+      alignment: Alignment.center,
+      child: const Icon(Icons.pets, color: kBlue, size: 110),
     );
   }
 }
