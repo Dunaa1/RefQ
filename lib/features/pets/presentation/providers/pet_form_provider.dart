@@ -1,14 +1,14 @@
 import 'dart:io';
 import 'package:equatable/equatable.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_riverpod/legacy.dart';
 import '../../data/models/pet.dart';
 import '../../data/repositories/pets_repository.dart';
 import '../../domain/validators/pet_validators.dart';
 
 final petsRepositoryProvider = Provider<PetsRepository>((ref) => PetsRepository());
 
-final petFormProvider =
-StateNotifierProvider.autoDispose<PetFormNotifier, PetFormState>(
+final petFormProvider = StateNotifierProvider.autoDispose<PetFormNotifier, PetFormState>(
         (ref) => PetFormNotifier(ref.watch(petsRepositoryProvider)));
 
 class PetFormState extends Equatable {
