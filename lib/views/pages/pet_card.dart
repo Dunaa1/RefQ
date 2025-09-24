@@ -20,7 +20,7 @@ class PetCard extends StatelessWidget {
     final s = raw.trim().toLowerCase();
     if (s.contains('cat'))    return 'assets/images/cat.png';
     if (s.contains('dog'))    return 'assets/images/dog.png';
-    if (s.contains('turtle')) return 'assets/images/turtl.png';
+    if (s.contains('turtle')) return 'assets/images/turtle.png';
     if (s.contains('fish'))   return 'assets/images/fish.png';
     if (s.contains('bird'))   return 'assets/images/bird.png';
     if (s.contains('rabbit')) return 'assets/images/rabbit.png';
@@ -43,12 +43,12 @@ class PetCard extends StatelessWidget {
         child: LayoutBuilder(
           builder: (context, c) {
             final shortest = c.biggest.shortestSide;
-            final iconSize = shortest * 0.92; // حجم كبير مثل التصميم
+            final iconSize = shortest * 0.92;
 
             return Stack(
               clipBehavior: Clip.none,
               children: [
-                // الاسم: أعلى يسار
+
                 Positioned(
                   left: 8,
                   top: 8,
@@ -64,7 +64,7 @@ class PetCard extends StatelessWidget {
                   ),
                 ),
 
-                // الأيقونة: أسفل يمين، كبيرة وبدون ميلان
+
                 if (iconPath != null)
                   Positioned(
                     right: 6,

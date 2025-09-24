@@ -26,7 +26,7 @@ class _AdoptionPageState extends State<AdoptionPage> {
   String? _species;
   final Set<String> _availableSpecies = {};
 
-  // مصدر البيانات
+
   late final Stream<List<Pet>> _petsStream = FirebaseFirestore.instance
       .collection('pets')
       .where('isForAdoption', isEqualTo: true)
@@ -71,7 +71,7 @@ class _AdoptionPageState extends State<AdoptionPage> {
 
   @override
   Widget build(BuildContext context) {
-    // بالِت لتلوين البطاقات بالتتابع
+
     const palette = [kPurple, kOrange, kBabyBlue, kGreen];
 
     return Scaffold(
@@ -80,7 +80,7 @@ class _AdoptionPageState extends State<AdoptionPage> {
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
         child: Column(
           children: [
-            // زر الإضافة
+
             Align(
               alignment: Alignment.centerLeft,
               child: Padding(
@@ -89,29 +89,29 @@ class _AdoptionPageState extends State<AdoptionPage> {
               ),
             ),
 
-            // شريط الفلتر + العدّاد
+
             Row(
               children: [
-                // كبسولة الفلتر: خلفية baby blue ونص/أيقونة green
-                // كبسولة الفلتر
+
+
                 GestureDetector(
                   onTap: _openFilterSheet,
                   child: Container(
                     padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
                     decoration: BoxDecoration(
-                      color: kBabyBlue,                         // الخلفية: baby blue
+                      color: kBabyBlue,
                       borderRadius: BorderRadius.circular(999),
                     ),
                     child: Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        const Icon(Icons.filter_list, size: 18, color: kNavy), // الأيقونة: نفس لون النصوص
+                        const Icon(Icons.filter_list, size: 18, color: kNavy),
                         const SizedBox(width: 6),
                         Text(
                           _isFiltering ? _currentFiltersLabel : 'Filter pet…',
                           style: const TextStyle(
                             fontWeight: FontWeight.w600,
-                            color: kNavy,                        // ← هنا تغيّر اللون
+                            color: kNavy,
                           ),
                         ),
                       ],
@@ -121,12 +121,10 @@ class _AdoptionPageState extends State<AdoptionPage> {
 
                 const Spacer(),
 
-                // عدّاد النتائج بنفس ألوان الفلتر
+
                 CountPill(
                   countStream: _petsStream.map((all) => _applyFilters(all).length),
-                  // لو ويدجت CountPill عندك لا يقبل تخصيص ألوان،
-                  // إمّا عدّله ليأخذ bg/fg أو استخدم كبسولة مخصّصة هنا:
-                  // child: _Pill(count: ...),
+
                 ),
               ],
             ),
@@ -134,7 +132,7 @@ class _AdoptionPageState extends State<AdoptionPage> {
 
             const SizedBox(height: 70),
 
-            // القائمة
+
             Expanded(
               child: StreamBuilder<List<Pet>>(
                 stream: _petsStream,
@@ -150,7 +148,7 @@ class _AdoptionPageState extends State<AdoptionPage> {
                     return const Center(child: Text('No pets for adoption yet.'));
                   }
 
-                  // تجميع الأنواع المتاحة
+
                   for (final p in all) {
                     final s = p.species.trim();
                     if (s.isNotEmpty) _availableSpecies.add(s);
@@ -171,7 +169,7 @@ class _AdoptionPageState extends State<AdoptionPage> {
                     ),
                     itemCount: pets.length,
                     itemBuilder: (_, i) {
-                      final bg = palette[i % palette.length]; // تتابع الألوان
+                      final bg = palette[i % palette.length];
                       return PetCard(
                         pet: pets[i],
                         bgColor: bg, // ← مرر اللون للبطاقة
