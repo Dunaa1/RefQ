@@ -7,7 +7,7 @@ class CustomBottomNavBar extends StatelessWidget {
     return Container(
       height: 80,
       decoration: BoxDecoration(
-        color: Color(0xFFADD8E6), // Light blue
+        color: Color(0xFFC2EBFF), // Light blue
         borderRadius: BorderRadius.only(
           topLeft: Radius.circular(25),
           topRight: Radius.circular(25),
@@ -60,7 +60,7 @@ class CustomBottomNavBar extends StatelessWidget {
                   onPressed: () {},
                   icon: Icon(
                     Icons.location_on,
-                    color: Color(0xFF1E90FF), // Blue
+                    color: Color(0xFF64ADEF), // Blue
                     size: 32,
                   ),
                 ),
@@ -68,7 +68,7 @@ class CustomBottomNavBar extends StatelessWidget {
                   onPressed: () {},
                   icon: Icon(
                     Icons.account_balance_wallet,
-                    color: Color(0xFF1E90FF), // Blue
+                    color: Color(0xFF64ADEF), // Blue
                     size: 32,
                   ),
                 ),
@@ -76,7 +76,7 @@ class CustomBottomNavBar extends StatelessWidget {
                   onPressed: () {},
                   icon: Icon(
                     Icons.person,
-                    color: Color(0xFF1E90FF), // Blue
+                    color: Color(0xFF64ADEF), // Blue
                     size: 32,
                   ),
                 ),

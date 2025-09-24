@@ -11,7 +11,7 @@ class CustomTopBar extends StatelessWidget {
     return Container(
       height: MediaQuery.of(context).padding.top + 80,
       decoration: BoxDecoration(
-        color: Color(0xFFADD8E6), // Light blue
+        color: Color(0xFFC2EBFF), // Light blue
         borderRadius: BorderRadius.only(
           bottomLeft: Radius.circular(25),
           bottomRight: Radius.circular(25),
@@ -32,7 +32,7 @@ class CustomTopBar extends StatelessWidget {
                 },
                 icon: Icon(
                   Icons.logout,
-                  color: Color(0xFF1E90FF), // Blue
+                  color: Color(0xFF64ADEF), // Blue
                   size: 28,
                 ),
               ),
@@ -57,7 +57,7 @@ class CustomTopBar extends StatelessWidget {
                     },
                     icon: Icon(
                       Icons.notifications,
-                      color: Color(0xFF1E90FF), // Blue
+                      color: Color(0xFF64ADEF), // Blue
                       size: 28,
                     ),
                   ),
@@ -67,7 +67,7 @@ class CustomTopBar extends StatelessWidget {
                     },
                     icon: Icon(
                       Icons.chat_bubble_outline,
-                      color: Color(0xFF1E90FF), // Blue
+                      color: Color(0xFF64ADEF), // Blue
                       size: 28,
                     ),
                   ),

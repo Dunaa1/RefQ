@@ -59,7 +59,7 @@ class _MyAppState extends State<MyApp> {
             ),
           ),
 
-          home: ServicesPage(),
+          home: ServicesPage(currentUserId: "0iG5PFrprvYsXjj5GcHQ"),
         );
       },
     );
