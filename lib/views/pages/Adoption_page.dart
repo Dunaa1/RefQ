@@ -7,6 +7,13 @@ import 'package:refq_app/views/pages/pet_details_page.dart';
 import 'package:refq_app/views/pages/count_pill.dart';
 import 'package:refq_app/views/pages/pet_card.dart';
 
+
+const kPurple   = Color(0xFFD8CBF5);
+const kOrange   = Color(0xFFFFE9C2);
+const kBabyBlue = Color(0xFFC2EBFF);
+const kGreen    = Color(0xFFE2F5CB);
+const kNavy     = Color(0xFF0C1B4D);
+
 class AdoptionPage extends StatefulWidget {
   final String userId;
   const AdoptionPage({super.key, required this.userId});
@@ -16,13 +23,10 @@ class AdoptionPage extends StatefulWidget {
 }
 
 class _AdoptionPageState extends State<AdoptionPage> {
-  // --- حالة الفلاتر ---
-  String _nameQuery = '';
   String? _species;
-  String? _gender;
   final Set<String> _availableSpecies = {};
 
-  // --- Stream مباشر من Firestore (بدون Repository) ---
+
   late final Stream<List<Pet>> _petsStream = FirebaseFirestore.instance
       .collection('pets')
       .where('isForAdoption', isEqualTo: true)
@@ -32,26 +36,14 @@ class _AdoptionPageState extends State<AdoptionPage> {
       .map((d) => Pet.fromMap(d.id, d.data() as Map<String, dynamic>))
       .toList());
 
-  bool get _isFiltering =>
-      _nameQuery.isNotEmpty || _species != null || _gender != null;
-
-  String get _currentFiltersLabel {
-    final parts = <String>[];
-    if (_nameQuery.isNotEmpty) parts.add('“$_nameQuery”');
-    if (_species != null) parts.add(_species!);
-    if (_gender != null) parts.add(_gender!);
-    return parts.join(' • ');
-  }
+  bool get _isFiltering => _species != null;
+  String get _currentFiltersLabel => _species ?? 'Filter pet…';
 
   List<Pet> _applyFilters(List<Pet> list) {
     return list.where((p) {
-      final matchesName =
-          _nameQuery.isEmpty || p.name.toLowerCase().contains(_nameQuery.toLowerCase());
       final matchesSpecies =
           _species == null || p.species.toLowerCase() == _species!.toLowerCase();
-      final matchesGender =
-          _gender == null || p.gender.toLowerCase() == _gender!.toLowerCase();
-      return matchesName && matchesSpecies && matchesGender;
+      return matchesSpecies;
     }).toList();
   }
 
@@ -63,24 +55,14 @@ class _AdoptionPageState extends State<AdoptionPage> {
         borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
       ),
       builder: (_) => FilterSheet(
-        nameQuery: _nameQuery,
         species: _species,
-        gender: _gender,
         availableSpecies: _availableSpecies.toList()..sort(),
         onClear: () {
-          setState(() {
-            _nameQuery = '';
-            _species = null;
-            _gender = null;
-          });
+          setState(() => _species = null);
           Navigator.pop(context);
         },
-        onApply: (name, species, gender) {
-          setState(() {
-            _nameQuery = name;
-            _species = species;
-            _gender = gender;
-          });
+        onApply: (species) {
+          setState(() => _species = species);
           Navigator.pop(context);
         },
       ),
@@ -89,13 +71,16 @@ class _AdoptionPageState extends State<AdoptionPage> {
 
   @override
   Widget build(BuildContext context) {
+
+    const palette = [kPurple, kOrange, kBabyBlue, kGreen];
+
     return Scaffold(
-      appBar: AppBar(title: const Text('Adoption Page')),
+      backgroundColor: Colors.white, // الخلفية المطلوبة
       body: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
         child: Column(
           children: [
-            // زر الإضافة
+
             Align(
               alignment: Alignment.centerLeft,
               child: Padding(
@@ -104,43 +89,50 @@ class _AdoptionPageState extends State<AdoptionPage> {
               ),
             ),
 
-            // شريط الفلاتر + العدّاد
+
             Row(
               children: [
+
+
                 GestureDetector(
                   onTap: _openFilterSheet,
                   child: Container(
                     padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
                     decoration: BoxDecoration(
-                      color: const Color(0xFFEAF6FF),
+                      color: kBabyBlue,
                       borderRadius: BorderRadius.circular(999),
                     ),
                     child: Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        const Icon(Icons.filter_list, size: 18),
+                        const Icon(Icons.filter_list, size: 18, color: kNavy),
                         const SizedBox(width: 6),
                         Text(
                           _isFiltering ? _currentFiltersLabel : 'Filter pet…',
-                          style: const TextStyle(fontWeight: FontWeight.w600),
+                          style: const TextStyle(
+                            fontWeight: FontWeight.w600,
+                            color: kNavy,
+                          ),
                         ),
                       ],
                     ),
                   ),
                 ),
+
                 const Spacer(),
+
+
                 CountPill(
                   countStream: _petsStream.map((all) => _applyFilters(all).length),
+
                 ),
               ],
             ),
 
-            const SizedBox(height: 12),
-            const Text('Adopt Pet',
-                style: TextStyle(fontSize: 24, fontWeight: FontWeight.w800)),
-            const SizedBox(height: 12),
 
-            // القائمة
+            const SizedBox(height: 70),
+
+
             Expanded(
               child: StreamBuilder<List<Pet>>(
                 stream: _petsStream,
@@ -156,7 +148,7 @@ class _AdoptionPageState extends State<AdoptionPage> {
                     return const Center(child: Text('No pets for adoption yet.'));
                   }
 
-                  // اجمع الأنواع المتاحة ديناميكيًا
+
                   for (final p in all) {
                     final s = p.species.trim();
                     if (s.isNotEmpty) _availableSpecies.add(s);
@@ -176,15 +168,19 @@ class _AdoptionPageState extends State<AdoptionPage> {
                       childAspectRatio: .9,
                     ),
                     itemCount: pets.length,
-                    itemBuilder: (_, i) => PetCard(
-                      pet: pets[i],
-                      onTap: () => Navigator.push(
-                        context,
-                        MaterialPageRoute(
-                          builder: (_) => PetDetailsPage(pet: pets[i]),
+                    itemBuilder: (_, i) {
+                      final bg = palette[i % palette.length];
+                      return PetCard(
+                        pet: pets[i],
+                        bgColor: bg, // ← مرر اللون للبطاقة
+                        onTap: () => Navigator.push(
+                          context,
+                          MaterialPageRoute(
+                            builder: (_) => PetDetailsPage(pet: pets[i]),
+                          ),
                         ),
-                      ),
-                    ),
+                      );
+                    },
                   );
                 },
               ),

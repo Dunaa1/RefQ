@@ -1,6 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:refq_app/models/pet.dart';
 
+const kLightBlue = Color(0xFFC2EBFF); // الخلفية الفاتحة (plain)
+const kBlue      = Color(0xFF64ADEF); // الأزرق الغامق
+const kNavy      = Color(0xFF0C1B4D);
+
 class PetDetailsPage extends StatelessWidget {
   final Pet pet;
   const PetDetailsPage({super.key, required this.pet});
@@ -8,98 +12,157 @@ class PetDetailsPage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final ageLabel = _formatAgePretty(pet.age);
+
     return Scaffold(
-      backgroundColor: const Color(0xFFDAF0FF),
+      backgroundColor: kLightBlue, // خلفية سادة
       body: SafeArea(
-        child: Stack(
-          children: [
-            Positioned(
-              top: 12, left: 12,
-              child: _roundIconButton(context, icon: Icons.arrow_back, onTap: () => Navigator.pop(context)),
-            ),
-            Positioned(right: -10, top: 60, child: _bubble(90)),
-            Positioned(right: 40, top: 110, child: _bubble(50)),
-            Positioned(left: -20, top: 140, child: _bubble(70)),
-            Positioned(left: 40, top: 200, child: _bubble(40)),
-            Align(
-              alignment: Alignment.bottomCenter,
-              child: Container(
-                width: double.infinity,
-                decoration: const BoxDecoration(
-                  color: Colors.white,
-                  borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
-                ),
-                padding: const EdgeInsets.fromLTRB(20, 20, 20, 24),
-                child: SingleChildScrollView(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(pet.name,
-                          style: const TextStyle(fontSize: 24, fontWeight: FontWeight.w900, color: Color(0xFF0C1B4D))),
-                      const SizedBox(height: 4),
-                      Text('Age: $ageLabel', style: const TextStyle(fontSize: 18, color: Colors.black87)),
-                      const SizedBox(height: 16),
-                      Wrap(
-                        spacing: 12, runSpacing: 12,
-                        children: [
-                          _chipKV('Sex', pet.gender),
-                          _chipKV('Weight', '${pet.weight}kg'),
-                          _chipKV('Species', pet.species),
-                          _chipKV('Breed', pet.breed.isEmpty ? '—' : pet.breed),
-                        ],
-                      ),
-                      const SizedBox(height: 18),
-                      if (pet.medicalInfo.isNotEmpty) ...[
-                        Text(pet.medicalInfo, style: const TextStyle(fontSize: 15, height: 1.4)),
-                        const SizedBox(height: 18),
-                      ],
-                      SizedBox(
-                        width: double.infinity,
-                        child: ElevatedButton(
-                          onPressed: () {/* TODO: منطق بدء طلب التبنّي */},
-                          style: ElevatedButton.styleFrom(
-                            padding: const EdgeInsets.symmetric(vertical: 14),
-                            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-                            backgroundColor: const Color(0xFF4BA3FF),
-                            foregroundColor: Colors.white,
-                          ),
-                          child: const Text('Adopt Me', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
-                        ),
-                      ),
-                    ],
+        child: LayoutBuilder(
+          builder: (context, c) {
+            // نزّل اللوح الأبيض شوي عشان الصورة تبان فوق
+            final double sheetTop  = c.maxHeight * 0.50;
+            // حجم إطار صورة الحيوان
+            final double photoSize = 210;
+
+            return Stack(
+              children: [
+                // زر رجوع
+                Positioned(
+                  top: 12,
+                  left: 12,
+                  child: _roundIconButton(
+                    context,
+                    icon: Icons.arrow_back,
+                    onTap: () => Navigator.pop(context),
                   ),
                 ),
-              ),
-            ),
-          ],
+
+                // صندوق صورة الحيوان — بالنص فوق
+                Align(
+                  alignment: const Alignment(0, -0.60), // وسط مائل للأعلى
+                  child: _PetPhotoBox(
+                    size: photoSize,
+                    // imageUrl: (pet.imageUrl ?? '').trim().isEmpty ? null : pet.imageUrl,
+                  ),
+                ),
+
+                // اللوح الأبيض (المحتوى)
+                Positioned.fill(
+                  top: sheetTop,
+                  child: Container(
+                    decoration: const BoxDecoration(
+                      color: Colors.white,
+                      borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
+                    ),
+                    padding: const EdgeInsets.fromLTRB(20, 22, 20, 24),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.center, // وسط
+                      children: [
+                        // الاسم + العمر (سنتر)
+                        Text(
+                          pet.name,
+                          textAlign: TextAlign.center,
+                          style: const TextStyle(
+                            fontSize: 26,
+                            fontWeight: FontWeight.w900,
+                            color: kNavy,
+                          ),
+                        ),
+                        const SizedBox(height: 6),
+                        Text(
+                          'Age: $ageLabel',
+                          textAlign: TextAlign.center,
+                          style: const TextStyle(fontSize: 18, color: Colors.black87),
+                        ),
+
+                        const SizedBox(height: 18),
+
+                        // بوكسات المعلومات — بالوسط ومنزّلة شوي
+                        Wrap(
+                          alignment: WrapAlignment.center,
+                          spacing: 12,
+                          runSpacing: 12,
+                          children: [
+                            _InfoPill(title: 'Sex',     value: pet.gender),
+                            _InfoPill(title: 'Weight',  value: '${pet.weight}kg'),
+                            _InfoPill(title: 'Species', value: pet.species),
+                            _InfoPill(title: 'Breed',   value: pet.breed.isEmpty ? '—' : pet.breed),
+                          ],
+                        ),
+
+                        const SizedBox(height: 22),
+
+                        // وصف/معلومة طبية — سنتر
+                        if (pet.medicalInfo.isNotEmpty)
+                          Expanded(
+                            child: SingleChildScrollView(
+                              padding: const EdgeInsets.only(bottom: 90), // مساحة للزر الثابت
+                              child: Text(
+                                pet.medicalInfo,
+                                textAlign: TextAlign.center,
+                                style: const TextStyle(fontSize: 16, height: 1.5),
+                              ),
+                            ),
+                          )
+                        else
+                          const Spacer(),
+                      ],
+                    ),
+                  ),
+                ),
+
+                // زر Adopt Me — ثابت أسفل
+                Positioned(
+                  left: 20,
+                  right: 20,
+                  bottom: 12 + MediaQuery.of(context).padding.bottom,
+                  child: SizedBox(
+                    width: double.infinity,
+                    child: ElevatedButton(
+                      onPressed: () {
+                        // TODO: adoption logic
+                      },
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: kBlue,
+                        foregroundColor: Colors.white,
+                        padding: const EdgeInsets.symmetric(vertical: 16),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(18),
+                        ),
+                        textStyle: const TextStyle(
+                          fontSize: 16,
+                          fontWeight: FontWeight.w700,
+                        ),
+                        elevation: 2,
+                      ),
+                      child: const Text('Adopt Me'),
+                    ),
+                  ),
+                ),
+              ],
+            );
+          },
         ),
       ),
     );
   }
 
-  static Widget _bubble(double size) => Container(
-    width: size, height: size,
-    decoration: BoxDecoration(color: Colors.white.withOpacity(0.25), shape: BoxShape.circle),
-  );
-
-  static Widget _roundIconButton(BuildContext context, {required IconData icon, required VoidCallback onTap}) {
+  // ---------- Helpers ----------
+  static Widget _roundIconButton(
+      BuildContext context, {
+        required IconData icon,
+        required VoidCallback onTap,
+      }) {
     return Material(
-      color: Colors.white, borderRadius: BorderRadius.circular(12),
+      color: Colors.white,
+      borderRadius: BorderRadius.circular(12),
       child: InkWell(
-        borderRadius: BorderRadius.circular(12), onTap: onTap,
-        child: Padding(padding: const EdgeInsets.all(8.0), child: Icon(icon, color: const Color(0xFF0C1B4D))),
+        borderRadius: BorderRadius.circular(12),
+        onTap: onTap,
+        child: const Padding(
+          padding: EdgeInsets.all(8.0),
+          child: Icon(Icons.arrow_back, color: kNavy),
+        ),
       ),
-    );
-  }
-
-  static Widget _chipKV(String k, String v) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-      decoration: BoxDecoration(color: const Color(0xFFE1F2FF), borderRadius: BorderRadius.circular(18)),
-      child: Row(mainAxisSize: MainAxisSize.min, children: [
-        Text('$k: ', style: const TextStyle(fontWeight: FontWeight.w700, color: Color(0xFF0C1B4D))),
-        Text(v, style: const TextStyle(fontWeight: FontWeight.w600)),
-      ]),
     );
   }
 
@@ -108,5 +171,88 @@ class PetDetailsPage extends StatelessWidget {
     if (y > 0 && m == 0) return '$y';
     if (y > 0 && m > 0) return '$y yr $m mo';
     return '$m mo';
+  }
+}
+
+// شريحة معلومات
+class _InfoPill extends StatelessWidget {
+  final String title;
+  final String value;
+  const _InfoPill({required this.title, required this.value});
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+      decoration: BoxDecoration(
+        color: kLightBlue,
+        borderRadius: BorderRadius.circular(16),
+      ),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            title,
+            style: const TextStyle(
+              color: kBlue,
+              fontWeight: FontWeight.w700,
+              fontSize: 12,
+              letterSpacing: .2,
+            ),
+          ),
+          const SizedBox(height: 6),
+          Text(
+            value,
+            style: const TextStyle(
+              color: kNavy,
+              fontWeight: FontWeight.w800,
+              fontSize: 16,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+// إطار صورة الحيوان
+class _PetPhotoBox extends StatelessWidget {
+  final double size;
+  final String? imageUrl;
+  const _PetPhotoBox({required this.size, this.imageUrl});
+
+  @override
+  Widget build(BuildContext context) {
+    final border = BorderRadius.circular(28);
+    return Container(
+      width: size,
+      height: size,
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: border,
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withOpacity(.06),
+            blurRadius: 18,
+            offset: const Offset(0, 8),
+          ),
+        ],
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: imageUrl == null
+          ? Container(
+        color: kLightBlue,
+        child: const Icon(Icons.pets, color: kBlue, size: 72),
+      )
+          : Image.network(
+        imageUrl!,
+        fit: BoxFit.cover,
+        errorBuilder: (_, __, ___) => Container(
+          color: kLightBlue,
+          child: const Icon(Icons.pets, color: kBlue, size: 72),
+        ),
+      ),
+    );
   }
 }
