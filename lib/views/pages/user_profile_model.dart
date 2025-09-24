@@ -1,42 +1,44 @@
 class UserProfileModel {
   final String uid;
   final String name;
-  final String phone;
+  final String email;
   final String? photoUrl;
 
   UserProfileModel({
     required this.uid,
     required this.name,
-    required this.phone,
+    required this.email,
     this.photoUrl,
   });
 
-  factory UserProfileModel.fromFirestore(String uid, Map<String, dynamic> data) {
+  factory UserProfileModel.fromMap(Map<String, dynamic> map) {
     return UserProfileModel(
-      uid: uid,
-      name: data['name'] ?? '',
-      phone: data['phone'] ?? '',
-      photoUrl: data['photoUrl'],
+      uid: map['uid'] ?? '',
+      name: map['name'] ?? '',
+      email: map['email'] ?? '',
+      photoUrl: map['photoUrl'],
     );
   }
 
-  Map<String, dynamic> toFirestore() {
+  Map<String, dynamic> toMap() {
     return {
+      'uid': uid,
       'name': name,
-      'phone': phone,
+      'email': email,
       'photoUrl': photoUrl,
     };
   }
 
   UserProfileModel copyWith({
+    String? uid,
     String? name,
-    String? phone,
+    String? email,
     String? photoUrl,
   }) {
     return UserProfileModel(
-      uid: uid,
+      uid: uid ?? this.uid,
       name: name ?? this.name,
-      phone: phone ?? this.phone,
+      email: email ?? this.email,
       photoUrl: photoUrl ?? this.photoUrl,
     );
   }
