@@ -96,7 +96,7 @@ class PetCard extends StatelessWidget {
                       spacing: 6,
                       runSpacing: 4,
                       children: [
-                        _Chip(text: pet.species),
+                        _Chip(text: pet.breed),
                         _Chip(text: _prettyAge(pet.age)),
                         _Chip(text: pet.gender),
                       ],
@@ -153,7 +153,7 @@ class _Chip extends StatelessWidget {
           ),
           const SizedBox(width: 6),
 
-          // النص
+
           Text(
             text,
             maxLines: 1,
