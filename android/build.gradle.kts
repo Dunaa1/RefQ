@@ -1,13 +1,10 @@
-buildscript {
-    repositories {
-        google()
-        mavenCentral()
-    }
-    dependencies {
-        classpath("com.android.tools.build:gradle:8.2.1")
-        classpath("com.google.gms:google-services:4.3.15") // ✅ here
-    }
+plugins {
+    id("com.android.application") apply false
+    id("org.jetbrains.kotlin.android") apply false
+    id("com.google.gms.google-services") version "4.3.15" apply false
 }
+
+
 allprojects {
     repositories {
         google()
