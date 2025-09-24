@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:refq_app/models/pet.dart';
 
-const kLightBlue = Color(0xFFC2EBFF); // الخلفية الفاتحة (plain)
-const kBlue      = Color(0xFF64ADEF); // الأزرق الغامق
+const kLightBlue = Color(0xFFC2EBFF);
+const kBlue      = Color(0xFF64ADEF);
 const kNavy      = Color(0xFF0C1B4D);
 
 class PetDetailsPage extends StatelessWidget {
@@ -14,18 +14,21 @@ class PetDetailsPage extends StatelessWidget {
     final ageLabel = _formatAgePretty(pet.age);
 
     return Scaffold(
-      backgroundColor: kLightBlue, // خلفية سادة
+      backgroundColor: kLightBlue,
       body: SafeArea(
         child: LayoutBuilder(
           builder: (context, c) {
-            // نزّل اللوح الأبيض شوي عشان الصورة تبان فوق
-            final double sheetTop  = c.maxHeight * 0.50;
-            // حجم إطار صورة الحيوان
-            final double photoSize = 210;
+
+            final shortestSide = c.biggest.shortestSide;
+
+            final double photoSize = (shortestSide * 0.68).clamp(280.0, 460.0);
+
+            final double sheetTop  = c.maxHeight * 0.60;
+
 
             return Stack(
               children: [
-                // زر رجوع
+
                 Positioned(
                   top: 12,
                   left: 12,
@@ -36,16 +39,19 @@ class PetDetailsPage extends StatelessWidget {
                   ),
                 ),
 
-                // صندوق صورة الحيوان — بالنص فوق
+
                 Align(
-                  alignment: const Alignment(0, -0.60), // وسط مائل للأعلى
+                  alignment: const Alignment(0, -0.62),
                   child: _PetPhotoBox(
                     size: photoSize,
-                    // imageUrl: (pet.imageUrl ?? '').trim().isEmpty ? null : pet.imageUrl,
+                    imageUrl: (pet.imageUrl ?? '').trim().isEmpty ? null : pet.imageUrl,
+
+                    alignment: Alignment.topCenter,
                   ),
                 ),
 
-                // اللوح الأبيض (المحتوى)
+
+
                 Positioned.fill(
                   top: sheetTop,
                   child: Container(
@@ -57,7 +63,7 @@ class PetDetailsPage extends StatelessWidget {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.center, // وسط
                       children: [
-                        // الاسم + العمر (سنتر)
+
                         Text(
                           pet.name,
                           textAlign: TextAlign.center,
@@ -76,7 +82,7 @@ class PetDetailsPage extends StatelessWidget {
 
                         const SizedBox(height: 18),
 
-                        // بوكسات المعلومات — بالوسط ومنزّلة شوي
+
                         Wrap(
                           alignment: WrapAlignment.center,
                           spacing: 12,
@@ -216,15 +222,20 @@ class _InfoPill extends StatelessWidget {
   }
 }
 
-// إطار صورة الحيوان
+
 class _PetPhotoBox extends StatelessWidget {
   final double size;
   final String? imageUrl;
-  const _PetPhotoBox({required this.size, this.imageUrl});
+  final Alignment alignment;
+  const _PetPhotoBox({
+    required this.size,
+    this.imageUrl,
+    this.alignment = Alignment.center,
+  });
 
   @override
   Widget build(BuildContext context) {
-    final border = BorderRadius.circular(28);
+    final border = BorderRadius.circular(36);
     return Container(
       width: size,
       height: size,
@@ -233,26 +244,37 @@ class _PetPhotoBox extends StatelessWidget {
         borderRadius: border,
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withOpacity(.06),
-            blurRadius: 18,
-            offset: const Offset(0, 8),
+            color: Colors.black.withAlpha(28),
+            blurRadius: 24,
+            offset: const Offset(0, 10),
           ),
         ],
+        border: Border.all(color: Colors.black12, width: 1),
       ),
       clipBehavior: Clip.antiAlias,
-      child: imageUrl == null
-          ? Container(
-        color: kLightBlue,
-        child: const Icon(Icons.pets, color: kBlue, size: 72),
-      )
-          : Image.network(
-        imageUrl!,
-        fit: BoxFit.cover,
-        errorBuilder: (_, __, ___) => Container(
-          color: kLightBlue,
-          child: const Icon(Icons.pets, color: kBlue, size: 72),
-        ),
-      ),
+      child: _buildImage(),
+    );
+  }
+
+  Widget _buildImage() {
+    if (imageUrl == null || imageUrl!.trim().isEmpty) return _placeholder();
+
+    return Image.network(
+      imageUrl!,
+      fit: BoxFit.cover,
+      alignment: alignment,
+      filterQuality: FilterQuality.high,
+      loadingBuilder: (c, w, p) =>
+      p == null ? w : const Center(child: CircularProgressIndicator()),
+      errorBuilder: (c, e, s) => _placeholder(),
+    );
+  }
+
+  Widget _placeholder() {
+    return Container(
+      color: kLightBlue,
+      alignment: Alignment.center,
+      child: const Icon(Icons.pets, color: kBlue, size: 110),
     );
   }
 }

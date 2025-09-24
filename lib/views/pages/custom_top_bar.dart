@@ -43,7 +43,7 @@ class CustomTopBar extends StatelessWidget {
                 style: TextStyle(
                   fontSize: 24,
                   fontWeight: FontWeight.bold,
-                  color: Color(0xFFFFD700), // Yellow
+                  color: Color(0xFF0C1B4D), // Yellow
                 ),
               ),
 

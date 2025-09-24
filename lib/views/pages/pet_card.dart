@@ -1,7 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:refq_app/models/pet.dart';
 
-const _kNavy = Color(0xFF0C1B4D);
+const _kNavy    = Color(0xFF0C1B4D);
+const kBabyBlue = Color(0xFFC2EBFF);
 
 class PetCard extends StatelessWidget {
   final Pet pet;
@@ -15,76 +16,162 @@ class PetCard extends StatelessWidget {
     this.onTap,
   });
 
-  // map species -> asset (English only)
-  String? _assetForSpecies(String raw) {
-    final s = raw.trim().toLowerCase();
-    if (s.contains('cat'))    return 'assets/images/cat.png';
-    if (s.contains('dog'))    return 'assets/images/dog.png';
-    if (s.contains('turtle')) return 'assets/images/turtl.png';
-    if (s.contains('fish'))   return 'assets/images/fish.png';
-    if (s.contains('bird'))   return 'assets/images/bird.png';
-    if (s.contains('rabbit')) return 'assets/images/rabbit.png';
-    return null;
-  }
-
   @override
   Widget build(BuildContext context) {
-    final iconPath = _assetForSpecies(pet.species);
+    final url = pet.imageUrl?.trim();
+    final hasImage = (url != null && url.isNotEmpty);
 
     return InkWell(
-      borderRadius: BorderRadius.circular(28),
+      borderRadius: BorderRadius.circular(18),
       onTap: onTap,
       child: Container(
         decoration: BoxDecoration(
-          color: bgColor,
-          borderRadius: BorderRadius.circular(28),
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(18),
+          boxShadow: [
+            BoxShadow(
+              color: Colors.black.withAlpha(18),
+              blurRadius: 14,
+              offset: const Offset(0, 6),
+            ),
+          ],
+          border: Border.all(color: Colors.black12, width: 0.8),
         ),
-        padding: const EdgeInsets.all(16),
-        child: LayoutBuilder(
-          builder: (context, c) {
-            final shortest = c.biggest.shortestSide;
-            final iconSize = shortest * 0.92;
+        clipBehavior: Clip.antiAlias,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
 
-            return Stack(
-              clipBehavior: Clip.none,
-              children: [
-
-                Positioned(
-                  left: 8,
-                  top: 8,
-                  child: Text(
-                    pet.name,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
-                      fontWeight: FontWeight.w800,
-                      fontSize: 18,
-                      color: _kNavy,
-                    ),
-                  ),
-                ),
+            Expanded(
+              child: ClipRRect(
+                borderRadius: const BorderRadius.vertical(top: Radius.circular(18)),
+                child: hasImage
+                    ? Image.network(
+                  url!,
+                  fit: BoxFit.cover,
+                  filterQuality: FilterQuality.high,
+                  errorBuilder: (_, __, ___) => _placeholder(),
+                  loadingBuilder: (c, w, p) =>
+                  p == null ? w : const Center(child: CircularProgressIndicator(strokeWidth: 2)),
+                )
+                    : _placeholder(),
+              ),
+            ),
 
 
-                if (iconPath != null)
-                  Positioned(
-                    right: 6,
-                    bottom: 6,
-                    child: SizedBox(
-                      width: iconSize,
-                      height: iconSize,
-                      child: Image.asset(
-                        iconPath,
-                        fit: BoxFit.contain,
-                        alignment: Alignment.bottomRight,
-                        filterQuality: FilterQuality.high,
+            Container(height: 2, color: kBabyBlue),
+
+
+            Container(
+              height: 60,
+              padding: const EdgeInsets.fromLTRB(8, 6, 8, 8),
+              color: Colors.white,
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  // الاسم
+                  FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Text(
+                      pet.name,
+                      textAlign: TextAlign.center,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        fontWeight: FontWeight.w800,
+                        fontSize: 13,
+                        color: _kNavy,
+                        height: 1.1,
                       ),
                     ),
                   ),
-              ],
-            );
-          },
+
+                  const SizedBox(height: 8),
+
+
+                  FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Wrap(
+                      alignment: WrapAlignment.center,
+                      spacing: 6,
+                      runSpacing: 4,
+                      children: [
+                        _Chip(text: pet.breed),
+                        _Chip(text: _prettyAge(pet.age)),
+                        _Chip(text: pet.gender),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
         ),
       ),
     );
   }
+
+  static String _prettyAge(int months) {
+    final y = months ~/ 12, m = months % 12;
+    if (y > 0 && m == 0) return '$y yr';
+    if (y > 0) return '$y yr $m mo';
+    return '$m mo';
+  }
+
+  Widget _placeholder() {
+    return Container(
+      color: Colors.white,
+      alignment: Alignment.center,
+      child: const Icon(Icons.pets, size: 40, color: _kNavy),
+    );
+  }
 }
+
+class _Chip extends StatelessWidget {
+  final String text;
+  const _Chip({required this.text});
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+      decoration: BoxDecoration(
+        color: kBabyBlue,
+        borderRadius: BorderRadius.circular(999),
+        border: Border.all(color: _kNavy.withAlpha(38), width: 1),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        mainAxisAlignment: MainAxisAlignment.center,
+        crossAxisAlignment: CrossAxisAlignment.center,
+        children: [
+
+          Container(
+            width: 6,
+            height: 6,
+            decoration: const BoxDecoration(color: kBabyBlue, shape: BoxShape.circle),
+          ),
+          const SizedBox(width: 6),
+
+
+          Text(
+            text,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            textAlign: TextAlign.center,
+            style: const TextStyle(
+              fontSize: 10,
+              fontWeight: FontWeight.w700,
+              color: _kNavy,
+              height: 1.0,
+            ),
+          ),
+
+
+          const SizedBox(width: 12),
+        ],
+      ),
+    );
+  }
+}
+

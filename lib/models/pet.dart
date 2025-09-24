@@ -3,7 +3,7 @@ import 'package:flutter/foundation.dart';
 
 /// موديل الحيوان (Pet)
 /// الحقول المستخدمة في الشاشات:
-/// - name, species, breed, gender, age (بالأشهر), medicalInfo, weight, isForAdoption
+/// - name, species, breed, gender, age (بالأشهر), medicalInfo, weight, isForAdoption, imageUrl
 /// - id (معرّف الوثيقة في فايرستور)
 @immutable
 class Pet {
@@ -17,6 +17,7 @@ class Pet {
   final String medicalInfo;
   final double weight;
   final bool isForAdoption;
+  final String? imageUrl; // رابط الصورة (خارجي أو Storage)
 
   const Pet({
     required this.id,
@@ -28,11 +29,12 @@ class Pet {
     required this.medicalInfo,
     required this.weight,
     required this.isForAdoption,
+    this.imageUrl, // ← ليست مطلوبة
   });
 
   /// تحويل من خريطة (كما تأتي من فايرستور)
   /// يقبل مفاتيح بديلة:
-  /// name/Name, medicalInfo/"medical information", weight/Weight, ...
+  /// name/Name, medicalInfo/"medical information", weight/Weight, imageUrl/photoUrl/...
   factory Pet.fromMap(String id, Map<String, dynamic> data) {
     String _readString(List<String> keys, {String fallback = ''}) {
       for (final k in keys) {
@@ -94,7 +96,12 @@ class Pet {
     final medicalInfo =
         _readString(['medicalInfo', 'medical information', 'MedicalInfo', 'Medical information']);
     final weight = _readDouble(['weight', 'Weight'], fallback: 0);
-    final isForAdoption = _readBool(['isForAdoption', 'forAdoption', 'IsForAdoption'], fallback: true);
+    final isForAdoption =
+        _readBool(['isForAdoption', 'forAdoption', 'IsForAdoption'], fallback: true);
+
+    // مسميات بديلة للرابط
+    final rawImage = _readString(['imageUrl', 'imageURL', 'photoUrl', 'photo', 'image'], fallback: '');
+    final String? imageUrl = rawImage.isEmpty ? null : rawImage;
 
     return Pet(
       id: id,
@@ -106,6 +113,7 @@ class Pet {
       medicalInfo: medicalInfo,
       weight: weight,
       isForAdoption: isForAdoption,
+      imageUrl: imageUrl,
     );
   }
 
@@ -120,6 +128,7 @@ class Pet {
       'medicalInfo': medicalInfo,
       'weight': weight,
       'isForAdoption': isForAdoption,
+      if (imageUrl != null && imageUrl!.isNotEmpty) 'imageUrl': imageUrl,
     };
   }
 
@@ -133,6 +142,8 @@ class Pet {
     String? medicalInfo,
     double? weight,
     bool? isForAdoption,
+    String? imageUrl,
+    bool clearImage = false,
   }) {
     return Pet(
       id: id ?? this.id,
@@ -144,13 +155,17 @@ class Pet {
       medicalInfo: medicalInfo ?? this.medicalInfo,
       weight: weight ?? this.weight,
       isForAdoption: isForAdoption ?? this.isForAdoption,
+      imageUrl: clearImage ? null : (imageUrl ?? this.imageUrl),
     );
   }
+
+  bool get hasImage => imageUrl?.isNotEmpty == true;
 
   @override
   String toString() {
     return 'Pet(id: $id, name: $name, species: $species, breed: $breed, '
-        'gender: $gender, age(months): $age, weight: $weight, isForAdoption: $isForAdoption)';
+        'gender: $gender, age(months): $age, weight: $weight, '
+        'isForAdoption: $isForAdoption, imageUrl: $imageUrl)';
   }
 
   @override
@@ -165,7 +180,8 @@ class Pet {
         other.age == age &&
         other.medicalInfo == medicalInfo &&
         other.weight == weight &&
-        other.isForAdoption == isForAdoption;
+        other.isForAdoption == isForAdoption &&
+        other.imageUrl == imageUrl;
   }
 
   @override
@@ -178,5 +194,6 @@ class Pet {
       age.hashCode ^
       medicalInfo.hashCode ^
       weight.hashCode ^
-      isForAdoption.hashCode;
+      isForAdoption.hashCode ^
+      imageUrl.hashCode;
 }
