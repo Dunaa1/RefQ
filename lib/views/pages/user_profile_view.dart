@@ -109,10 +109,10 @@ class _ProfilePageState extends State<ProfilePage> {
                           shape: BoxShape.circle,
                           color: Color(0xFFF6C12F),
                         ),
-                        child: user.photoUrl != null
+                        child: user.Profile_Photo != null
                             ? ClipOval(
                           child: Image.network(
-                            user.photoUrl!,
+                            user.Profile_Photo!,
                             fit: BoxFit.cover,
                             errorBuilder: (context, error, stackTrace) {
                               return const Icon(
@@ -133,7 +133,7 @@ class _ProfilePageState extends State<ProfilePage> {
                       const SizedBox(height: 32),
 
                       Text(
-                        user.name.isNotEmpty ? user.name : 'user name',
+                        user.Name.isNotEmpty ? user.Name : 'user name',
                         style: const TextStyle(
                           fontSize: 20,
                           fontWeight: FontWeight.w500,

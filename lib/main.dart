@@ -60,15 +60,15 @@ class _MyAppState extends State<MyApp> {
             ChangeNotifierProvider(create: (_) => UserProfileController()),
           ],
           child: MaterialApp(
-            debugShowCheckedModeBanner: false,
-            theme: ThemeData(
-              colorScheme: ColorScheme.fromSeed(
-                seedColor: ThemeColors.babyBlue,
-                brightness: value ? Brightness.dark : Brightness.light,
+              debugShowCheckedModeBanner: false,
+              theme: ThemeData(
+                colorScheme: ColorScheme.fromSeed(
+                  seedColor: ThemeColors.babyBlue,
+                  brightness: value ? Brightness.dark : Brightness.light,
+                ),
               ),
-            ),
-            // 🔹 Decide landing page
-            home: _buildLandingPage(),
+              // 🔹 Decide landing page
+              home: _buildLandingPage(),
               routes: {
                 '/menu': (context) {
                   final uid = ModalRoute.of(context)!.settings.arguments as String;

@@ -32,8 +32,8 @@ class UserProfileController extends ChangeNotifier {
       // Update local model too
       if (currentUser != null) {
         currentUser = currentUser!.copyWith(
-          name: data["name"] ?? currentUser!.name,
-          photoUrl: data["photoUrl"] ?? currentUser!.photoUrl,
+          name: data["Name"] ?? currentUser!.Name,
+          photoUrl: data["Profile_Photo"] ?? currentUser!.Profile_Photo,
         );
         notifyListeners();
       }
