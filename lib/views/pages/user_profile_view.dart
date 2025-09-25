@@ -6,7 +6,9 @@ import 'package:refq_app/views/pages/custom_top_bar.dart';
 import 'package:refq_app/views/pages/custom_bottom_nav_bar.dart';
 
 class ProfilePage extends StatefulWidget {
-  const ProfilePage({super.key});
+  final String currentUserId;
+
+  const ProfilePage({super.key, required this.currentUserId});
 
   @override
   State<ProfilePage> createState() => _ProfilePageState();
@@ -16,9 +18,9 @@ class _ProfilePageState extends State<ProfilePage> {
   @override
   void initState() {
     super.initState();
-    // Initialize user data when page loads
+    // Initialize user data with currentUserId
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      context.read<UserProfileController>().initializeUser();
+      context.read<UserProfileController>().initializeUser(widget.currentUserId);
     });
   }
 
@@ -45,11 +47,8 @@ class _ProfilePageState extends State<ProfilePage> {
             ),
           ],
         ),
-        backgroundColor: isError
-            ? Colors.red
-            : isSuccess
-            ? Colors.green
-            : Colors.blue,
+        backgroundColor:
+        isError ? Colors.red : isSuccess ? Colors.green : Colors.blue,
         behavior: SnackBarBehavior.floating,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(12),
@@ -80,10 +79,7 @@ class _ProfilePageState extends State<ProfilePage> {
       backgroundColor: Colors.white,
       body: Column(
         children: [
-          // Custom Top Bar
           const CustomTopBar(title: "Profile"),
-
-          // Main Content
           Expanded(
             child: Consumer<UserProfileController>(
               builder: (context, controller, child) {
@@ -105,13 +101,13 @@ class _ProfilePageState extends State<ProfilePage> {
                   child: Column(
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: [
-                      // Circular Avatar
+                      // Avatar
                       Container(
                         width: 140,
                         height: 140,
                         decoration: const BoxDecoration(
                           shape: BoxShape.circle,
-                          color: Color(0xFFF6C12F), // Yellow
+                          color: Color(0xFFF6C12F),
                         ),
                         child: user.photoUrl != null
                             ? ClipOval(
@@ -130,32 +126,31 @@ class _ProfilePageState extends State<ProfilePage> {
                             : const Icon(
                           Icons.person,
                           size: 80,
-                          color: Color(0xFF000000), // Black
+                          color: Color(0xFF000000),
                         ),
                       ),
 
                       const SizedBox(height: 32),
 
-                      // Username Text
                       Text(
                         user.name.isNotEmpty ? user.name : 'user name',
                         style: const TextStyle(
                           fontSize: 20,
                           fontWeight: FontWeight.w500,
-                          color: Color(0xFF000000), // Black
+                          color: Color(0xFF000000),
                         ),
                       ),
 
                       const SizedBox(height: 48),
 
-                      // Edit Profile Button
+                      // Edit Profile
                       SizedBox(
                         width: 160,
                         height: 48,
                         child: ElevatedButton(
                           onPressed: _navigateToEditProfile,
                           style: ElevatedButton.styleFrom(
-                            backgroundColor: const Color(0xFF429FF2), // Blue
+                            backgroundColor: const Color(0xFF429FF2),
                             foregroundColor: Colors.white,
                             elevation: 0,
                             shape: RoundedRectangleBorder(
@@ -174,7 +169,7 @@ class _ProfilePageState extends State<ProfilePage> {
 
                       const SizedBox(height: 24),
 
-                      // Logout Button
+                      // Logout
                       SizedBox(
                         width: 160,
                         height: 48,
@@ -203,9 +198,7 @@ class _ProfilePageState extends State<ProfilePage> {
               },
             ),
           ),
-
-          // Custom Bottom Navigation Bar
-          CustomBottomNavBar(),
+          CustomBottomNavBar(currentUserId: widget.currentUserId,),
         ],
       ),
     );

@@ -20,7 +20,7 @@ class UserProfileController extends ChangeNotifier {
   bool get isLoading => _isLoading;
 
   // Initialize user profile from Firebase
-  Future<void> initializeUser() async {
+  Future<void> initializeUser(String currentUserId) async {
     _isLoading = true;
     notifyListeners();
 
