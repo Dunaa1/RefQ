@@ -45,7 +45,7 @@ class _SelectPetForAdopState extends State<SelectPetForAdop> {
         child: CustomTopBar(title: "Select Your Pet"),
       ),
 
-      bottomNavigationBar: CustomBottomNavBar(),
+      bottomNavigationBar: CustomBottomNavBar(currentUserId: widget.currentUserId,),
 
       body: Column(
         children: [
