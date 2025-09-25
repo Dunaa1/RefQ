@@ -53,7 +53,7 @@ class ServicesPage extends StatelessWidget {
           ),
         ],
       ),
-      bottomNavigationBar: CustomBottomNavBar(),
+      bottomNavigationBar: CustomBottomNavBar(currentUserId:currentUserId),
     );
   }
 }

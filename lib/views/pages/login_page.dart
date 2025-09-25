@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:firebase_auth/firebase_auth.dart';
+import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:refq_app/views/pages/register_page.dart';
+import 'package:refq_app/views/pages/services_page.dart';
 import '../../data/theme_colors.dart';
 import 'package:flutter_custom_clippers/flutter_custom_clippers.dart';
 
@@ -16,7 +18,7 @@ class _LoginPageState extends State<LoginPage> {
   final TextEditingController _passwordController = TextEditingController();
   bool isLoading = false;
 
-  /// 🔹 Custom SnackBar function
+  /// 🔹 Custom SnackBar
   void showCustomSnackBar(BuildContext context, String message,
       {bool isError = false, bool isSuccess = false}) {
     ScaffoldMessenger.of(context).showSnackBar(
@@ -56,8 +58,8 @@ class _LoginPageState extends State<LoginPage> {
   }
 
   Future<void> _login() async {
-    String email = _emailController.text.trim();
-    String password = _passwordController.text.trim();
+    final email = _emailController.text.trim();
+    final password = _passwordController.text.trim();
 
     if (email.isEmpty || password.isEmpty) {
       showCustomSnackBar(context, "Please fill in all fields", isError: true);
@@ -67,14 +69,44 @@ class _LoginPageState extends State<LoginPage> {
     setState(() => isLoading = true);
 
     try {
-      await FirebaseAuth.instance.signInWithEmailAndPassword(
-        email: email,
-        password: password,
+      // ✅ Firebase Auth login
+      final userCredential = await FirebaseAuth.instance
+          .signInWithEmailAndPassword(email: email, password: password);
+
+      final uid = userCredential.user!.uid;
+
+      // 🔹 Fetch Firestore document using UID as doc ID
+      final docSnapshot =
+      await FirebaseFirestore.instance.collection('users').doc(uid).get();
+
+      if (docSnapshot.exists) {
+        final userData = docSnapshot.data(); // Map<String, dynamic>?
+        print("✅ Logged in as: ${userData?['name'] ?? 'No name set'}");
+      } else {
+        print("⚠️ No Firestore document found for this user.");
+      }
+
+      // ✅ Navigate to ServicesPage
+      if (!mounted) return;
+      Navigator.pushReplacement(
+        context,
+        MaterialPageRoute(builder: (_) => ServicesPage(currentUserId: uid)),
       );
 
       showCustomSnackBar(context, "Login successful", isSuccess: true);
     } on FirebaseAuthException catch (e) {
+      // Handle Firebase Auth errors separately
       showCustomSnackBar(context, "Failed: ${e.message}", isError: true);
+    } catch (e, stackTrace) {
+      // Handle all other unexpected errors
+      print("🔹 Unexpected error: $e");
+      print("🔹 Stack trace: $stackTrace");
+
+      showCustomSnackBar(
+        context,
+        "Unexpected error occurred. Please try again.",
+        isError: true,
+      );
     } finally {
       setState(() => isLoading = false);
     }
@@ -104,6 +136,7 @@ class _LoginPageState extends State<LoginPage> {
       backgroundColor: Colors.white,
       body: Stack(
         children: [
+
           /// Main scrollable content
           SingleChildScrollView(
             child: SafeArea(
