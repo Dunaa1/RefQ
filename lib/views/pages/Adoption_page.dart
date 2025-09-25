@@ -82,7 +82,7 @@ class _AdoptionPageState extends State<AdoptionPage> {
         child: const CustomTopBar(title: 'Adoption'),
       ),
 
-      bottomNavigationBar: CustomBottomNavBar(),
+      bottomNavigationBar: CustomBottomNavBar(currentUserId: widget.userId),
 
       body: SafeArea(
         top: false,
