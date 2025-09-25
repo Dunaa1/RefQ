@@ -3,16 +3,16 @@ import 'package:flutter/material.dart';
 class ServiceCard extends StatelessWidget {
   final String title;
   final String imageAsset;
-  final Color bgColor;
   final Color textColor;
+  final Color pawColor;
   final VoidCallback? onTap;
 
   const ServiceCard({
     Key? key,
     required this.title,
     required this.imageAsset,
-    this.bgColor = const Color(0xFFFFE9C2), // Lighter yellow background
-    this.textColor = const Color(0xFFF9D03A), // Yellow text color
+    this.textColor = const Color(0xFF0C1B4D), // navy text
+    this.pawColor = const Color(0xFF64ADEF), // light blue paw
     this.onTap,
   }) : super(key: key);
 
@@ -22,16 +22,23 @@ class ServiceCard extends StatelessWidget {
       margin: const EdgeInsets.symmetric(vertical: 20),
       child: InkWell(
         borderRadius: BorderRadius.circular(28),
-        onTap: onTap ?? () => print('$title tapped'),
+        onTap: onTap ?? () => debugPrint('$title tapped'),
         child: Stack(
           clipBehavior: Clip.none,
           children: [
-            // Card rectangle (vertical shape)
+            // Card with gradient background
             Container(
-              height: 250, // Adjusted height
-              width: 320,  // Increased card width
+              height: 250,
+              width: 320,
               decoration: BoxDecoration(
-                color: bgColor,
+                gradient: const LinearGradient(
+                  colors: [
+                    Color(0xFFC2EBFF), // very light blue
+                    Color(0xFF64ADEF), // brighter blue
+                  ],
+                  begin: Alignment.topLeft,
+                  end: Alignment.bottomRight,
+                ),
                 borderRadius: BorderRadius.circular(28),
                 boxShadow: [
                   BoxShadow(
@@ -41,24 +48,24 @@ class ServiceCard extends StatelessWidget {
                   ),
                 ],
               ),
-              alignment: Alignment.center, // Center the text inside the card
+              alignment: Alignment.center,
               child: Text(
                 title,
                 style: TextStyle(
                   fontWeight: FontWeight.w800,
-                  fontSize: 22, // Increased text size
-                  color: textColor, // Set text color to yellow
+                  fontSize: 22,
+                  color: textColor,
                 ),
               ),
             ),
 
-            // Pet image at the top center (partially outside the card)
+            // Pet image
             Positioned(
-              top: -50, // Move the image outside of the card
-              left: 110, // Center horizontally based on the width
+              top: -50,
+              left: 110,
               child: SizedBox(
-                width: 120, // Increased image size
-                height: 120, // Increased image size
+                width: 120,
+                height: 120,
                 child: Image.asset(
                   imageAsset,
                   fit: BoxFit.contain,
@@ -66,16 +73,16 @@ class ServiceCard extends StatelessWidget {
               ),
             ),
 
-            // Paw icon at the bottom right (larger and rotated)
+            // Paw icon
             Positioned(
               bottom: 10,
               right: 10,
               child: Transform.rotate(
-                angle: 0.3, // Slight rotation for the right paw print
+                angle: 0.3,
                 child: Icon(
-                  Icons.pets, // Paw print icon
-                  color: Color(0xFFF9D03A), // Yellow paw color
-                  size: 60, // Larger paw print
+                  Icons.pets,
+                  color: pawColor,
+                  size: 60,
                 ),
               ),
             ),

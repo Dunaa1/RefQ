@@ -10,8 +10,15 @@ class CustomTopBar extends StatelessWidget {
   Widget build(BuildContext context) {
     return Container(
       height: MediaQuery.of(context).padding.top + 80,
-      decoration: BoxDecoration(
-        color: Color(0xFFC2EBFF), // Light blue
+      decoration: const BoxDecoration(
+        gradient: LinearGradient(
+          colors: [
+            Color(0xFF0C1B4D), // Navy
+            Color(0xFF3A4F9A), // Lighter navy
+          ],
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+        ),
         borderRadius: BorderRadius.only(
           bottomLeft: Radius.circular(25),
           bottomRight: Radius.circular(25),
@@ -19,7 +26,7 @@ class CustomTopBar extends StatelessWidget {
       ),
       child: SafeArea(
         child: Padding(
-          padding: EdgeInsets.symmetric(horizontal: 16),
+          padding: const EdgeInsets.symmetric(horizontal: 16),
           child: Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
@@ -30,9 +37,9 @@ class CustomTopBar extends StatelessWidget {
                     MaterialPageRoute(builder: (context) => WelcomePage()),
                   );
                 },
-                icon: Icon(
+                icon: const Icon(
                   Icons.logout,
-                  color: Color(0xFF64ADEF), // Blue
+                  color: Colors.white,
                   size: 28,
                 ),
               ),
@@ -40,10 +47,10 @@ class CustomTopBar extends StatelessWidget {
               // Center - Title (dynamic)
               Text(
                 title,
-                style: TextStyle(
+                style: const TextStyle(
                   fontSize: 24,
                   fontWeight: FontWeight.bold,
-                  color: Color(0xFF0C1B4D), // Yellow
+                  color: Colors.white,
                 ),
               ),
 
@@ -55,9 +62,9 @@ class CustomTopBar extends StatelessWidget {
                     onPressed: () {
                       // Handle notification tap
                     },
-                    icon: Icon(
+                    icon: const Icon(
                       Icons.notifications,
-                      color: Color(0xFF64ADEF), // Blue
+                      color: Colors.white,
                       size: 28,
                     ),
                   ),
@@ -65,9 +72,9 @@ class CustomTopBar extends StatelessWidget {
                     onPressed: () {
                       // Handle chat tap
                     },
-                    icon: Icon(
+                    icon: const Icon(
                       Icons.chat_bubble_outline,
-                      color: Color(0xFF64ADEF), // Blue
+                      color: Colors.white,
                       size: 28,
                     ),
                   ),
