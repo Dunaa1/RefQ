@@ -69,7 +69,7 @@ class _LoginPageState extends State<LoginPage> {
     setState(() => isLoading = true);
 
     try {
-      // ✅ Firebase Auth login
+      //  Firebase Auth login
       final userCredential = await FirebaseAuth.instance
           .signInWithEmailAndPassword(email: email, password: password);
 
@@ -86,7 +86,7 @@ class _LoginPageState extends State<LoginPage> {
         print("⚠️ No Firestore document found for this user.");
       }
 
-      // ✅ Navigate to ServicesPage
+      //  Navigate to ServicesPage
       if (!mounted) return;
       Navigator.pushReplacement(
         context,
@@ -218,6 +218,8 @@ class _LoginPageState extends State<LoginPage> {
                         onPressed: isLoading ? null : _login,
                         style: ElevatedButton.styleFrom(
                           minimumSize: const Size(200, 50),
+                          backgroundColor: ThemeColors.primaryBlue,
+                          foregroundColor: ThemeColors.white,
                           shape: RoundedRectangleBorder(
                             borderRadius: BorderRadius.circular(30),
                           ),

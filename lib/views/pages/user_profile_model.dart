@@ -1,19 +1,19 @@
 class UserProfileModel {
   final String id;
-  final String name;
-  final String? photoUrl;
+  final String Name;
+  final String? Profile_Photo;
 
   UserProfileModel({
     required this.id,
-    required this.name,
-    this.photoUrl,
+    required this.Name,
+    this.Profile_Photo,
   });
 
   factory UserProfileModel.fromMap(Map<String, dynamic> data, String id) {
     return UserProfileModel(
       id: id,
-      name: data["name"] ?? "",
-      photoUrl: data["photoUrl"],
+      Name: data["Name"] ?? "",
+      Profile_Photo: data["Profile_Photo"],
     );
   }
 
@@ -23,8 +23,8 @@ class UserProfileModel {
   }) {
     return UserProfileModel(
       id: id,
-      name: name ?? this.name,
-      photoUrl: photoUrl ?? this.photoUrl,
+      Name: Name ?? this.Name,
+      Profile_Photo: Profile_Photo ?? this.Profile_Photo,
     );
   }
 }
