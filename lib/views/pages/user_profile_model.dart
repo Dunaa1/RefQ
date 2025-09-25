@@ -1,44 +1,29 @@
 class UserProfileModel {
-  final String uid;
+  final String id;
   final String name;
-  final String email;
   final String? photoUrl;
 
   UserProfileModel({
-    required this.uid,
+    required this.id,
     required this.name,
-    required this.email,
     this.photoUrl,
   });
 
-  factory UserProfileModel.fromMap(Map<String, dynamic> map) {
+  factory UserProfileModel.fromMap(Map<String, dynamic> data, String id) {
     return UserProfileModel(
-      uid: map['uid'] ?? '',
-      name: map['name'] ?? '',
-      email: map['email'] ?? '',
-      photoUrl: map['photoUrl'],
+      id: id,
+      name: data["name"] ?? "",
+      photoUrl: data["photoUrl"],
     );
   }
 
-  Map<String, dynamic> toMap() {
-    return {
-      'uid': uid,
-      'name': name,
-      'email': email,
-      'photoUrl': photoUrl,
-    };
-  }
-
   UserProfileModel copyWith({
-    String? uid,
     String? name,
-    String? email,
     String? photoUrl,
   }) {
     return UserProfileModel(
-      uid: uid ?? this.uid,
+      id: id,
       name: name ?? this.name,
-      email: email ?? this.email,
       photoUrl: photoUrl ?? this.photoUrl,
     );
   }

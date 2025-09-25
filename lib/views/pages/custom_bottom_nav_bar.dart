@@ -4,7 +4,7 @@ import 'dart:math' as math;
 import 'package:refq_app/views/pages/user_profile_view.dart';
 
 class CustomBottomNavBar extends StatelessWidget {
-  final String currentUserId;
+  final String? currentUserId;
   CustomBottomNavBar({this.currentUserId});
   @override
   Widget build(BuildContext context) {
@@ -78,20 +78,27 @@ class CustomBottomNavBar extends StatelessWidget {
                 ),
                 IconButton(
                   onPressed: () {
-                    Navigator.push(
-                      context,
-                      MaterialPageRoute(
-                        builder: (context) => ProfilePage(currentUserId: currentUserId,), // replace with actual user ID
-                      ),
-                    );
+                    if (currentUserId != null) { // only navigate if ID is available
+                      Navigator.push(
+                        context,
+                        MaterialPageRoute(
+                          builder: (context) => ProfilePage(currentUserId: currentUserId!),
+                        ),
+                      );
+                    } else {
+                      // Optionally show a message or do nothing
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        const SnackBar(content: Text("User not logged in")),
+                      );
+                    }
                   },
-
                   icon: Icon(
                     Icons.person,
-                    color: Color(0xFF64ADEF), // Blue
+                    color: Color(0xFF64ADEF),
                     size: 32,
                   ),
                 ),
+
               ],
             ),
           ),
