@@ -2,10 +2,11 @@ import 'package:flutter/material.dart';
 import 'dart:math' as math;
 
 import 'package:refq_app/views/pages/user_profile_view.dart';
-
 class CustomBottomNavBar extends StatelessWidget {
-  final String currentUserId;
-  CustomBottomNavBar({this.currentUserId});
+  final String? currentUserId; // Make it nullable
+
+  CustomBottomNavBar({this.currentUserId}); // Constructor
+
   @override
   Widget build(BuildContext context) {
     return Container(
@@ -78,14 +79,14 @@ class CustomBottomNavBar extends StatelessWidget {
                 ),
                 IconButton(
                   onPressed: () {
+                    // Ensure currentUserId is passed correctly
                     Navigator.push(
                       context,
                       MaterialPageRoute(
-                        builder: (context) => ProfilePage(currentUserId: currentUserId,), // replace with actual user ID
+                        builder: (context) => ProfilePage(currentUserId: currentUserId!),
                       ),
                     );
                   },
-
                   icon: Icon(
                     Icons.person,
                     color: Color(0xFF64ADEF), // Blue
