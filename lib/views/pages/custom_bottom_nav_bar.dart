@@ -30,7 +30,7 @@ class CustomBottomNavBar extends StatelessWidget {
             IconButton(
               onPressed: () {
                 if (currentUserId != null) {
-                  Navigator.pushReplacement(
+                  Navigator.push(
                     context,
                     MaterialPageRoute(
                       builder: (context) =>
