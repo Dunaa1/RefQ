@@ -1,7 +1,26 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:equatable/equatable.dart';
 
-enum PetSpecies { cat, dog, other }
+// ✅ قائمة الأنواع الموسّعة (مطابقة لفريقكم)
+enum PetSpecies {
+  cat,
+  dog,
+  bird,
+  fish,
+  rabbit,
+  hamster,
+  guinea_pig,
+  turtle,
+  snake,
+  lizard,
+  horse,
+  goat,
+  sheep,
+  chicken,
+  duck,
+  other,
+}
+
 enum PetGender { male, female, unknown }
 
 class Pet extends Equatable {
@@ -35,6 +54,27 @@ class Pet extends Equatable {
     this.offeredForAdoption = false,
   });
 
+  static String getSpeciesDisplayName(PetSpecies s) {
+    switch (s) {
+      case PetSpecies.cat: return 'Cat';
+      case PetSpecies.dog: return 'Dog';
+      case PetSpecies.bird: return 'Bird';
+      case PetSpecies.fish: return 'Fish';
+      case PetSpecies.rabbit: return 'Rabbit';
+      case PetSpecies.hamster: return 'Hamster';
+      case PetSpecies.guinea_pig: return 'Guinea Pig';
+      case PetSpecies.turtle: return 'Turtle';
+      case PetSpecies.snake: return 'Snake';
+      case PetSpecies.lizard: return 'Lizard';
+      case PetSpecies.horse: return 'Horse';
+      case PetSpecies.goat: return 'Goat';
+      case PetSpecies.sheep: return 'Sheep';
+      case PetSpecies.chicken: return 'Chicken';
+      case PetSpecies.duck: return 'Duck';
+      case PetSpecies.other: return 'Other';
+    }
+  }
+
   factory Pet.fromJson(Map<String, dynamic> json) {
     return Pet(
       id: json['id'] as String?,
@@ -55,10 +95,10 @@ class Pet extends Equatable {
       photoUrl: json['photoUrl'] as String?,
       createdAt: json['createdAt'] is Timestamp
           ? (json['createdAt'] as Timestamp).toDate()
-          : null,
+          : json['createdAt'] as DateTime?,
       updatedAt: json['updatedAt'] is Timestamp
           ? (json['updatedAt'] as Timestamp).toDate()
-          : null,
+          : json['updatedAt'] as DateTime?,
       offeredForAdoption: json['offeredForAdoption'] as bool? ?? false,
     );
   }

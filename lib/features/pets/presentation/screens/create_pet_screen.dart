@@ -1,257 +1,234 @@
 import 'package:flutter/material.dart';
-import 'package:flutter_riverpod/flutter_riverpod.dart';
-import '../../data/models/pet.dart';
-import '../providers/pet_form_provider.dart';
-import '../widgets/pet_form_field.dart';
-import '../widgets/photo_picker_widget.dart';
-import 'pet_details_screen.dart';
+import 'package:provider/provider.dart';
 
-class CreatePetScreen extends ConsumerWidget {
+import 'package:refq_app/features/pets/data/models/pet.dart';
+import 'package:refq_app/features/pets/data/repositories/pets_repository.dart';
+import 'package:refq_app/features/pets/presentation/controllers/pet_form_controller.dart';
+import 'package:refq_app/features/pets/presentation/widgets/photo_picker_widget.dart';
+
+class CreatePetScreen extends StatelessWidget {
   const CreatePetScreen({super.key});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final s = ref.watch(petFormProvider);
-    final n = ref.read(petFormProvider.notifier);
+  Widget build(BuildContext context) {
+    return ChangeNotifierProvider(
+      create: (_) => PetFormController(
+        PetsRepository(),
+      ),
+      child: const _CreatePetView(),
+    );
+  }
+}
 
-    ref.listen<PetFormState>(petFormProvider, (prev, next) {
-      if (next.errorMessage != null && !next.isSaving) {
+class _CreatePetView extends StatelessWidget {
+  const _CreatePetView();
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.watch<PetFormController>();
+
+    void _save() async {
+      final id = await context.read<PetFormController>().save();
+      if (id != null && context.mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(next.errorMessage!), backgroundColor: Theme.of(context).colorScheme.error),
+          const SnackBar(content: Text('Pet profile created successfully!')),
         );
+        Navigator.of(context).pop(true);
+      } else if (c.errors.isNotEmpty && context.mounted) {
+        final msg = c.errors.values.first;
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(msg)));
       }
-      if (next.isSuccess && !next.isSaving) {
-        Navigator.of(context).pushReplacement(MaterialPageRoute(builder: (_) => const PetDetailsScreen()));
-      }
-    });
+    }
 
     return Scaffold(
       appBar: AppBar(
         title: const Text('Create Pet Profile'),
-        backgroundColor: Colors.transparent,
-        elevation: 0,
       ),
-      body: Stack(
-        children: [
-          // Decorative paw shapes background
-          ..._buildPawDecorations(),
-
-          Column(
+      body: SingleChildScrollView(
+        padding: const EdgeInsets.all(16),
+        child: AutofillGroup(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Expanded(
-                child: Container(
-                  margin: const EdgeInsets.only(top: 20),
-                  decoration: const BoxDecoration(
-                    color: Color(0xFFFFFFFF), // SHEET_WHITE
-                    borderRadius: BorderRadius.only(
-                      topLeft: Radius.circular(32),
-                      topRight: Radius.circular(32),
-                    ),
-                  ),
-                  child: SingleChildScrollView(
-                    padding: const EdgeInsets.all(24),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        const SizedBox(height: 8),
-                        PetFormField(
-                          label: 'Name',
-                          value: s.name,
-                          errorText: s.errors['name'],
-                          onChanged: n.updateName,
-                          hintText: 'Enter pet name',
-                          required: true,
-                        ),
-                        _speciesChips(context, s, n),
-                        PetFormField(
-                          label: 'Breed',
-                          value: s.breed,
-                          errorText: s.errors['breed'],
-                          onChanged: n.updateBreed,
-                          hintText: 'Enter breed (optional)',
-                        ),
-                        _genderChips(context, s, n),
-                        PetFormField(
-                          label: 'Age (years)',
-                          value: s.age,
-                          errorText: s.errors['age'],
-                          onChanged: n.updateAge,
-                          keyboardType: const TextInputType.numberWithOptions(decimal: true),
-                          hintText: 'e.g., 3.5',
-                          required: true,
-                        ),
-                        PetFormField(
-                          label: 'Weight (kg)',
-                          value: s.weight,
-                          errorText: s.errors['weight'],
-                          onChanged: n.updateWeight,
-                          keyboardType: const TextInputType.numberWithOptions(decimal: true),
-                          hintText: 'e.g., 4.2',
-                          required: true,
-                        ),
-                        PetFormField(
-                          label: 'Medical Information',
-                          value: s.medicalInfo,
-                          errorText: s.errors['medicalInfo'],
-                          onChanged: n.updateMedicalInfo,
-                          maxLines: 4,
-                          maxLength: 500,
-                          hintText: 'Vaccinations, allergies, conditions…',
-                        ),
-                        PhotoPickerWidget(photo: s.photo, onPhotoChanged: n.updatePhoto),
-                        const SizedBox(height: 24), // Extra space for button
-                      ],
-                    ),
+              _LabeledField(
+                label: 'Pet Name *',
+                error: c.errors['name'],
+                child: TextFormField(
+                  initialValue: c.name,
+                  onChanged: c.updateName,
+                  textInputAction: TextInputAction.next,
+                  decoration: const InputDecoration(hintText: 'e.g., Bella'),
+                ),
+              ),
+              _SpeciesChips(
+                value: c.species,
+                onSelect: c.updateSpecies,
+              ),
+              _LabeledField(
+                label: 'Breed',
+                error: c.errors['breed'],
+                child: TextFormField(
+                  initialValue: c.breed,
+                  onChanged: c.updateBreed,
+                  textInputAction: TextInputAction.next,
+                  decoration: const InputDecoration(hintText: 'optional'),
+                ),
+              ),
+              _GenderChips(
+                value: c.gender,
+                onSelect: c.updateGender,
+              ),
+              _LabeledField(
+                label: 'Age (years) *',
+                error: c.errors['age'],
+                child: TextFormField(
+                  initialValue: c.age,
+                  onChanged: c.updateAge,
+                  keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                  decoration: const InputDecoration(hintText: 'e.g., 3.5'),
+                ),
+              ),
+              _LabeledField(
+                label: 'Weight (kg) *',
+                error: c.errors['weight'],
+                child: TextFormField(
+                  initialValue: c.weight,
+                  onChanged: c.updateWeight,
+                  keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                  decoration: const InputDecoration(hintText: 'e.g., 4.2'),
+                ),
+              ),
+              _LabeledField(
+                label: 'Medical Information',
+                error: c.errors['medicalInfo'],
+                child: TextFormField(
+                  initialValue: c.medicalInfo,
+                  onChanged: c.updateMedicalInfo,
+                  maxLines: 4,
+                  maxLength: 500,
+                  decoration: const InputDecoration(
+                    hintText: 'Vaccinations, allergies, medical conditions...',
                   ),
                 ),
               ),
-              Container(
-                color: const Color(0xFFFFFFFF), // SHEET_WHITE
-                child: SafeArea(
-                  top: false,
-                  child: Padding(
-                    padding: const EdgeInsets.all(24),
-                    child: SizedBox(
-                      height: 56,
-                      width: double.infinity,
-                      child: Container(
-                        decoration: BoxDecoration(
-                          gradient: const LinearGradient(
-                            colors: [Color(0xFF69A7FF), Color(0xFF3198F4)], // GRADIENT_FROM to GRADIENT_TO
-                            begin: Alignment.topLeft,
-                            end: Alignment.bottomRight,
-                          ),
-                          borderRadius: BorderRadius.circular(20),
-                        ),
-                        child: ElevatedButton(
-                          onPressed: s.isValid && !s.isSaving ? () async => n.savePet() : null,
-                          style: ElevatedButton.styleFrom(
-                            backgroundColor: Colors.transparent,
-                            shadowColor: Colors.transparent,
-                            shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(20),
-                            ),
-                          ),
-                          child: s.isSaving
-                              ? const SizedBox(
-                            width: 20,
-                            height: 20,
-                            child: CircularProgressIndicator(
-                              strokeWidth: 2,
-                              valueColor: AlwaysStoppedAnimation<Color>(Colors.white),
-                            ),
-                          )
-                              : const Text(
-                            'Save Pet Profile',
-                            style: TextStyle(
-                              color: Colors.white,
-                              fontSize: 16,
-                              fontWeight: FontWeight.bold,
-                            ),
-                          ),
-                        ),
-                      ),
-                    ),
-                  ),
+              const SizedBox(height: 8),
+              PhotoPickerWidget(
+                photo: c.photo,
+                onPhotoChanged: c.updatePhoto,
+              ),
+              const SizedBox(height: 24),
+              SizedBox(
+                width: double.infinity,
+                height: 52,
+                child: ElevatedButton(
+                  onPressed: (!c.isSaving && c.isValid) ? _save : null,
+                  child: c.isSaving
+                      ? const SizedBox(
+                    width: 20,
+                    height: 20,
+                    child: CircularProgressIndicator(strokeWidth: 2),
+                  )
+                      : const Text('Save Pet Profile'),
                 ),
               ),
             ],
           ),
-        ],
+        ),
       ),
     );
   }
+}
 
-  List<Widget> _buildPawDecorations() {
-    return [
-      Positioned(
-        top: 100,
-        right: 30,
-        child: Icon(
-          Icons.pets,
-          size: 60,
-          color: const Color(0xFFA3E1FF).withOpacity(0.15), // PAW_BLUE with opacity
-        ),
-      ),
-      Positioned(
-        top: 250,
-        left: 20,
-        child: Icon(
-          Icons.pets,
-          size: 40,
-          color: const Color(0xFFA3E1FF).withOpacity(0.15),
-        ),
-      ),
-      Positioned(
-        top: 400,
-        right: 50,
-        child: Icon(
-          Icons.pets,
-          size: 35,
-          color: const Color(0xFFA3E1FF).withOpacity(0.15),
-        ),
-      ),
-      Positioned(
-        bottom: 200,
-        left: 40,
-        child: Icon(
-          Icons.pets,
-          size: 45,
-          color: const Color(0xFFA3E1FF).withOpacity(0.15),
-        ),
-      ),
-    ];
-  }
+class _LabeledField extends StatelessWidget {
+  final String label;
+  final String? error;
+  final Widget child;
+  const _LabeledField({required this.label, this.error, required this.child});
 
-  Widget _speciesChips(BuildContext context, PetFormState s, PetFormNotifier n) {
-    final items = {
-      PetSpecies.cat: 'Cat',
-      PetSpecies.dog: 'Dog',
-      PetSpecies.other: 'Other',
-    };
-    return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-      Row(children: [
-        Text('Species', style: Theme.of(context).textTheme.titleMedium),
-        Text(' *', style: TextStyle(color: Theme.of(context).colorScheme.error)),
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 16),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Text(label, style: Theme.of(context).textTheme.titleMedium),
+        const SizedBox(height: 8),
+        child,
+        if (error != null) ...[
+          const SizedBox(height: 6),
+          Text(error!, style: TextStyle(color: Theme.of(context).colorScheme.error)),
+        ]
       ]),
-      const SizedBox(height: 8),
-      Wrap(
-        spacing: 8,
-        children: items.entries
-            .map((e) => FilterChip(
-          label: Text(e.value),
-          selected: s.species == e.key,
-          onSelected: (val) => n.updateSpecies(e.key),
-        ))
-            .toList(),
-      ),
-      const SizedBox(height: 16),
-    ]);
+    );
   }
+}
 
-  Widget _genderChips(BuildContext context, PetFormState s, PetFormNotifier n) {
-    final items = {
+class _SpeciesChips extends StatelessWidget {
+  final PetSpecies? value;
+  final ValueChanged<PetSpecies> onSelect;
+  const _SpeciesChips({required this.value, required this.onSelect});
+
+  @override
+  Widget build(BuildContext context) {
+    final common = [
+      PetSpecies.cat,
+      PetSpecies.dog,
+      PetSpecies.bird,
+      PetSpecies.fish,
+      PetSpecies.rabbit,
+      PetSpecies.other,
+    ];
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        const Text('Species *', style: TextStyle(fontWeight: FontWeight.w600)),
+        const SizedBox(height: 8),
+        Wrap(
+          spacing: 8,
+          runSpacing: 8,
+          children: common
+              .map((s) => FilterChip(
+            label: Text(Pet.getSpeciesDisplayName(s)),
+            selected: value == s,
+            onSelected: (_) => onSelect(s),
+          ))
+              .toList(),
+        ),
+        const SizedBox(height: 16),
+      ],
+    );
+  }
+}
+
+class _GenderChips extends StatelessWidget {
+  final PetGender? value;
+  final ValueChanged<PetGender> onSelect;
+  const _GenderChips({required this.value, required this.onSelect});
+
+  @override
+  Widget build(BuildContext context) {
+    final genders = {
       PetGender.male: 'Male',
       PetGender.female: 'Female',
       PetGender.unknown: 'Unknown',
     };
-    return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-      Row(children: [
-        Text('Gender', style: Theme.of(context).textTheme.titleMedium),
-        Text(' *', style: TextStyle(color: Theme.of(context).colorScheme.error)),
-      ]),
-      const SizedBox(height: 8),
-      Wrap(
-        spacing: 8,
-        children: items.entries
-            .map((e) => ChoiceChip(
-          label: Text(e.value),
-          selected: s.gender == e.key,
-          onSelected: (val) => n.updateGender(e.key),
-        ))
-            .toList(),
-      ),
-      const SizedBox(height: 16),
-    ]);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        const Text('Gender *', style: TextStyle(fontWeight: FontWeight.w600)),
+        const SizedBox(height: 8),
+        Wrap(
+          spacing: 8,
+          runSpacing: 8,
+          children: genders.entries
+              .map((e) => ChoiceChip(
+            label: Text(e.value),
+            selected: value == e.key,
+            onSelected: (_) => onSelect(e.key),
+          ))
+              .toList(),
+        ),
+        const SizedBox(height: 16),
+      ],
+    );
   }
 }
