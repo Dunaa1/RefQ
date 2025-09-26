@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+import 'package:refq_app/data/theme_colors.dart';
 import 'package:refq_app/features/pets/data/repositories/pets_repository.dart';
 import 'package:refq_app/features/pets/presentation/controllers/pet_form_controller.dart';
 import 'package:refq_app/features/pets/presentation/widgets/photo_picker_widget.dart';
@@ -36,97 +37,176 @@ class _CreatePetView extends StatelessWidget {
       }
     }
 
+    final inputBorder = OutlineInputBorder(
+      borderRadius: BorderRadius.circular(14),
+      borderSide: const BorderSide(color: Colors.black26),
+    );
+
     return Scaffold(
-      appBar: AppBar(title: const Text('Create Pet')),
-      body: SingleChildScrollView(
-        padding: const EdgeInsets.all(16),
-        child: AutofillGroup(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              _Field(
-                label: 'Pet Name *',
-                error: c.errors['name'],
-                child: TextFormField(
-                  initialValue: c.name,
-                  onChanged: c.updateName,
-                  textInputAction: TextInputAction.next,
-                  decoration: const InputDecoration(hintText: 'e.g., Bella'),
+      backgroundColor: ThemeColors.lightGrey,
+      body: SafeArea(
+        child: Stack(
+          children: [
+            // Decorative bottom-right circle
+            Positioned(
+              right: -80,
+              bottom: -40,
+              child: Container(
+                width: 240,
+                height: 240,
+                decoration: const BoxDecoration(
+                  color: ThemeColors.lighterBlue,
+                  shape: BoxShape.circle,
                 ),
               ),
-              _SpeciesChips(
-                value: c.species,
-                onSelect: c.updateSpecies,
-              ),
-              _Field(
-                label: 'Breed',
-                error: c.errors['breed'],
-                child: TextFormField(
-                  initialValue: c.breed,
-                  onChanged: c.updateBreed,
-                  textInputAction: TextInputAction.next,
-                  decoration: const InputDecoration(hintText: 'optional'),
+            ),
+
+            SingleChildScrollView(
+              padding: const EdgeInsets.all(16),
+              child: Container(
+                decoration: BoxDecoration(
+                  color: ThemeColors.lighterBlue,
+                  borderRadius: BorderRadius.circular(28),
                 ),
-              ),
-              _GenderChips(
-                value: c.gender,
-                onSelect: c.updateGender,
-              ),
-              _Field(
-                label: 'Age (years) *',
-                error: c.errors['age'],
-                child: TextFormField(
-                  initialValue: c.ageYears,
-                  onChanged: c.updateAgeYears,
-                  keyboardType: const TextInputType.numberWithOptions(decimal: true),
-                  decoration: const InputDecoration(hintText: 'e.g., 3.5'),
-                ),
-              ),
-              _Field(
-                label: 'Weight (kg) *',
-                error: c.errors['weight'],
-                child: TextFormField(
-                  initialValue: c.weight,
-                  onChanged: c.updateWeight,
-                  keyboardType: const TextInputType.numberWithOptions(decimal: true),
-                  decoration: const InputDecoration(hintText: 'e.g., 4.2'),
-                ),
-              ),
-              _Field(
-                label: 'Medical Information',
-                error: c.errors['medicalInfo'],
-                child: TextFormField(
-                  initialValue: c.medicalInfo,
-                  onChanged: c.updateMedicalInfo,
-                  maxLines: 4,
-                  maxLength: 500,
-                  decoration: const InputDecoration(
-                    hintText: 'Vaccinations, allergies, medical conditions...',
+                padding: const EdgeInsets.all(18),
+                child: Container(
+                  decoration: BoxDecoration(
+                    color: ThemeColors.white,
+                    borderRadius: BorderRadius.circular(24),
+                  ),
+                  padding: const EdgeInsets.fromLTRB(20, 24, 20, 20),
+                  child: AutofillGroup(
+                    child: Theme(
+                      data: Theme.of(context).copyWith(
+                        inputDecorationTheme: InputDecorationTheme(
+                          border: inputBorder,
+                          enabledBorder: inputBorder,
+                          focusedBorder: inputBorder.copyWith(
+                            borderSide: const BorderSide(color: ThemeColors.primaryBlue),
+                          ),
+                          contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+                        ),
+                      ),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          _Field(
+                            label: 'pet Name',
+                            error: c.errors['name'],
+                            child: TextFormField(
+                              initialValue: c.name,
+                              onChanged: c.updateName,
+                              textInputAction: TextInputAction.next,
+                              decoration: const InputDecoration(hintText: ''),
+                            ),
+                          ),
+                          _Field(
+                            label: 'Species',
+                            error: c.errors['species'],
+                            child: _SpeciesChips(
+                              value: c.species,
+                              onSelect: c.updateSpecies,
+                            ),
+                          ),
+                          _Field(
+                            label: 'Breed',
+                            error: c.errors['breed'],
+                            child: TextFormField(
+                              initialValue: c.breed,
+                              onChanged: c.updateBreed,
+                              textInputAction: TextInputAction.next,
+                              decoration: const InputDecoration(hintText: ''),
+                            ),
+                          ),
+                          _Field(
+                            label: 'Gender',
+                            error: c.errors['gender'],
+                            child: _GenderChips(
+                              value: c.gender,
+                              onSelect: c.updateGender,
+                            ),
+                          ),
+                          _Field(
+                            label: 'Age(years)',
+                            error: c.errors['age'],
+                            child: TextFormField(
+                              initialValue: c.ageYears,
+                              onChanged: c.updateAgeYears,
+                              keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                              decoration: const InputDecoration(hintText: ''),
+                            ),
+                          ),
+                          _Field(
+                            label: 'Weight(kg)',
+                            error: c.errors['weight'],
+                            child: TextFormField(
+                              initialValue: c.weight,
+                              onChanged: c.updateWeight,
+                              keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                              decoration: const InputDecoration(hintText: ''),
+                            ),
+                          ),
+                          _Field(
+                            label: 'Medical Information',
+                            error: c.errors['medicalInfo'],
+                            child: TextFormField(
+                              initialValue: c.medicalInfo,
+                              onChanged: c.updateMedicalInfo,
+                              maxLines: 4,
+                              maxLength: 500,
+                              decoration: const InputDecoration(hintText: ''),
+                            ),
+                          ),
+                          _Field(
+                            label: 'Ped Photo(Optional)',
+                            child: PhotoPickerWidget(
+                              photo: c.photo,
+                              onPhotoChanged: c.updatePhoto,
+                              borderColor: Colors.black26,
+                              title: ' ',
+                            ),
+                          ),
+
+                          const SizedBox(height: 8),
+
+                          Row(
+                            mainAxisAlignment: MainAxisAlignment.end,
+                            children: [
+                              Text(
+                                'add',
+                                style: const TextStyle(
+                                  fontSize: 20,
+                                  fontWeight: FontWeight.w700,
+                                  color: Colors.black,
+                                ),
+                              ),
+                              const SizedBox(width: 12),
+                              ElevatedButton(
+                                style: ElevatedButton.styleFrom(
+                                  backgroundColor: ThemeColors.babyBlue,
+                                  shape: const CircleBorder(),
+                                  padding: const EdgeInsets.all(12),
+                                  elevation: 0,
+                                ),
+                                onPressed: (!c.isSaving && c.isValid) ? _save : null,
+                                child: c.isSaving
+                                    ? const SizedBox(
+                                  width: 22,
+                                  height: 22,
+                                  child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
+                                )
+                                    : const Icon(Icons.arrow_right_alt, size: 28, color: Colors.white),
+                              ),
+                            ],
+                          ),
+                        ],
+                      ),
+                    ),
                   ),
                 ),
               ),
-              const SizedBox(height: 8),
-              PhotoPickerWidget(
-                photo: c.photo,
-                onPhotoChanged: c.updatePhoto,
-              ),
-              const SizedBox(height: 24),
-              SizedBox(
-                width: double.infinity,
-                height: 52,
-                child: ElevatedButton(
-                  onPressed: (!c.isSaving && c.isValid) ? _save : null,
-                  child: c.isSaving
-                      ? const SizedBox(
-                    width: 20,
-                    height: 20,
-                    child: CircularProgressIndicator(strokeWidth: 2),
-                  )
-                      : const Text('Save'),
-                ),
-              ),
-            ],
-          ),
+            ),
+          ],
         ),
       ),
     );
@@ -144,12 +224,12 @@ class _Field extends StatelessWidget {
     return Padding(
       padding: const EdgeInsets.only(bottom: 16),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Text(label, style: Theme.of(context).textTheme.titleMedium),
+        Text(label, style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w500, color: Colors.black)),
         const SizedBox(height: 8),
         child,
         if (error != null) ...[
           const SizedBox(height: 6),
-          Text(error!, style: TextStyle(color: Theme.of(context).colorScheme.error)),
+          const Text('', style: TextStyle(color: ThemeColors.error)),
         ]
       ]),
     );
