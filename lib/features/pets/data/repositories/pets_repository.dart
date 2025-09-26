@@ -5,44 +5,61 @@ import 'package:firebase_storage/firebase_storage.dart';
 import '../models/pet.dart';
 
 class PetsRepository {
-  final _fs = FirebaseFirestore.instance;
-  final _st = FirebaseStorage.instance;
+  final _db = FirebaseFirestore.instance;
   final _auth = FirebaseAuth.instance;
+  final _storage = FirebaseStorage.instance;
 
-  Future<String> createPet({required Pet pet, File? photo}) async {
+  Future<String> createPet({
+    required Pet draft,
+    File? photo,
+  }) async {
     final user = _auth.currentUser;
     if (user == null) {
       throw Exception('Not authenticated');
     }
 
-    final petId = _fs.collection('tmp').doc().id;
-    final ref = _fs.collection('users').doc(user.uid).collection('pets').doc(petId);
+    final doc = _db.collection('pets').doc();
+    String imageUrl = draft.imageUrl;
 
-    String? photoUrl;
     if (photo != null) {
-      final storageRef = _st.ref().child('pets/${user.uid}/$petId.jpg');
-      final snap = await storageRef.putFile(photo);
-      photoUrl = await snap.ref.getDownloadURL();
+      final ext = _ext(photo.path);
+      final ref = _storage.ref('pets/${user.uid}/${doc.id}.$ext');
+      final meta = SettableMetadata(contentType: ext == 'png' ? 'image/png' : 'image/jpeg');
+      final snap = await ref.putFile(photo, meta);
+      imageUrl = await snap.ref.getDownloadURL();
     }
 
-    final data = pet
-        .copyWith(id: petId, ownerUid: user.uid, photoUrl: photoUrl)
-        .toJson()
-      ..addAll({
-        'createdAt': FieldValue.serverTimestamp(),
-        'updatedAt': FieldValue.serverTimestamp(),
-      });
+    final data = draft
+        .copyWith(
+      id: doc.id,
+      ownerId: user.uid,
+      imageUrl: imageUrl,
+      isForAdoption: false,
+    )
+        .toMap();
 
-    await ref.set(data);
-    return petId;
+    data['createdAt'] = FieldValue.serverTimestamp();
+    data['updatedAt'] = FieldValue.serverTimestamp();
+
+    await doc.set(data);
+    return doc.id;
   }
 
-  Future<Pet?> getPet(String petId) async {
-    final uid = _auth.currentUser?.uid;
-    if (uid == null) throw Exception('Not authenticated');
-    final doc = await _fs.collection('users').doc(uid).collection('pets').doc(petId).get();
-    if (!doc.exists) return null;
-    final map = doc.data()!..addAll({'id': doc.id});
-    return Pet.fromJson(map);
+  Stream<List<Pet>> streamUserPets(String ownerId) {
+    return _db
+        .collection('pets')
+        .where('ownerId', isEqualTo: ownerId)
+        .orderBy('createdAt', descending: true)
+        .snapshots()
+        .map((s) => s.docs.map((d) => Pet.fromMap(d.id, d.data())).toList());
+  }
+
+  String _ext(String path) {
+    final i = path.lastIndexOf('.');
+    if (i < 0) return 'jpg';
+    final e = path.substring(i + 1).toLowerCase();
+    if (e == 'jpeg') return 'jpg';
+    return (e == 'png' || e == 'jpg') ? e : 'jpg';
   }
 }
+

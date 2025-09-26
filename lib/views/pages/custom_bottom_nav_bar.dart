@@ -1,8 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:refq_app/views/pages/user_profile_view.dart';
 import 'package:refq_app/views/pages/services_page.dart';
+import 'package:refq_app/views/pages/location_page.dart'; // Make sure this exists
+import 'package:refq_app/views/pages/wallet_page.dart';   // Make sure this exists
 
-enum NavBarPage { none,services, location, wallet, profile }
+enum NavBarPage { none, services, location, wallet, profile }
 
 class CustomBottomNavBar extends StatelessWidget {
   final String? currentUserId;
@@ -59,10 +61,19 @@ class CustomBottomNavBar extends StatelessWidget {
               ),
             ),
 
-            // Location placeholder
+            // Location Page
             IconButton(
               onPressed: () {
-                // TODO: implement location navigation
+                if (currentUserId != null &&
+                    currentPage != NavBarPage.location) {
+                  Navigator.pushReplacement(
+                    context,
+                    MaterialPageRoute(
+                      builder: (context) =>
+                          LocationPage(userId: currentUserId!),
+                    ),
+                  );
+                }
               },
               icon: Icon(
                 Icons.location_on,
@@ -71,10 +82,19 @@ class CustomBottomNavBar extends StatelessWidget {
               ),
             ),
 
-            // Wallet placeholder
+            // Wallet Page
             IconButton(
               onPressed: () {
-                // TODO: implement wallet navigation
+                if (currentUserId != null &&
+                    currentPage != NavBarPage.wallet) {
+                  Navigator.pushReplacement(
+                    context,
+                    MaterialPageRoute(
+                      builder: (context) =>
+                          WalletPage(userId: currentUserId!),
+                    ),
+                  );
+                }
               },
               icon: Icon(
                 Icons.account_balance_wallet,
