@@ -11,7 +11,7 @@ class PetValidators {
     return null;
   }
 
-  static String? validateAge(String? v) {
+  static String? validateAgeYears(String? v) {
     if (v == null || v.trim().isEmpty) return 'Age is required';
     final d = double.tryParse(v.trim());
     if (d == null) return 'Enter a valid number';
@@ -38,4 +38,3 @@ class PetValidators {
     return null;
   }
 }
-

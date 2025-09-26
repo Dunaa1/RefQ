@@ -19,71 +19,55 @@ class PhotoPickerWidget extends StatelessWidget {
   });
 
   Future<void> _pickImage(BuildContext context) async {
-    try {
-      final ImageSource? source = await showModalBottomSheet<ImageSource>(
-        context: context,
-        builder: (_) => SafeArea(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              ListTile(
-                leading: const Icon(Icons.camera_alt),
-                title: const Text('Camera'),
-                onTap: () => Navigator.of(context).pop(ImageSource.camera),
-              ),
-              ListTile(
-                leading: const Icon(Icons.photo_library),
-                title: const Text('Gallery'),
-                onTap: () => Navigator.of(context).pop(ImageSource.gallery),
-              ),
-              const Divider(height: 0),
-              ListTile(
-                leading: const Icon(Icons.close),
-                title: const Text('Cancel'),
-                onTap: () => Navigator.of(context).pop(),
-              ),
-            ],
-          ),
+    final source = await showModalBottomSheet<ImageSource>(
+      context: context,
+      builder: (_) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            ListTile(
+              leading: const Icon(Icons.camera_alt),
+              title: const Text('Camera'),
+              onTap: () => Navigator.of(context).pop(ImageSource.camera),
+            ),
+            ListTile(
+              leading: const Icon(Icons.photo_library),
+              title: const Text('Gallery'),
+              onTap: () => Navigator.of(context).pop(ImageSource.gallery),
+            ),
+            const Divider(height: 0),
+            ListTile(
+              leading: const Icon(Icons.close),
+              title: const Text('Cancel'),
+              onTap: () => Navigator.of(context).pop(),
+            ),
+          ],
         ),
-      );
+      ),
+    );
+    if (source == null) return;
 
-      if (source == null) return;
+    final picker = ImagePicker();
+    final XFile? picked = await picker.pickImage(
+      source: source,
+      maxWidth: 1920,
+      maxHeight: 1920,
+      imageQuality: 85,
+    );
+    if (picked == null) return;
 
-      final picker = ImagePicker();
-      final XFile? picked = await picker.pickImage(
-        source: source,
-        maxWidth: 1920,
-        maxHeight: 1920,
-        imageQuality: 85,
-      );
-      if (picked == null) return;
-
-      final file = File(picked.path);
-      final sizeMB = (await file.length()) / (1024 * 1024);
-      if (sizeMB > maxMB) {
-        if (context.mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(content: Text('Image must be ≤ ${maxMB.toStringAsFixed(0)}MB')),
-          );
-        }
-        return;
-      }
-
-      if (await file.exists()) {
-        onPhotoChanged(file);
-      } else {
-        if (context.mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(content: Text('Could not read the selected image')),
-          );
-        }
-      }
-    } catch (e) {
+    final file = File(picked.path);
+    final sizeMB = (await file.length()) / (1024 * 1024);
+    if (sizeMB > maxMB) {
       if (context.mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Error selecting image: $e')),
+          SnackBar(content: Text('Image must be ≤ ${maxMB.toStringAsFixed(0)}MB')),
         );
       }
+      return;
+    }
+    if (await file.exists()) {
+      onPhotoChanged(file);
     }
   }
 
@@ -128,10 +112,10 @@ class PhotoPickerWidget extends StatelessWidget {
               : InkWell(
             onTap: () => _pickImage(context),
             borderRadius: BorderRadius.circular(12),
-            child: Center(
+            child: const Center(
               child: Column(
                 mainAxisSize: MainAxisSize.min,
-                children: const [
+                children: [
                   Icon(Icons.add_a_photo, size: 38),
                   SizedBox(height: 8),
                   Text('Tap to add photo'),

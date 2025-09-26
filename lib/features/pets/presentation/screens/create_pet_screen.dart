@@ -1,7 +1,5 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
-
-import 'package:refq_app/features/pets/data/models/pet.dart';
 import 'package:refq_app/features/pets/data/repositories/pets_repository.dart';
 import 'package:refq_app/features/pets/presentation/controllers/pet_form_controller.dart';
 import 'package:refq_app/features/pets/presentation/widgets/photo_picker_widget.dart';
@@ -12,9 +10,7 @@ class CreatePetScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return ChangeNotifierProvider(
-      create: (_) => PetFormController(
-        PetsRepository(),
-      ),
+      create: (_) => PetFormController(PetsRepository()),
       child: const _CreatePetView(),
     );
   }
@@ -31,7 +27,7 @@ class _CreatePetView extends StatelessWidget {
       final id = await context.read<PetFormController>().save();
       if (id != null && context.mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Pet profile created successfully!')),
+          const SnackBar(content: Text('Pet profile created')),
         );
         Navigator.of(context).pop(true);
       } else if (c.errors.isNotEmpty && context.mounted) {
@@ -41,16 +37,14 @@ class _CreatePetView extends StatelessWidget {
     }
 
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('Create Pet Profile'),
-      ),
+      appBar: AppBar(title: const Text('Create Pet')),
       body: SingleChildScrollView(
         padding: const EdgeInsets.all(16),
         child: AutofillGroup(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              _LabeledField(
+              _Field(
                 label: 'Pet Name *',
                 error: c.errors['name'],
                 child: TextFormField(
@@ -64,7 +58,7 @@ class _CreatePetView extends StatelessWidget {
                 value: c.species,
                 onSelect: c.updateSpecies,
               ),
-              _LabeledField(
+              _Field(
                 label: 'Breed',
                 error: c.errors['breed'],
                 child: TextFormField(
@@ -78,17 +72,17 @@ class _CreatePetView extends StatelessWidget {
                 value: c.gender,
                 onSelect: c.updateGender,
               ),
-              _LabeledField(
+              _Field(
                 label: 'Age (years) *',
                 error: c.errors['age'],
                 child: TextFormField(
-                  initialValue: c.age,
-                  onChanged: c.updateAge,
+                  initialValue: c.ageYears,
+                  onChanged: c.updateAgeYears,
                   keyboardType: const TextInputType.numberWithOptions(decimal: true),
                   decoration: const InputDecoration(hintText: 'e.g., 3.5'),
                 ),
               ),
-              _LabeledField(
+              _Field(
                 label: 'Weight (kg) *',
                 error: c.errors['weight'],
                 child: TextFormField(
@@ -98,7 +92,7 @@ class _CreatePetView extends StatelessWidget {
                   decoration: const InputDecoration(hintText: 'e.g., 4.2'),
                 ),
               ),
-              _LabeledField(
+              _Field(
                 label: 'Medical Information',
                 error: c.errors['medicalInfo'],
                 child: TextFormField(
@@ -128,7 +122,7 @@ class _CreatePetView extends StatelessWidget {
                     height: 20,
                     child: CircularProgressIndicator(strokeWidth: 2),
                   )
-                      : const Text('Save Pet Profile'),
+                      : const Text('Save'),
                 ),
               ),
             ],
@@ -139,11 +133,11 @@ class _CreatePetView extends StatelessWidget {
   }
 }
 
-class _LabeledField extends StatelessWidget {
+class _Field extends StatelessWidget {
   final String label;
   final String? error;
   final Widget child;
-  const _LabeledField({required this.label, this.error, required this.child});
+  const _Field({required this.label, this.error, required this.child});
 
   @override
   Widget build(BuildContext context) {
@@ -163,19 +157,14 @@ class _LabeledField extends StatelessWidget {
 }
 
 class _SpeciesChips extends StatelessWidget {
-  final PetSpecies? value;
-  final ValueChanged<PetSpecies> onSelect;
+  final String? value;
+  final ValueChanged<String> onSelect;
   const _SpeciesChips({required this.value, required this.onSelect});
 
   @override
   Widget build(BuildContext context) {
     final common = [
-      PetSpecies.cat,
-      PetSpecies.dog,
-      PetSpecies.bird,
-      PetSpecies.fish,
-      PetSpecies.rabbit,
-      PetSpecies.other,
+      'cat','dog','bird','fish','rabbit','hamster','guinea_pig','turtle','snake','lizard','horse','goat','sheep','chicken','duck','other'
     ];
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -187,7 +176,7 @@ class _SpeciesChips extends StatelessWidget {
           runSpacing: 8,
           children: common
               .map((s) => FilterChip(
-            label: Text(Pet.getSpeciesDisplayName(s)),
+            label: Text(_titleCase(s.replaceAll('_', ' '))),
             selected: value == s,
             onSelected: (_) => onSelect(s),
           ))
@@ -197,20 +186,18 @@ class _SpeciesChips extends StatelessWidget {
       ],
     );
   }
+
+  String _titleCase(String s) => s.isEmpty ? s : s[0].toUpperCase() + s.substring(1);
 }
 
 class _GenderChips extends StatelessWidget {
-  final PetGender? value;
-  final ValueChanged<PetGender> onSelect;
+  final String? value;
+  final ValueChanged<String> onSelect;
   const _GenderChips({required this.value, required this.onSelect});
 
   @override
   Widget build(BuildContext context) {
-    final genders = {
-      PetGender.male: 'Male',
-      PetGender.female: 'Female',
-      PetGender.unknown: 'Unknown',
-    };
+    final genders = ['Male','Female','Unknown'];
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -219,11 +206,11 @@ class _GenderChips extends StatelessWidget {
         Wrap(
           spacing: 8,
           runSpacing: 8,
-          children: genders.entries
-              .map((e) => ChoiceChip(
-            label: Text(e.value),
-            selected: value == e.key,
-            onSelected: (_) => onSelect(e.key),
+          children: genders
+              .map((g) => ChoiceChip(
+            label: Text(g),
+            selected: value == g,
+            onSelected: (_) => onSelect(g),
           ))
               .toList(),
         ),

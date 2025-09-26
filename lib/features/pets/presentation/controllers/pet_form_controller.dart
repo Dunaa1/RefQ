@@ -7,14 +7,13 @@ import 'package:firebase_auth/firebase_auth.dart';
 
 class PetFormController extends ChangeNotifier {
   final PetsRepository repo;
-
   PetFormController(this.repo);
 
   String name = '';
-  PetSpecies? species;
+  String? species;
   String breed = '';
-  PetGender? gender;
-  String age = '';
+  String? gender;
+  String ageYears = '';
   String medicalInfo = '';
   String weight = '';
   File? photo;
@@ -27,47 +26,42 @@ class PetFormController extends ChangeNotifier {
           name.trim().isNotEmpty &&
           species != null &&
           gender != null &&
-          age.trim().isNotEmpty &&
+          ageYears.trim().isNotEmpty &&
           weight.trim().isNotEmpty;
 
   void updateName(String v) {
     name = v;
-    _setOrClear('name', PetValidators.validateName(v));
-    notifyListeners();
+    _set('name', PetValidators.validateName(v));
   }
 
-  void updateSpecies(PetSpecies v) {
+  void updateSpecies(String v) {
     species = v;
     notifyListeners();
   }
 
   void updateBreed(String v) {
     breed = v;
-    _setOrClear('breed', PetValidators.validateBreed(v));
-    notifyListeners();
+    _set('breed', PetValidators.validateBreed(v));
   }
 
-  void updateGender(PetGender v) {
+  void updateGender(String v) {
     gender = v;
     notifyListeners();
   }
 
-  void updateAge(String v) {
-    age = v;
-    _setOrClear('age', PetValidators.validateAge(v));
-    notifyListeners();
+  void updateAgeYears(String v) {
+    ageYears = v;
+    _set('age', PetValidators.validateAgeYears(v));
   }
 
   void updateMedicalInfo(String v) {
     medicalInfo = v;
-    _setOrClear('medicalInfo', PetValidators.validateMedicalInfo(v));
-    notifyListeners();
+    _set('medicalInfo', PetValidators.validateMedicalInfo(v));
   }
 
   void updateWeight(String v) {
     weight = v;
-    _setOrClear('weight', PetValidators.validateWeight(v));
-    notifyListeners();
+    _set('weight', PetValidators.validateWeight(v));
   }
 
   void updatePhoto(File? f) {
@@ -75,72 +69,59 @@ class PetFormController extends ChangeNotifier {
     notifyListeners();
   }
 
-  void reset() {
-    name = '';
-    species = null;
-    breed = '';
-    gender = null;
-    age = '';
-    medicalInfo = '';
-    weight = '';
-    photo = null;
-    errors.clear();
-    isSaving = false;
-    notifyListeners();
-  }
-
   Future<String?> save() async {
-    // تأكد أن المستخدم مسجّل دخول
     if (FirebaseAuth.instance.currentUser == null) {
       errors['auth'] = 'Please login to save pet profile';
       notifyListeners();
       return null;
     }
 
-    // تحقّق نهائي
     updateName(name);
     updateBreed(breed);
-    updateAge(age);
+    updateAgeYears(ageYears);
     updateMedicalInfo(medicalInfo);
     updateWeight(weight);
     if (species == null) errors['species'] = 'Species is required';
     if (gender == null) errors['gender'] = 'Gender is required';
     notifyListeners();
-
     if (!isValid) return null;
 
     isSaving = true;
     notifyListeners();
 
     try {
+      final months = (double.parse(ageYears.trim()) * 12).round();
       final pet = Pet(
-        ownerUid: FirebaseAuth.instance.currentUser!.uid,
+        id: '',
+        ownerId: '',
         name: name.trim(),
-        species: species!,
-        breed: breed.trim().isEmpty ? null : breed.trim(),
-        gender: gender!,
-        ageYears: double.parse(age.trim()),
-        medicalInfo: medicalInfo.trim().isEmpty ? null : medicalInfo.trim(),
-        weightKg: double.parse(weight.trim()),
+        species: species!.trim(),
+        breed: breed.trim(),
+        gender: gender!.trim(),
+        age: months,
+        weight: double.parse(weight.trim()),
+        medicalInfo: medicalInfo.trim(),
+        imageUrl: '',
+        isForAdoption: false,
       );
-
-      final id = await repo.createPet(pet: pet, photo: photo);
+      final id = await repo.createPet(draft: pet, photo: photo);
       isSaving = false;
       notifyListeners();
       return id;
     } catch (e) {
       isSaving = false;
-      errors['save'] = 'Failed to save pet: ${e.toString()}';
+      errors['save'] = 'Failed to save pet';
       notifyListeners();
       return null;
     }
   }
 
-  void _setOrClear(String key, String? err) {
+  void _set(String key, String? err) {
     if (err != null) {
       errors[key] = err;
     } else {
       errors.remove(key);
     }
+    notifyListeners();
   }
 }
