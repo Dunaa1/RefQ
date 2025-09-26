@@ -1,30 +1,37 @@
 class UserProfileModel {
   final String id;
-  final String Name;
-  final String? Profile_Photo;
+  final String name;
+  final String? profilePhotoBase64; // base64 string instead of url
 
   UserProfileModel({
     required this.id,
-    required this.Name,
-    this.Profile_Photo,
+    required this.name,
+    this.profilePhotoBase64,
   });
 
   factory UserProfileModel.fromMap(Map<String, dynamic> data, String id) {
     return UserProfileModel(
       id: id,
-      Name: data["Name"] ?? "",
-      Profile_Photo: data["Profile_Photo"],
+      name: data["name"] ?? "",
+      profilePhotoBase64: data["profile_photo"], // base64 string
     );
+  }
+
+  Map<String, dynamic> toMap() {
+    return {
+      "name": name,
+      "profile_photo": profilePhotoBase64,
+    };
   }
 
   UserProfileModel copyWith({
     String? name,
-    String? photoUrl,
+    String? profilePhotoBase64,
   }) {
     return UserProfileModel(
       id: id,
-      Name: Name ?? this.Name,
-      Profile_Photo: Profile_Photo ?? this.Profile_Photo,
+      name: name ?? this.name,
+      profilePhotoBase64: profilePhotoBase64 ?? this.profilePhotoBase64,
     );
   }
 }

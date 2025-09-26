@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:refq_app/views/pages/user_profile_controller.dart';
@@ -109,18 +110,12 @@ class _ProfilePageState extends State<ProfilePage> {
                           shape: BoxShape.circle,
                           color: Color(0xFFF6C12F),
                         ),
-                        child: user.Profile_Photo != null
+                        child: user.profilePhotoBase64 != null &&
+                            user.profilePhotoBase64!.isNotEmpty
                             ? ClipOval(
-                          child: Image.network(
-                            user.Profile_Photo!,
+                          child: Image.memory(
+                            base64Decode(user.profilePhotoBase64!),
                             fit: BoxFit.cover,
-                            errorBuilder: (context, error, stackTrace) {
-                              return const Icon(
-                                Icons.person,
-                                size: 80,
-                                color: Color(0xFF000000),
-                              );
-                            },
                           ),
                         )
                             : const Icon(
@@ -133,7 +128,7 @@ class _ProfilePageState extends State<ProfilePage> {
                       const SizedBox(height: 32),
 
                       Text(
-                        user.Name.isNotEmpty ? user.Name : 'user name',
+                        user.name.isNotEmpty ? user.name : 'user name',
                         style: const TextStyle(
                           fontSize: 20,
                           fontWeight: FontWeight.w500,
@@ -168,37 +163,13 @@ class _ProfilePageState extends State<ProfilePage> {
                       ),
 
                       const SizedBox(height: 24),
-
-                      // Logout
-                      SizedBox(
-                        width: 160,
-                        height: 48,
-                        child: ElevatedButton(
-                          onPressed: _handleLogout,
-                          style: ElevatedButton.styleFrom(
-                            backgroundColor: Colors.red,
-                            foregroundColor: Colors.white,
-                            elevation: 0,
-                            shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(8),
-                            ),
-                          ),
-                          child: const Text(
-                            'Logout',
-                            style: TextStyle(
-                              fontSize: 16,
-                              fontWeight: FontWeight.w500,
-                            ),
-                          ),
-                        ),
-                      ),
                     ],
                   ),
                 );
               },
             ),
           ),
-          CustomBottomNavBar(currentUserId: widget.currentUserId,),
+          CustomBottomNavBar(currentUserId: widget.currentUserId),
         ],
       ),
     );

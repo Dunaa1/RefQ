@@ -1,11 +1,12 @@
+// Add imports if not present
+import 'dart:convert';
 import 'dart:io';
-
+import 'dart:typed_data';
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:provider/provider.dart';
 import 'package:refq_app/views/pages/user_profile_controller.dart';
 import 'package:refq_app/views/pages/custom_top_bar.dart';
-import 'package:firebase_storage/firebase_storage.dart';
 
 class EditProfilePage extends StatefulWidget {
   const EditProfilePage({super.key});
@@ -16,16 +17,16 @@ class EditProfilePage extends StatefulWidget {
 
 class _EditProfilePageState extends State<EditProfilePage> {
   late TextEditingController _nameController;
-  File? _pickedImage;
-  bool _isUploading = false;
-
+  String? _pickedImageBase64; // 🔹 base64 string
+  bool _isSaving = false;
   final ImagePicker _picker = ImagePicker();
 
   @override
   void initState() {
     super.initState();
     final user = context.read<UserProfileController>().currentUser;
-    _nameController = TextEditingController(text: user?.Name ?? "");
+    _nameController = TextEditingController(text: user?.name ?? "");
+    _pickedImageBase64 = user?.profilePhotoBase64; // Load existing
   }
 
   @override
@@ -35,26 +36,19 @@ class _EditProfilePageState extends State<EditProfilePage> {
   }
 
   Future<void> _pickImage() async {
-    final picked = await _picker.pickImage(source: ImageSource.gallery, imageQuality: 80);
+    final picked = await _picker.pickImage(source: ImageSource.gallery, imageQuality: 70);
     if (picked != null) {
+      final bytes = await File(picked.path).readAsBytes();
       setState(() {
-        _pickedImage = File(picked.path);
+        _pickedImageBase64 = base64Encode(bytes); // Convert to Base64
       });
     }
   }
 
-  Future<String?> _uploadImage(String userId) async {
-    if (_pickedImage == null) return null;
-
-    try {
-      final ref = FirebaseStorage.instance.ref().child('user_photos/$userId.jpg');
-      await ref.putFile(_pickedImage!);
-      final url = await ref.getDownloadURL();
-      return url;
-    } catch (e) {
-      debugPrint("Error uploading image: $e");
-      return null;
-    }
+  void _removeImage() {
+    setState(() {
+      _pickedImageBase64 = null; // Remove image
+    });
   }
 
   Future<void> _saveChanges() async {
@@ -63,24 +57,38 @@ class _EditProfilePageState extends State<EditProfilePage> {
     if (userId == null) return;
 
     setState(() {
-      _isUploading = true;
+      _isSaving = true;
     });
-
-    String? photoUrl;
-    if (_pickedImage != null) {
-      photoUrl = await _uploadImage(userId);
-    }
 
     await controller.updateUser(userId, {
       "name": _nameController.text,
-      if (photoUrl != null) "photoUrl": photoUrl,
+      "profile_photo": _pickedImageBase64 ?? "", // Save empty if removed
     });
 
     setState(() {
-      _isUploading = false;
+      _isSaving = false;
     });
 
     Navigator.pop(context);
+  }
+
+  Widget _buildProfileImage() {
+    if (_pickedImageBase64 != null && _pickedImageBase64!.isNotEmpty) {
+      try {
+        Uint8List bytes = base64Decode(_pickedImageBase64!);
+        return ClipOval(
+          child: Image.memory(
+            bytes,
+            fit: BoxFit.cover,
+            width: 140,
+            height: 140,
+          ),
+        );
+      } catch (_) {
+        return const Icon(Icons.person, size: 80, color: Colors.black);
+      }
+    }
+    return const Icon(Icons.person, size: 80, color: Colors.black);
   }
 
   @override
@@ -100,45 +108,40 @@ class _EditProfilePageState extends State<EditProfilePage> {
               child: Column(
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
-                  // Avatar clickable
-                  GestureDetector(
-                    onTap: _pickImage,
-                    child: Stack(
-                      alignment: Alignment.center,
-                      children: [
-                        Container(
+                  // Avatar with remove button
+                  Stack(
+                    alignment: Alignment.bottomRight,
+                    children: [
+                      GestureDetector(
+                        onTap: _pickImage,
+                        child: Container(
                           width: 140,
                           height: 140,
                           decoration: const BoxDecoration(
                             shape: BoxShape.circle,
                             color: Color(0xFFF6C12F),
                           ),
-                          child: _pickedImage != null
-                              ? ClipOval(
-                            child: Image.file(
-                              _pickedImage!,
-                              fit: BoxFit.cover,
-                            ),
-                          )
-                              : (user.Profile_Photo != null && user.Profile_Photo!.isNotEmpty)
-                              ? ClipOval(
-                            child: Image.network(
-                              user.Profile_Photo!,
-                              fit: BoxFit.cover,
-                              errorBuilder: (context, error, stackTrace) =>
-                              const Icon(Icons.person, size: 80, color: Colors.black),
-                            ),
-                          )
-                              : const Icon(Icons.person, size: 80, color: Colors.black),
+                          child: _buildProfileImage(),
                         ),
-                        const Positioned(
-                          bottom: 0,
-                          right: 0,
-                          child: Icon(Icons.camera_alt, color: Colors.white),
-                        ),
-                      ],
-                    ),
+                      ),
+                      Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          // Remove button
+                          IconButton(
+                            onPressed: _removeImage,
+                            icon: const Icon(Icons.close, color: Colors.red),
+                          ),
+                          // Pick new button
+                          IconButton(
+                            onPressed: _pickImage,
+                            icon: const Icon(Icons.camera_alt, color: Colors.white),
+                          ),
+                        ],
+                      ),
+                    ],
                   ),
+
                   const SizedBox(height: 32),
 
                   // Name field
@@ -156,7 +159,7 @@ class _EditProfilePageState extends State<EditProfilePage> {
                     width: 160,
                     height: 48,
                     child: ElevatedButton(
-                      onPressed: _isUploading ? null : _saveChanges,
+                      onPressed: _isSaving ? null : _saveChanges,
                       style: ElevatedButton.styleFrom(
                         backgroundColor: const Color(0xFF429FF2),
                         foregroundColor: Colors.white,
@@ -164,7 +167,7 @@ class _EditProfilePageState extends State<EditProfilePage> {
                           borderRadius: BorderRadius.circular(8),
                         ),
                       ),
-                      child: _isUploading
+                      child: _isSaving
                           ? const CircularProgressIndicator(color: Colors.white)
                           : const Text(
                         'Save',
