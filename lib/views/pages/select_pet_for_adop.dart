@@ -21,11 +21,13 @@ class _SelectPetForAdopState extends State<SelectPetForAdop> {
   final FirebaseFirestore _db = FirebaseFirestore.instance;
   final Set<String> _selectedPetIds = {};
 
+  /// Only updates pets when the user clicks the "Add for Adoption" button
   Future<void> _offerPetsForAdoption() async {
     if (_selectedPetIds.isNotEmpty) {
       for (var petId in _selectedPetIds) {
         await _db.collection('pets').doc(petId).update({'isForAdoption': true});
       }
+      // Navigate to AdoptionPage after updating
       Navigator.pushReplacement(
         context,
         MaterialPageRoute(
@@ -39,17 +41,17 @@ class _SelectPetForAdopState extends State<SelectPetForAdop> {
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: Colors.white,
-
       appBar: const PreferredSize(
         preferredSize: Size.fromHeight(56),
         child: CustomTopBar(title: "Select Your Pet"),
       ),
-
-      bottomNavigationBar: CustomBottomNavBar(currentUserId: widget.currentUserId,),
-
+      bottomNavigationBar: CustomBottomNavBar(
+        currentUserId: widget.currentUserId,
+        currentPage: NavBarPage.none, // no icon highlighted on this page
+      ),
       body: Column(
         children: [
-          // ⬅️ Back Arrow under the top bar
+          // ⬅️ Back Arrow under the top bar - just navigates
           Align(
             alignment: Alignment.centerLeft,
             child: IconButton(
@@ -204,8 +206,8 @@ class _SelectPetForAdopState extends State<SelectPetForAdop> {
                             const Positioned(
                               top: 10,
                               right: 10,
-                              child: Icon(Icons.check_circle,
-                                  color: Colors.green, size: 28),
+                              child:
+                              Icon(Icons.check_circle, color: Colors.green, size: 28),
                             ),
                         ],
                       ),

@@ -48,7 +48,11 @@ class ServicesPage extends StatelessWidget {
           ),
         ],
       ),
-      bottomNavigationBar: CustomBottomNavBar(currentUserId: currentUserId),
+      // Pass the active page to highlight it
+      bottomNavigationBar: CustomBottomNavBar(
+        currentUserId: currentUserId,
+        currentPage: NavBarPage.services,
+      ),
     );
   }
 }

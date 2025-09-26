@@ -2,10 +2,22 @@ import 'package:flutter/material.dart';
 import 'package:refq_app/views/pages/user_profile_view.dart';
 import 'package:refq_app/views/pages/services_page.dart';
 
+enum NavBarPage { none,services, location, wallet, profile }
+
 class CustomBottomNavBar extends StatelessWidget {
   final String? currentUserId;
+  final NavBarPage currentPage; // NEW: current active page
 
-  const CustomBottomNavBar({this.currentUserId, Key? key}) : super(key: key);
+  const CustomBottomNavBar({
+    this.currentUserId,
+    required this.currentPage,
+    Key? key,
+  }) : super(key: key);
+
+  Color _iconColor(NavBarPage page) {
+    // Highlight the icon if it's the current page
+    return page == currentPage ? Colors.yellow : Colors.white;
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -13,7 +25,7 @@ class CustomBottomNavBar extends StatelessWidget {
       height: 80,
       decoration: const BoxDecoration(
         gradient: LinearGradient(
-          colors: [Color(0xFF0C1B4D), Color(0xFF3A4F9A)], // light blue gradient
+          colors: [Color(0xFF0C1B4D), Color(0xFF3A4F9A)],
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
         ),
@@ -29,8 +41,9 @@ class CustomBottomNavBar extends StatelessWidget {
             // Services Page (Menu)
             IconButton(
               onPressed: () {
-                if (currentUserId != null) {
-                  Navigator.push(
+                if (currentUserId != null &&
+                    currentPage != NavBarPage.services) {
+                  Navigator.pushReplacement(
                     context,
                     MaterialPageRoute(
                       builder: (context) =>
@@ -39,33 +52,33 @@ class CustomBottomNavBar extends StatelessWidget {
                   );
                 }
               },
-              icon: const Icon(
+              icon: Icon(
                 Icons.menu,
-                color: Colors.white,
+                color: _iconColor(NavBarPage.services),
                 size: 38,
               ),
             ),
 
-            // Location placeholder (you can connect later)
+            // Location placeholder
             IconButton(
               onPressed: () {
                 // TODO: implement location navigation
               },
-              icon: const Icon(
+              icon: Icon(
                 Icons.location_on,
-                color: Colors.white,
+                color: _iconColor(NavBarPage.location),
                 size: 38,
               ),
             ),
 
-            // Wallet placeholder (you can connect later)
+            // Wallet placeholder
             IconButton(
               onPressed: () {
                 // TODO: implement wallet navigation
               },
-              icon: const Icon(
+              icon: Icon(
                 Icons.account_balance_wallet,
-                color: Colors.white,
+                color: _iconColor(NavBarPage.wallet),
                 size: 38,
               ),
             ),
@@ -73,7 +86,8 @@ class CustomBottomNavBar extends StatelessWidget {
             // Profile Page
             IconButton(
               onPressed: () {
-                if (currentUserId != null) {
+                if (currentUserId != null &&
+                    currentPage != NavBarPage.profile) {
                   Navigator.pushReplacement(
                     context,
                     MaterialPageRoute(
@@ -83,9 +97,9 @@ class CustomBottomNavBar extends StatelessWidget {
                   );
                 }
               },
-              icon: const Icon(
+              icon: Icon(
                 Icons.person,
-                color: Colors.white,
+                color: _iconColor(NavBarPage.profile),
                 size: 38,
               ),
             ),

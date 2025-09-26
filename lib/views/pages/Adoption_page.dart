@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:refq_app/models/pet.dart';
 import 'package:refq_app/views/pages/select_pet_for_adop.dart';
-
 import 'package:refq_app/views/pages/filter_sheet.dart';
 import 'package:refq_app/views/pages/pet_details_page.dart';
 import 'package:refq_app/views/pages/count_pill.dart';
@@ -76,13 +75,15 @@ class _AdoptionPageState extends State<AdoptionPage> {
 
     return Scaffold(
       backgroundColor: Colors.white,
-
       appBar: PreferredSize(
         preferredSize: const Size.fromHeight(56),
         child: const CustomTopBar(title: 'Adoption'),
       ),
 
-      bottomNavigationBar: CustomBottomNavBar(currentUserId: widget.userId),
+      bottomNavigationBar: CustomBottomNavBar(
+        currentUserId: widget.userId,
+        currentPage: NavBarPage.none, // no icon highlighted
+      ),
 
       body: SafeArea(
         top: false,
@@ -180,14 +181,12 @@ class _AdoptionPageState extends State<AdoptionPage> {
         ),
       ),
 
-      // Floating Action Button (Add Pet Button)
-      floatingActionButtonLocation: FloatingActionButtonLocation.endFloat,  // Move the button to the right corner
+      floatingActionButtonLocation: FloatingActionButtonLocation.endFloat,
       floatingActionButton: Padding(
-        padding: const EdgeInsets.only(bottom: 30), // Adjust the space from the bottom
+        padding: const EdgeInsets.only(bottom: 30),
         child: FloatingActionButton(
-          backgroundColor: kNavy, // Button color
+          backgroundColor: kNavy,
           onPressed: () {
-            // Navigate to SelectPetForAdop page
             Navigator.push(
               context,
               MaterialPageRoute(
@@ -195,10 +194,9 @@ class _AdoptionPageState extends State<AdoptionPage> {
               ),
             );
           },
-          child: const Icon(Icons.add, size: 40, color: Colors.white), // Plus icon in the middle
+          child: const Icon(Icons.add, size: 40, color: Colors.white),
         ),
       ),
-
     );
   }
 }
