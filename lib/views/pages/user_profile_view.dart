@@ -86,7 +86,8 @@ class _ProfilePageState extends State<ProfilePage> {
               builder: (context, controller, child) {
                 if (controller.isLoading) {
                   return const Center(
-                    child: CircularProgressIndicator(color: Color(0xFF429FF2)),
+                    child:
+                    CircularProgressIndicator(color: Color(0xFF429FF2)),
                   );
                 }
 
@@ -169,7 +170,12 @@ class _ProfilePageState extends State<ProfilePage> {
               },
             ),
           ),
-          CustomBottomNavBar(currentUserId: widget.currentUserId),
+
+          // Bottom Nav Bar with profile icon highlighted in yellow
+          CustomBottomNavBar(
+            currentUserId: widget.currentUserId,
+            currentPage: NavBarPage.profile, // profile icon is yellow
+          ),
         ],
       ),
     );
