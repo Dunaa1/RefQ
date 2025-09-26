@@ -21,11 +21,24 @@ class ProfilePage extends StatefulWidget {
 class _ProfilePageState extends State<ProfilePage> {
   final _repo = PetsRepository();
 
+  List<Pet> _userPets = [];
+  bool _petsLoading = true;
+
   @override
   void initState() {
     super.initState();
+
+    // Initialize user profile
     WidgetsBinding.instance.addPostFrameCallback((_) {
       context.read<UserProfileController>().initializeUser(widget.currentUserId);
+    });
+
+    // Subscribe to pets stream once
+    _repo.streamUserPets(widget.currentUserId).listen((pets) {
+      setState(() {
+        _userPets = pets;
+        _petsLoading = false;
+      });
     });
   }
 
@@ -34,7 +47,7 @@ class _ProfilePageState extends State<ProfilePage> {
       context,
       MaterialPageRoute(builder: (_) => const CreatePetScreen()),
     );
-    setState(() {});
+    // After returning from adding a pet, refresh is automatic via the stream
   }
 
   @override
@@ -48,7 +61,8 @@ class _ProfilePageState extends State<ProfilePage> {
             child: Consumer<UserProfileController>(
               builder: (context, controller, _) {
                 if (controller.isLoading) {
-                  return const Center(child: CircularProgressIndicator(color: Color(0xFF429FF2)));
+                  return const Center(
+                      child: CircularProgressIndicator(color: Color(0xFF429FF2)));
                 }
                 final user = controller.currentUser;
                 if (user == null) {
@@ -81,8 +95,9 @@ class _ProfilePageState extends State<ProfilePage> {
                       const SizedBox(height: 16),
                       Center(
                         child: Text(
-                          user.name.isNotEmpty ? user.name : 'user name',
-                          style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w500, color: Color(0xFF000000)),
+                          user.name.isNotEmpty ? user.name : 'User Name',
+                          style: const TextStyle(
+                              fontSize: 20, fontWeight: FontWeight.w500, color: Color(0xFF000000)),
                         ),
                       ),
                       const SizedBox(height: 12),
@@ -91,7 +106,10 @@ class _ProfilePageState extends State<ProfilePage> {
                           width: 160,
                           height: 44,
                           child: ElevatedButton(
-                            onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const EditProfilePage())),
+                            onPressed: () => Navigator.push(
+                              context,
+                              MaterialPageRoute(builder: (_) => const EditProfilePage()),
+                            ),
                             style: ElevatedButton.styleFrom(
                               backgroundColor: const Color(0xFF429FF2),
                               foregroundColor: Colors.white,
@@ -120,39 +138,28 @@ class _ProfilePageState extends State<ProfilePage> {
                         ],
                       ),
                       const SizedBox(height: 12),
-                      StreamBuilder<List<Pet>>(
-                        stream: _repo.streamUserPets(widget.currentUserId),
-                        builder: (context, snap) {
-                          if (snap.connectionState == ConnectionState.waiting) {
-                            return const Padding(
-                              padding: EdgeInsets.symmetric(vertical: 40),
-                              child: Center(child: CircularProgressIndicator()),
-                            );
-                          }
-                          final pets = snap.data ?? [];
-                          if (pets.isEmpty) {
-                            return const Padding(
-                              padding: EdgeInsets.symmetric(vertical: 24),
-                              child: Center(child: Text('No pets yet')),
-                            );
-                          }
-                          return GridView.builder(
-                            shrinkWrap: true,
-                            physics: const NeverScrollableScrollPhysics(),
-                            gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-                              crossAxisCount: 2,
-                              mainAxisSpacing: 14,
-                              crossAxisSpacing: 14,
-                              mainAxisExtent: 280,
-                            ),
-                            itemCount: pets.length,
-                            itemBuilder: (_, i) {
-                              return PetCard(
-                                pet: pets[i],
-                                bgColor: const Color(0xFFC2EBFF),
-                                onTap: () {},
-                              );
-                            },
+                      _petsLoading
+                          ? const Center(child: CircularProgressIndicator())
+                          : _userPets.isEmpty
+                          ? const Padding(
+                        padding: EdgeInsets.symmetric(vertical: 24),
+                        child: Center(child: Text('No pets yet')),
+                      )
+                          : GridView.builder(
+                        shrinkWrap: true,
+                        physics: const NeverScrollableScrollPhysics(),
+                        gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+                          crossAxisCount: 2,
+                          mainAxisSpacing: 14,
+                          crossAxisSpacing: 14,
+                          mainAxisExtent: 280,
+                        ),
+                        itemCount: _userPets.length,
+                        itemBuilder: (_, i) {
+                          return PetCard(
+                            pet: _userPets[i],
+                            bgColor: const Color(0xFFC2EBFF),
+                            onTap: () {},
                           );
                         },
                       ),
