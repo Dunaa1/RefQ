@@ -198,7 +198,12 @@ class _ProfilePageState extends State<ProfilePage> {
               },
             ),
           ),
-          CustomBottomNavBar(currentUserId: widget.currentUserId,),
+
+          // ✅ Updated bottom nav bar with active page indication
+          CustomBottomNavBar(
+            currentUserId: widget.currentUserId,
+            currentPage: NavBarPage.profile, // highlight profile icon
+          ),
         ],
       ),
     );
