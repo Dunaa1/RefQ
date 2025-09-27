@@ -257,10 +257,11 @@ class _PetPhotoBox extends StatelessWidget {
   }
 
   Widget _buildImage() {
-    if (imageUrl == null || imageUrl!.trim().isEmpty) return _placeholder();
+    final url = imageUrl?.trim();
+    if (url == null || url.isEmpty) return _placeholder();
 
     return Image.network(
-      imageUrl!,
+      url,
       fit: BoxFit.cover,
       alignment: alignment,
       filterQuality: FilterQuality.high,
