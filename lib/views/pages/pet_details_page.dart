@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import 'package:refq_app/models/pet.dart';
+import 'package:refq_app/views/pages/pet.dart';
 
 const kLightBlue = Color(0xFFC2EBFF);
 const kBlue      = Color(0xFF64ADEF);

@@ -1,9 +1,9 @@
 import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
-import 'package:refq_app/features/pets/data/repositories/pets_repository.dart';
-import 'package:refq_app/features/pets/presentation/screens/create_pet_screen.dart';
-import 'package:refq_app/models/pet.dart';
+import 'package:refq_app/views/pages/pets_repository.dart';
+import 'package:refq_app/views/pages/create_pet_screen.dart';
+import 'package:refq_app/views/pages/pet.dart';
 import 'package:refq_app/views/pages/pet_card.dart';
 import 'package:refq_app/views/pages/user_profile_controller.dart';
 import 'package:refq_app/views/pages/edit_user_profile_view.dart';

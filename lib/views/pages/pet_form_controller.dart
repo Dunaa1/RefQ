@@ -1,7 +1,7 @@
 import 'package:flutter/foundation.dart';
-import '../../data/models/pet.dart';
-import '../../data/repositories/pets_repository.dart';
-import '../../domain/validators/pet_validators.dart';
+import '../../features/pets/data/models/pet.dart';
+import 'pets_repository.dart';
+import 'pet_validators.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 
 class PetFormController extends ChangeNotifier {
