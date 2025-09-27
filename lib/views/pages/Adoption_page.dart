@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
-import 'package:refq_app/models/pet.dart';
+import 'package:refq_app/views/pages/pet.dart';
 import 'package:refq_app/views/pages/select_pet_for_adop.dart';
 import 'package:refq_app/views/pages/filter_sheet.dart';
 import 'package:refq_app/views/pages/pet_details_page.dart';

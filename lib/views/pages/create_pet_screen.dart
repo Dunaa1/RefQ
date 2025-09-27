@@ -1,9 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:refq_app/data/theme_colors.dart';
-import 'package:refq_app/features/pets/data/repositories/pets_repository.dart';
-import 'package:refq_app/features/pets/presentation/controllers/pet_form_controller.dart';
-import 'package:refq_app/features/pets/presentation/widgets/photo_picker_widget.dart';
+import 'package:refq_app/views/pages/pets_repository.dart';
+import 'package:refq_app/views/pages/pet_form_controller.dart';
+import 'package:refq_app/views/pages/photo_picker_widget.dart';
 
 class CreatePetScreen extends StatelessWidget {
   const CreatePetScreen({super.key});
