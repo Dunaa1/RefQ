@@ -1,12 +1,12 @@
 // Add imports if not present
-import 'dart:convert';
+
 import 'dart:io';
-import 'dart:typed_data';
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:provider/provider.dart';
 import 'package:refq_app/views/pages/user_profile_controller.dart';
 import 'package:refq_app/views/pages/custom_top_bar.dart';
+
 
 class EditProfilePage extends StatefulWidget {
   const EditProfilePage({super.key});
@@ -17,7 +17,7 @@ class EditProfilePage extends StatefulWidget {
 
 class _EditProfilePageState extends State<EditProfilePage> {
   late TextEditingController _nameController;
-  String? _pickedImageBase64; // 🔹 base64 string
+  File? _pickedImageFile;
   bool _isSaving = false;
   final ImagePicker _picker = ImagePicker();
 
@@ -26,7 +26,7 @@ class _EditProfilePageState extends State<EditProfilePage> {
     super.initState();
     final user = context.read<UserProfileController>().currentUser;
     _nameController = TextEditingController(text: user?.name ?? "");
-    _pickedImageBase64 = user?.profilePhotoBase64; // Load existing
+    _pickedImageFile = null; // Load existing
   }
 
   @override
@@ -36,18 +36,21 @@ class _EditProfilePageState extends State<EditProfilePage> {
   }
 
   Future<void> _pickImage() async {
-    final picked = await _picker.pickImage(source: ImageSource.gallery, imageQuality: 70);
+    final picked = await _picker.pickImage(
+      source: ImageSource.gallery,
+      imageQuality: 75,
+    );
     if (picked != null) {
-      final bytes = await File(picked.path).readAsBytes();
       setState(() {
-        _pickedImageBase64 = base64Encode(bytes); // Convert to Base64
+        _pickedImageFile = File(picked.path);
       });
     }
   }
 
+
   void _removeImage() {
     setState(() {
-      _pickedImageBase64 = null; // Remove image
+      _pickedImageFile  = null; // Remove image
     });
   }
 
@@ -56,40 +59,65 @@ class _EditProfilePageState extends State<EditProfilePage> {
     final userId = controller.currentUser?.id;
     if (userId == null) return;
 
-    setState(() {
-      _isSaving = true;
-    });
+    setState(() => _isSaving = true);
 
-    await controller.updateUser(userId, {
-      "name": _nameController.text,
-      "profile_photo": _pickedImageBase64 ?? "", // Save empty if removed
-    });
+    try {
+      String? photoUrl = controller.currentUser?.photoUrl;
 
-    setState(() {
-      _isSaving = false;
-    });
+      // إذا المستخدم اختار صورة جديدة، نرفعها
+      if (_pickedImageFile != null) {
+        photoUrl = await controller.uploadProfilePicture(userId, _pickedImageFile!);
+      }
 
-    Navigator.pop(context);
+      // تحديث الاسم والرابط في Firestore
+      await controller.updateUser(userId, {
+        "name": _nameController.text,
+        "profile_photo": photoUrl ?? "",
+      });
+
+      if (mounted) {
+        Navigator.pop(context, true);
+      }
+    } catch (e) {
+      debugPrint("Error saving changes: $e");
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text("Failed to save changes: $e"),
+          backgroundColor: Colors.red,
+        ),
+      );
+    } finally {
+      if (mounted) setState(() => _isSaving = false);
+    }
   }
+
 
   Widget _buildProfileImage() {
-    if (_pickedImageBase64 != null && _pickedImageBase64!.isNotEmpty) {
-      try {
-        Uint8List bytes = base64Decode(_pickedImageBase64!);
-        return ClipOval(
-          child: Image.memory(
-            bytes,
-            fit: BoxFit.cover,
-            width: 140,
-            height: 140,
-          ),
-        );
-      } catch (_) {
-        return const Icon(Icons.person, size: 80, color: Colors.black);
-      }
+    final user = context.read<UserProfileController>().currentUser;
+
+    if (_pickedImageFile != null) {
+      return ClipOval(
+        child: Image.file(
+          _pickedImageFile!,
+          fit: BoxFit.cover,
+          width: 140,
+          height: 140,
+        ),
+      );
+    } else if (user?.photoUrl != null && user!.photoUrl!.isNotEmpty) {
+      return ClipOval(
+        child: Image.network(
+          user.photoUrl!,
+          fit: BoxFit.cover,
+          width: 140,
+          height: 140,
+        ),
+      );
+    } else {
+      return const Icon(Icons.person, size: 80, color: Colors.black);
     }
-    return const Icon(Icons.person, size: 80, color: Colors.black);
   }
+
 
   @override
   Widget build(BuildContext context) {

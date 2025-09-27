@@ -1,9 +1,14 @@
 import 'package:flutter/material.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'user_profile_model.dart';
+import 'dart:io';
+import 'package:firebase_storage/firebase_storage.dart';
+
 
 class UserProfileController extends ChangeNotifier {
+
   final FirebaseFirestore _firestore = FirebaseFirestore.instance;
+  final FirebaseStorage _storage = FirebaseStorage.instance;
 
   bool isLoading = false;
   UserProfileModel? currentUser;
@@ -33,7 +38,7 @@ class UserProfileController extends ChangeNotifier {
       if (currentUser != null) {
         currentUser = currentUser!.copyWith(
           name: data["name"] ?? currentUser!.name,
-          profilePhotoBase64: data["profile_photo"] ?? currentUser!.profilePhotoBase64,
+          photoUrl: data["profile_photo"] ?? currentUser!.photoUrl,
         );
         notifyListeners();
       }
@@ -42,7 +47,35 @@ class UserProfileController extends ChangeNotifier {
     }
   }
 
-  Future<void> signOut() async {
-    // TODO: add your FirebaseAuth signOut logic here if needed
+  Future<String?> uploadProfilePicture(String userId, File imageFile) async {
+    try {
+      // 1. نرفع الصورة إلى Storage
+      final storageRef = FirebaseStorage.instance
+          .ref()
+          .child('profile_pictures/$userId.jpg');
+
+      await storageRef.putFile(imageFile);
+
+      // 2. نجيب الرابط بعد الرفع
+      final downloadUrl = await storageRef.getDownloadURL();
+
+      // 3. نحدث بيانات المستخدم في Firestore بالحقل الصحيح
+      await FirebaseFirestore.instance
+          .collection('users')
+          .doc(userId)
+          .update({'profile_photo': downloadUrl});
+      // 4. تحديث الكائن المحلي
+      if (currentUser != null) {
+        currentUser = currentUser!.copyWith(photoUrl: downloadUrl);
+        notifyListeners();
+      }
+      // 5. نرجع الرابط
+      return downloadUrl;
+    } catch (e) {
+      debugPrint("Error uploading image: $e");
+      return null;
+    }
   }
+
+
 }
