@@ -29,13 +29,13 @@ class PetDetailsPage extends StatelessWidget {
             return Stack(
               children: [
 
+                // ⬅️ Back Arrow - same style as SelectPetForAdop
                 Positioned(
                   top: 12,
-                  left: 12,
-                  child: _roundIconButton(
-                    context,
-                    icon: Icons.arrow_back,
-                    onTap: () => Navigator.pop(context),
+                  left: 4,
+                  child: IconButton(
+                    icon: const Icon(Icons.arrow_back, color: kNavy),
+                    onPressed: () => Navigator.pop(context),
                   ),
                 ),
 
@@ -61,7 +61,7 @@ class PetDetailsPage extends StatelessWidget {
                     ),
                     padding: const EdgeInsets.fromLTRB(20, 22, 20, 24),
                     child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.center, // وسط
+                      crossAxisAlignment: CrossAxisAlignment.center,
                       children: [
 
                         Text(
@@ -73,13 +73,6 @@ class PetDetailsPage extends StatelessWidget {
                             color: kNavy,
                           ),
                         ),
-                        const SizedBox(height: 6),
-                        Text(
-                          'Age: $ageLabel',
-                          textAlign: TextAlign.center,
-                          style: const TextStyle(fontSize: 18, color: Colors.black87),
-                        ),
-
                         const SizedBox(height: 18),
 
 
@@ -88,6 +81,7 @@ class PetDetailsPage extends StatelessWidget {
                           spacing: 12,
                           runSpacing: 12,
                           children: [
+                            _InfoPill(title: 'Age',     value: ageLabel),
                             _InfoPill(title: 'Gender',     value: pet.gender),
                             _InfoPill(title: 'Weight',  value: '${pet.weight}kg'),
                             _InfoPill(title: 'Species', value: pet.species),
@@ -153,28 +147,9 @@ class PetDetailsPage extends StatelessWidget {
   }
 
   // ---------- Helpers ----------
-  static Widget _roundIconButton(
-      BuildContext context, {
-        required IconData icon,
-        required VoidCallback onTap,
-      }) {
-    return Material(
-      color: Colors.white,
-      borderRadius: BorderRadius.circular(12),
-      child: InkWell(
-        borderRadius: BorderRadius.circular(12),
-        onTap: onTap,
-        child: const Padding(
-          padding: EdgeInsets.all(8.0),
-          child: Icon(Icons.arrow_back, color: kNavy),
-        ),
-      ),
-    );
-  }
-
   static String _formatAgePretty(int months) {
     final y = months ~/ 12, m = months % 12;
-    if (y > 0 && m == 0) return '$y';
+    if (y > 0 && m == 0) return '$y yr';
     if (y > 0 && m > 0) return '$y yr $m mo';
     return '$m mo';
   }
