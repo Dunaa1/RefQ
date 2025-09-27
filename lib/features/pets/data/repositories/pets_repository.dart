@@ -61,5 +61,18 @@ class PetsRepository {
     if (e == 'jpeg') return 'jpg';
     return (e == 'png' || e == 'jpg') ? e : 'jpg';
   }
+
+  Future<void> deletePet(String petId) async {
+    try {
+      await FirebaseFirestore.instance
+          .collection('pets')
+          .doc(petId)
+          .delete();
+    } catch (e) {
+      print("Error deleting pet: $e");
+      rethrow;
+    }
+  }
+
 }
 

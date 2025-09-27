@@ -82,11 +82,12 @@ class _ProfilePageState extends State<ProfilePage> {
                             shape: BoxShape.circle,
                             color: Color(0xFFF6C12F),
                           ),
-                          child: user.profilePhotoBase64 != null && user.profilePhotoBase64!.isNotEmpty
+                          child: user.photoUrl != null && user.photoUrl!.isNotEmpty
                               ? ClipOval(
-                            child: Image.memory(
-                              base64Decode(user.profilePhotoBase64!),
+                            child: Image.network(
+                              user.photoUrl!,
                               fit: BoxFit.cover,
+                              errorBuilder: (context, error, stack) => const Icon(Icons.person, size: 80),
                             ),
                           )
                               : const Icon(Icons.person, size: 80, color: Color(0xFF000000)),
@@ -121,6 +122,63 @@ class _ProfilePageState extends State<ProfilePage> {
                         ),
                       ),
                       const SizedBox(height: 24),
+                      // 🔹 Roles Section
+                      const SizedBox(height: 24),
+                      const Text(
+                        'Roles',
+                        style: TextStyle(
+                          fontSize: 18,
+                          fontWeight: FontWeight.w700,
+                          color: Color(0xFF000000),
+                        ),
+                      ),
+                      const SizedBox(height: 12),
+
+// 🔹 Volunteer Role
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        children: [
+                          Row(
+                            children: const [
+                              Icon(Icons.flutter_dash, color: Color(0xFF429FF2)), // 🐦 ممكن تغيرها لاحقاً لأيقونة الطائر
+                              SizedBox(width: 8),
+                              Text(
+                                'Volunteer',
+                                style: TextStyle(fontSize: 16, color: Color(0xFF000000)),
+                              ),
+                            ],
+                          ),
+                          Switch(
+                            value: true, // حالياً ثابت
+                            onChanged: null, // ما فيه منطق، بس شكل
+                            activeColor: Color(0xFF429FF2),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 8),
+
+// 🔹 Pet Sitter Role
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        children: [
+                          Row(
+                            children: const [
+                              Icon(Icons.pets, color: Color(0xFF429FF2)), // 🐱
+                              SizedBox(width: 8),
+                              Text(
+                                'Pet Sitter',
+                                style: TextStyle(fontSize: 16, color: Color(0xFF000000)),
+                              ),
+                            ],
+                          ),
+                          Switch(
+                            value: true, // حالياً ثابت
+                            onChanged: null,
+                            activeColor: Color(0xFF429FF2),
+                          ),
+                        ],
+                      ),
+
                       Row(
                         mainAxisAlignment: MainAxisAlignment.spaceBetween,
                         children: [
@@ -152,17 +210,71 @@ class _ProfilePageState extends State<ProfilePage> {
                           crossAxisCount: 2,
                           mainAxisSpacing: 14,
                           crossAxisSpacing: 14,
-                          mainAxisExtent: 280,
+                          mainAxisExtent: 300, // زودنا شوي لأننا أضفنا زر
                         ),
                         itemCount: _userPets.length,
                         itemBuilder: (_, i) {
-                          return PetCard(
-                            pet: _userPets[i],
-                            bgColor: const Color(0xFFC2EBFF),
-                            onTap: () {},
+                          final pet = _userPets[i];
+                          return Stack(
+                            children: [
+                              PetCard(
+                                pet: pet,
+                                bgColor: const Color(0xFFC2EBFF),
+                                onTap: () {}, // ممكن تحطه يفتح صفحة تفاصيل pet
+                              ),
+                              Positioned(
+                                top: 8,
+                                right: 8,
+                                child: IconButton(
+                                  icon: const Icon(Icons.delete, color: Colors.red),
+                                  onPressed: () async {
+                                    final confirm = await showDialog<bool>(
+                                      context: context,
+                                      builder: (ctx) => AlertDialog(
+                                        title: const Text('Delete Pet'),
+                                        content: const Text('Are you sure you want to delete this pet?'),
+                                        actions: [
+                                          TextButton(
+                                            onPressed: () => Navigator.pop(ctx, false),
+                                            child: const Text('Cancel'),
+                                          ),
+                                          TextButton(
+                                            onPressed: () => Navigator.pop(ctx, true),
+                                            child: const Text('Delete', style: TextStyle(color: Colors.red)),
+                                          ),
+                                        ],
+                                      ),
+                                    );
+
+                                    if (confirm == true) {
+                                      try {
+                                        await _repo.deletePet(pet.id); // 🧨 استخدم الميثود الجديد
+                                        setState(() {
+                                          _userPets.removeAt(i);
+                                        });
+                                        ScaffoldMessenger.of(context).showSnackBar(
+                                          const SnackBar(
+                                            content: Text('Pet deleted successfully'),
+                                            backgroundColor: Colors.green,
+                                          ),
+                                        );
+                                      } catch (e) {
+                                        ScaffoldMessenger.of(context).showSnackBar(
+                                          SnackBar(
+                                            content: Text('Error deleting pet: $e'),
+                                            backgroundColor: Colors.red,
+                                          ),
+                                        );
+                                      }
+                                    }
+                                  },
+                                ),
+                              ),
+                            ],
                           );
                         },
                       ),
+
                       const SizedBox(height: 24),
                     ],
                   ),
