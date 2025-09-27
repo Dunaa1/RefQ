@@ -9,6 +9,7 @@ import 'package:refq_app/views/pages/user_profile_controller.dart';
 import 'package:refq_app/views/pages/edit_user_profile_view.dart';
 import 'package:refq_app/views/pages/custom_top_bar.dart';
 import 'package:refq_app/views/pages/custom_bottom_nav_bar.dart';
+import 'package:refq_app/views/pages/edit_pet_details_page.dart';
 
 class ProfilePage extends StatefulWidget {
   final String currentUserId;
