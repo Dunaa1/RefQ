@@ -144,14 +144,13 @@ class _EditPetView extends StatelessWidget {
       body: SafeArea(
         child: Stack(
           children: [
-            // رجوع
+            // ⬅️ Back Arrow - same style as PetDetailsPage (transparent)
             Positioned(
               top: 12,
-              left: 12,
-              child: _roundIconButton(
-                context,
-                icon: Icons.arrow_back,
-                onTap: () => Navigator.pop(context),
+              left: 4,
+              child: IconButton(
+                icon: const Icon(Icons.arrow_back, color: kNavy),
+                onPressed: () => Navigator.pop(context),
               ),
             ),
 
@@ -169,6 +168,7 @@ class _EditPetView extends StatelessWidget {
               ),
             ),
 
+            // الورقة السفلية
             Positioned.fill(
               top: sheetTop,
               child: Container(
@@ -182,17 +182,18 @@ class _EditPetView extends StatelessWidget {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.center,
                       children: [
+                        // ========= الحذف يسار — الاسم بالنص — التعديل يمين =========
                         Row(
                           mainAxisAlignment: MainAxisAlignment.spaceBetween,
                           children: [
-
+                            // حذف (يسار)
                             IconButton(
                               icon: const Icon(Icons.delete_outline, color: Colors.redAccent),
                               tooltip: 'Remove pet',
                               onPressed: () => _confirmAndDelete(context, c),
                             ),
 
-
+                            // الاسم في الوسط
                             Expanded(
                               child: Text(
                                 c.pet.name,
@@ -205,7 +206,7 @@ class _EditPetView extends StatelessWidget {
                               ),
                             ),
 
-
+                            // تعديل/حفظ (يمين)
                             IconButton(
                               icon: Icon(
                                 c.isEditing ? Icons.check : Icons.edit,
@@ -222,21 +223,6 @@ class _EditPetView extends StatelessWidget {
                           ],
                         ),
 
-                        const SizedBox(height: 6),
-
-                        if (!c.isEditing)
-                          Text(
-                            'Age: ${_formatAgePretty(c.pet.age)}',
-                            textAlign: TextAlign.center,
-                            style: const TextStyle(fontSize: 18, color: Colors.black87),
-                          )
-                        else
-                          TextField(
-                            controller: c.ageController,
-                            keyboardType: TextInputType.number,
-                            decoration: const InputDecoration(labelText: 'Age (years)'),
-                          ),
-
                         const SizedBox(height: 18),
 
                         c.isEditing
@@ -245,6 +231,12 @@ class _EditPetView extends StatelessWidget {
                             TextField(
                               controller: c.nameController,
                               decoration: const InputDecoration(labelText: 'Name'),
+                            ),
+                            const SizedBox(height: 12),
+                            TextField(
+                              controller: c.ageController,
+                              keyboardType: TextInputType.number,
+                              decoration: const InputDecoration(labelText: 'Age (years)'),
                             ),
                             const SizedBox(height: 12),
                             c.loadingSpecies
@@ -296,8 +288,9 @@ class _EditPetView extends StatelessWidget {
                           spacing: 12,
                           runSpacing: 12,
                           children: [
-                            _InfoPill(title: 'Sex',     value: c.pet.gender),
-                            _InfoPill(title: 'Weight',  value: '${c.pet.weight}kg'),
+                            _InfoPill(title: 'Age', value: _formatAgePretty(c.pet.age)),
+                            _InfoPill(title: 'Gender', value: c.pet.gender),
+                            _InfoPill(title: 'Weight', value: '${c.pet.weight}kg'),
                             _InfoPill(title: 'Species', value: c.pet.species),
                             _InfoPill(
                               title: 'Breed',
@@ -326,25 +319,6 @@ class _EditPetView extends StatelessWidget {
     );
   }
 
-  static Widget _roundIconButton(
-      BuildContext context, {
-        required IconData icon,
-        required VoidCallback onTap,
-      }) {
-    return Material(
-      color: Colors.white,
-      borderRadius: BorderRadius.circular(12),
-      child: InkWell(
-        borderRadius: BorderRadius.circular(12),
-        onTap: onTap,
-        child: const Padding(
-          padding: EdgeInsets.all(8.0),
-          child: Icon(Icons.arrow_back, color: kNavy),
-        ),
-      ),
-    );
-  }
-
   static String _formatAgePretty(int months) {
     final y = months ~/ 12, m = months % 12;
     if (y > 0 && m == 0) return '$y yr';
@@ -358,7 +332,7 @@ class _EditPetView extends StatelessWidget {
       builder: (ctx) => AlertDialog(
         title: const Text('Remove pet?'),
         content: const Text(
-          'This will remove the pet from your profile.',
+          'This will remove the pet from your profile and database. This action cannot be undone.',
         ),
         actions: [
           TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
@@ -380,7 +354,7 @@ class _EditPetView extends StatelessWidget {
     );
 
     try {
-
+      // حذف الصورة من التخزين (لو نقدر نستنتج المرجع)
       final raw = c.pet.imageUrl?.trim();
       if (raw != null && raw.isNotEmpty) {
         try {
@@ -389,10 +363,10 @@ class _EditPetView extends StatelessWidget {
           } else {
             await FirebaseStorage.instance.ref(raw).delete();
           }
-        } catch (_) {}
+        } catch (_) {/* تجاهل فشل حذف الصورة */}
       }
 
-
+      // حذف من بروفايل المستخدم (اختياري)
       final uid = c.currentUserId;
       if (uid != null && uid.isNotEmpty) {
         try {
@@ -402,12 +376,13 @@ class _EditPetView extends StatelessWidget {
               .collection('pets')
               .doc(c.pet.id)
               .delete();
-        } catch (_) {}
+        } catch (_) {/* قد لا يوجد، تجاهل */}
       }
 
-
+      // حذف المستند الرئيسي
       await FirebaseFirestore.instance.collection('pets').doc(c.pet.id).delete();
 
+      // اغلق progress وارجع بنتيجة true -> الصفحة السابقة تحدّث فوراً
       if (context.mounted) {
         Navigator.pop(context);        // close progress
         Navigator.pop(context, true);  // close details -> result true

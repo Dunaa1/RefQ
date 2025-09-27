@@ -104,9 +104,9 @@ class _CreatePetView extends StatelessWidget {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          _Field(
-                            label: 'Pet Name',
-                            error: c.errors['name'],
+                            _Field(
+                              label: 'Pet Name *',
+                              error: c.errors['name'],
                             child: TextFormField(
                               initialValue: c.name,
                               onChanged: c.updateName,
@@ -114,9 +114,9 @@ class _CreatePetView extends StatelessWidget {
                               decoration: const InputDecoration(hintText: ''),
                             ),
                           ),
-                          _Field(
-                            label: 'Species',
-                            error: c.errors['species'],
+                            _Field(
+                              label: 'Species *',
+                              error: c.errors['species'],
                             child: StreamBuilder<QuerySnapshot>(
                               stream: FirebaseFirestore.instance
                                   .collection('type')
@@ -176,9 +176,9 @@ class _CreatePetView extends StatelessWidget {
                               decoration: const InputDecoration(hintText: ''),
                             ),
                           ),
-                          _Field(
-                            label: 'Gender',
-                            error: c.errors['gender'],
+                            _Field(
+                              label: 'Gender *',
+                              error: c.errors['gender'],
                             child: DropdownButtonFormField<String>(
                               value: (c.gender != null &&
                                   c.gender!.isNotEmpty)
@@ -202,9 +202,9 @@ class _CreatePetView extends StatelessWidget {
                               }).toList(),
                             ),
                           ),
-                          _Field(
-                            label: 'Age (months)',
-                            error: c.errors['age'],
+                            _Field(
+                              label: 'Age (months) *',
+                              error: c.errors['age'],
                             child: TextFormField(
                               initialValue: c.ageMonths,
                               onChanged: c.updateAgeMonths,
@@ -215,9 +215,9 @@ class _CreatePetView extends StatelessWidget {
                               const InputDecoration(hintText: 'e.g., 24'),
                             ),
                           ),
-                          _Field(
-                            label: 'Weight (kg)',
-                            error: c.errors['weight'],
+                            _Field(
+                              label: 'Weight (kg) *',
+                              error: c.errors['weight'],
                             child: TextFormField(
                               initialValue: c.weight,
                               onChanged: c.updateWeight,
