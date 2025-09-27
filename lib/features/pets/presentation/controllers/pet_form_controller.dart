@@ -1,4 +1,3 @@
-import 'dart:io';
 import 'package:flutter/foundation.dart';
 import '../../data/models/pet.dart';
 import '../../data/repositories/pets_repository.dart';
@@ -13,10 +12,10 @@ class PetFormController extends ChangeNotifier {
   String? species;
   String breed = '';
   String? gender;
-  String ageYears = '';
+  String ageMonths = '';
   String medicalInfo = '';
   String weight = '';
-  File? photo;
+  String? imageUrl;
 
   final Map<String, String> errors = {};
   bool isSaving = false;
@@ -26,7 +25,7 @@ class PetFormController extends ChangeNotifier {
           name.trim().isNotEmpty &&
           species != null &&
           gender != null &&
-          ageYears.trim().isNotEmpty &&
+          ageMonths.trim().isNotEmpty &&
           weight.trim().isNotEmpty;
 
   void updateName(String v) {
@@ -49,9 +48,9 @@ class PetFormController extends ChangeNotifier {
     notifyListeners();
   }
 
-  void updateAgeYears(String v) {
-    ageYears = v;
-    _set('age', PetValidators.validateAgeYears(v));
+  void updateAgeMonths(String v) {
+    ageMonths = v;
+    _set('age', PetValidators.validateAgeMonths(v));
   }
 
   void updateMedicalInfo(String v) {
@@ -64,8 +63,8 @@ class PetFormController extends ChangeNotifier {
     _set('weight', PetValidators.validateWeight(v));
   }
 
-  void updatePhoto(File? f) {
-    photo = f;
+  void updateImageUrl(String? url) {
+    imageUrl = url;
     notifyListeners();
   }
 
@@ -78,7 +77,7 @@ class PetFormController extends ChangeNotifier {
 
     updateName(name);
     updateBreed(breed);
-    updateAgeYears(ageYears);
+    updateAgeMonths(ageMonths);
     updateMedicalInfo(medicalInfo);
     updateWeight(weight);
     if (species == null) errors['species'] = 'Species is required';
@@ -90,7 +89,7 @@ class PetFormController extends ChangeNotifier {
     notifyListeners();
 
     try {
-      final months = (double.parse(ageYears.trim()) * 12).round();
+      final months = int.parse(ageMonths.trim());
       final pet = Pet(
         id: '',
         ownerId: '',
@@ -101,10 +100,10 @@ class PetFormController extends ChangeNotifier {
         age: months,
         weight: double.parse(weight.trim()),
         medicalInfo: medicalInfo.trim(),
-        imageUrl: '',
+        imageUrl: imageUrl ?? '',
         isForAdoption: false,
       );
-      final id = await repo.createPet(draft: pet, photo: photo);
+      final id = await repo.createPet(draft: pet, photo: null);
       isSaving = false;
       notifyListeners();
       return id;

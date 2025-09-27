@@ -62,4 +62,3 @@ class PetsRepository {
     return (e == 'png' || e == 'jpg') ? e : 'jpg';
   }
 }
-

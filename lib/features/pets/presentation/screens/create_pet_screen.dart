@@ -24,7 +24,7 @@ class _CreatePetView extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = context.watch<PetFormController>();
 
-    void _save() async {
+    void savePet() async {
       final id = await context.read<PetFormController>().save();
       if (id != null && context.mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
@@ -44,6 +44,18 @@ class _CreatePetView extends StatelessWidget {
 
     return Scaffold(
       backgroundColor: ThemeColors.lightGrey,
+      appBar: AppBar(
+        backgroundColor: Colors.transparent,
+        elevation: 0,
+        leading: IconButton(
+          icon: const Icon(Icons.arrow_back, color: Colors.black),
+          onPressed: () => Navigator.of(context).pop(),
+        ),
+        title: const Text(
+          'Create Pet',
+          style: TextStyle(color: Colors.black, fontWeight: FontWeight.w600),
+        ),
+      ),
       body: SafeArea(
         child: Stack(
           children: [
@@ -103,9 +115,23 @@ class _CreatePetView extends StatelessWidget {
                           _Field(
                             label: 'Species',
                             error: c.errors['species'],
-                            child: _SpeciesChips(
-                              value: c.species,
-                              onSelect: c.updateSpecies,
+                            child: DropdownButtonFormField<String>(
+                              initialValue: c.species,
+                              onChanged: (value) => c.updateSpecies(value ?? ''),
+                              decoration: const InputDecoration(
+                                hintText: 'Select species',
+                                border: OutlineInputBorder(),
+                              ),
+                              items: const [
+                                'cat', 'dog', 'bird', 'fish', 'rabbit', 'hamster',
+                                'guinea_pig', 'turtle', 'snake', 'lizard', 'horse',
+                                'goat', 'sheep', 'chicken', 'duck', 'other'
+                              ].map((species) {
+                                return DropdownMenuItem<String>(
+                                  value: species,
+                                  child: Text(_titleCase(species.replaceAll('', ' '))),
+                                );
+                              }).toList(),
                             ),
                           ),
                           _Field(
@@ -121,19 +147,29 @@ class _CreatePetView extends StatelessWidget {
                           _Field(
                             label: 'Gender',
                             error: c.errors['gender'],
-                            child: _GenderChips(
-                              value: c.gender,
-                              onSelect: c.updateGender,
+                            child: DropdownButtonFormField<String>(
+                              initialValue: c.gender,
+                              onChanged: (value) => c.updateGender(value ?? ''),
+                              decoration: const InputDecoration(
+                                hintText: 'Select gender',
+                                border: OutlineInputBorder(),
+                              ),
+                              items: const ['Male', 'Female', 'Unknown'].map((gender) {
+                                return DropdownMenuItem<String>(
+                                  value: gender,
+                                  child: Text(gender),
+                                );
+                              }).toList(),
                             ),
                           ),
                           _Field(
-                            label: 'Age(years)',
+                            label: 'Age(months)',
                             error: c.errors['age'],
                             child: TextFormField(
-                              initialValue: c.ageYears,
-                              onChanged: c.updateAgeYears,
-                              keyboardType: const TextInputType.numberWithOptions(decimal: true),
-                              decoration: const InputDecoration(hintText: ''),
+                              initialValue: c.ageMonths,
+                              onChanged: c.updateAgeMonths,
+                              keyboardType: const TextInputType.numberWithOptions(decimal: false),
+                              decoration: const InputDecoration(hintText: 'e.g., 24'),
                             ),
                           ),
                           _Field(
@@ -160,8 +196,8 @@ class _CreatePetView extends StatelessWidget {
                           _Field(
                             label: 'Ped Photo(Optional)',
                             child: PhotoPickerWidget(
-                              photo: c.photo,
-                              onPhotoChanged: c.updatePhoto,
+                              imageUrl: c.imageUrl,
+                              onImageUrlChanged: c.updateImageUrl,
                               borderColor: Colors.black26,
                               title: ' ',
                             ),
@@ -188,7 +224,7 @@ class _CreatePetView extends StatelessWidget {
                                   padding: const EdgeInsets.all(12),
                                   elevation: 0,
                                 ),
-                                onPressed: (!c.isSaving && c.isValid) ? _save : null,
+                                onPressed: (!c.isSaving && c.isValid) ? savePet : null,
                                 child: c.isSaving
                                     ? const SizedBox(
                                   width: 22,
@@ -236,66 +272,4 @@ class _Field extends StatelessWidget {
   }
 }
 
-class _SpeciesChips extends StatelessWidget {
-  final String? value;
-  final ValueChanged<String> onSelect;
-  const _SpeciesChips({required this.value, required this.onSelect});
-
-  @override
-  Widget build(BuildContext context) {
-    final common = [
-      'cat','dog','bird','fish','rabbit','hamster','guinea_pig','turtle','snake','lizard','horse','goat','sheep','chicken','duck','other'
-    ];
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        const Text('Species *', style: TextStyle(fontWeight: FontWeight.w600)),
-        const SizedBox(height: 8),
-        Wrap(
-          spacing: 8,
-          runSpacing: 8,
-          children: common
-              .map((s) => FilterChip(
-            label: Text(_titleCase(s.replaceAll('_', ' '))),
-            selected: value == s,
-            onSelected: (_) => onSelect(s),
-          ))
-              .toList(),
-        ),
-        const SizedBox(height: 16),
-      ],
-    );
-  }
-
-  String _titleCase(String s) => s.isEmpty ? s : s[0].toUpperCase() + s.substring(1);
-}
-
-class _GenderChips extends StatelessWidget {
-  final String? value;
-  final ValueChanged<String> onSelect;
-  const _GenderChips({required this.value, required this.onSelect});
-
-  @override
-  Widget build(BuildContext context) {
-    final genders = ['Male','Female','Unknown'];
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        const Text('Gender *', style: TextStyle(fontWeight: FontWeight.w600)),
-        const SizedBox(height: 8),
-        Wrap(
-          spacing: 8,
-          runSpacing: 8,
-          children: genders
-              .map((g) => ChoiceChip(
-            label: Text(g),
-            selected: value == g,
-            onSelected: (_) => onSelect(g),
-          ))
-              .toList(),
-        ),
-        const SizedBox(height: 16),
-      ],
-    );
-  }
-}
+String _titleCase(String s) => s.isEmpty ? s : s[0].toUpperCase() + s.substring(1);

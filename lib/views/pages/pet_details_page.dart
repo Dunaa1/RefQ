@@ -88,7 +88,7 @@ class PetDetailsPage extends StatelessWidget {
                           spacing: 12,
                           runSpacing: 12,
                           children: [
-                            _InfoPill(title: 'Sex',     value: pet.gender),
+                            _InfoPill(title: 'Gender',     value: pet.gender),
                             _InfoPill(title: 'Weight',  value: '${pet.weight}kg'),
                             _InfoPill(title: 'Species', value: pet.species),
                             _InfoPill(title: 'Breed',   value: pet.breed.isEmpty ? '—' : pet.breed),
