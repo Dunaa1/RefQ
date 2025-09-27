@@ -107,12 +107,20 @@ class _ProfilePageState extends State<ProfilePage> {
                           width: 160,
                           height: 44,
                           child: ElevatedButton(
-                            onPressed: () => Navigator.push(
-                              context,
-                              MaterialPageRoute(builder: (_) => const EditProfilePage()),
-                            ),
+                            onPressed: () async {
+                              final updated = await Navigator.push(
+                                context,
+                                MaterialPageRoute(builder: (_) => const EditProfilePage()),
+                              );
+
+                              if (updated == true) {
+                                // ✅ أعد تحميل بيانات المستخدم بعد الحفظ
+                                await context.read<UserProfileController>().initializeUser(widget.currentUserId);
+                                setState(() {});
+                              }
+                            },
                             style: ElevatedButton.styleFrom(
-                              backgroundColor: const Color(0xFF429FF2),
+                              backgroundColor: const Color(0xFF0C1B4D),
                               foregroundColor: Colors.white,
                               elevation: 0,
                               shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
@@ -122,62 +130,32 @@ class _ProfilePageState extends State<ProfilePage> {
                         ),
                       ),
                       const SizedBox(height: 24),
-                      // 🔹 Roles Section
+
+
+// 🔹 Roles
                       const SizedBox(height: 24),
                       const Text(
                         'Roles',
-                        style: TextStyle(
-                          fontSize: 18,
-                          fontWeight: FontWeight.w700,
-                          color: Color(0xFF000000),
-                        ),
+                        style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700, color: Color(0xFF000000)),
                       ),
                       const SizedBox(height: 12),
 
-// 🔹 Volunteer Role
-                      Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                        children: [
-                          Row(
-                            children: const [
-                              Icon(Icons.flutter_dash, color: Color(0xFF429FF2)), // 🐦 ممكن تغيرها لاحقاً لأيقونة الطائر
-                              SizedBox(width: 8),
-                              Text(
-                                'Volunteer',
-                                style: TextStyle(fontSize: 16, color: Color(0xFF000000)),
-                              ),
-                            ],
-                          ),
-                          Switch(
-                            value: true, // حالياً ثابت
-                            onChanged: null, // ما فيه منطق، بس شكل
-                            activeColor: Color(0xFF429FF2),
-                          ),
-                        ],
-                      ),
-                      const SizedBox(height: 8),
+                      if (user.isVolunteer)
+                        Row(
+                          children: const [
+                            SizedBox(width: 8),
+                            Text('Volunteer', style: TextStyle(fontSize: 16)),
+                          ],
+                        ),
 
-// 🔹 Pet Sitter Role
-                      Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                        children: [
-                          Row(
-                            children: const [
-                              Icon(Icons.pets, color: Color(0xFF429FF2)), // 🐱
-                              SizedBox(width: 8),
-                              Text(
-                                'Pet Sitter',
-                                style: TextStyle(fontSize: 16, color: Color(0xFF000000)),
-                              ),
-                            ],
-                          ),
-                          Switch(
-                            value: true, // حالياً ثابت
-                            onChanged: null,
-                            activeColor: Color(0xFF429FF2),
-                          ),
-                        ],
-                      ),
+                      if (user.isPetSitter)
+                        Row(
+                          children: const [
+                            SizedBox(width: 8),
+                            Text('Pet Sitter', style: TextStyle(fontSize: 16)),
+                          ],
+                        ),
+
 
                       Row(
                         mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -220,7 +198,14 @@ class _ProfilePageState extends State<ProfilePage> {
                               PetCard(
                                 pet: pet,
                                 bgColor: const Color(0xFFC2EBFF),
-                                onTap: () {}, // ممكن تحطه يفتح صفحة تفاصيل pet
+                                onTap: () {
+                                  Navigator.push(
+                                    context,
+                                    MaterialPageRoute(
+                                      builder: (_) => EditPetDetailsPage(pet: pet),
+                                    ),
+                                  );
+                                }, // ممكن تحطه يفتح صفحة تفاصيل pet
                               ),
                               Positioned(
                                 top: 8,

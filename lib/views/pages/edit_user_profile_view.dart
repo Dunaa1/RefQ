@@ -6,7 +6,7 @@ import 'package:image_picker/image_picker.dart';
 import 'package:provider/provider.dart';
 import 'package:refq_app/views/pages/user_profile_controller.dart';
 import 'package:refq_app/views/pages/custom_top_bar.dart';
-
+import 'package:refq_app/views/pages/user_profile_model.dart';
 
 class EditProfilePage extends StatefulWidget {
   const EditProfilePage({super.key});
@@ -19,6 +19,8 @@ class _EditProfilePageState extends State<EditProfilePage> {
   late TextEditingController _nameController;
   File? _pickedImageFile;
   bool _isSaving = false;
+  bool _isVolunteer = false;
+  bool _isPetSitter = false;
   final ImagePicker _picker = ImagePicker();
 
   @override
@@ -27,6 +29,8 @@ class _EditProfilePageState extends State<EditProfilePage> {
     final user = context.read<UserProfileController>().currentUser;
     _nameController = TextEditingController(text: user?.name ?? "");
     _pickedImageFile = null; // Load existing
+    _isVolunteer = user?.isVolunteer ?? false;
+    _isPetSitter = user?.isPetSitter ?? false;
   }
 
   @override
@@ -73,6 +77,8 @@ class _EditProfilePageState extends State<EditProfilePage> {
       await controller.updateUser(userId, {
         "name": _nameController.text,
         "profile_photo": photoUrl ?? "",
+        "is_volunteer": _isVolunteer,
+        "is_pet_sitter": _isPetSitter,
       });
 
       if (mounted) {
@@ -121,7 +127,8 @@ class _EditProfilePageState extends State<EditProfilePage> {
 
   @override
   Widget build(BuildContext context) {
-    final user = context.watch<UserProfileController>().currentUser;
+    final controller = context.watch<UserProfileController>();
+    final user = controller.currentUser;
 
     return Scaffold(
       backgroundColor: Colors.white,
@@ -129,86 +136,155 @@ class _EditProfilePageState extends State<EditProfilePage> {
         children: [
           const CustomTopBar(title: "Edit Profile"),
           Expanded(
-            child: user == null
-                ? const Center(child: CircularProgressIndicator(color: Color(0xFF429FF2)))
+            child: controller.isLoading || user == null
+                ? const Center(
+              child: CircularProgressIndicator(color: Color(0xFF0C1B4D)),
+            )
                 : Padding(
               padding: const EdgeInsets.symmetric(horizontal: 24.0),
-              child: Column(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  // Avatar with remove button
-                  Stack(
-                    alignment: Alignment.bottomRight,
-                    children: [
-                      GestureDetector(
-                        onTap: _pickImage,
-                        child: Container(
-                          width: 140,
-                          height: 140,
-                          decoration: const BoxDecoration(
-                            shape: BoxShape.circle,
-                            color: Color(0xFFF6C12F),
-                          ),
-                          child: _buildProfileImage(),
-                        ),
-                      ),
-                      Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          // Remove button
-                          IconButton(
-                            onPressed: _removeImage,
-                            icon: const Icon(Icons.close, color: Colors.red),
-                          ),
-                          // Pick new button
-                          IconButton(
-                            onPressed: _pickImage,
-                            icon: const Icon(Icons.camera_alt, color: Colors.white),
-                          ),
-                        ],
-                      ),
-                    ],
-                  ),
-
-                  const SizedBox(height: 32),
-
-                  // Name field
-                  TextField(
-                    controller: _nameController,
-                    decoration: const InputDecoration(
-                      labelText: "Name",
-                      border: OutlineInputBorder(),
-                    ),
-                  ),
-                  const SizedBox(height: 48),
-
-                  // Save button
-                  SizedBox(
-                    width: 160,
-                    height: 48,
-                    child: ElevatedButton(
-                      onPressed: _isSaving ? null : _saveChanges,
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: const Color(0xFF429FF2),
-                        foregroundColor: Colors.white,
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(8),
-                        ),
-                      ),
-                      child: _isSaving
-                          ? const CircularProgressIndicator(color: Colors.white)
-                          : const Text(
-                        'Save',
-                        style: TextStyle(fontSize: 16, fontWeight: FontWeight.w500),
-                      ),
-                    ),
-                  ),
-                ],
-              ),
+              child: _buildForm(user),
             ),
           ),
         ],
       ),
     );
   }
+
+  Widget _buildForm(UserProfileModel user) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        // 🔹 سهم الرجوع أعلى يسار الصفحة
+        Padding(
+          padding: const EdgeInsets.only(top: 16, left: 8),
+          child: IconButton(
+            icon: const Icon(Icons.arrow_back, color: Color(0xFF0C1B4D), size: 28),
+            onPressed: () => Navigator.pop(context),
+          ),
+        ),
+
+        const SizedBox(height: 16),
+
+        // 🔹 الصورة الرمزية (Avatar)
+        Center(
+          child: Stack(
+            alignment: Alignment.bottomRight,
+            children: [
+              GestureDetector(
+                onTap: _pickImage,
+                child: Container(
+                  width: 140,
+                  height: 140,
+                  decoration: const BoxDecoration(
+                    shape: BoxShape.circle,
+                    color: Color(0xFFF6C12F),
+                  ),
+                  child: _buildProfileImage(),
+                ),
+              ),
+              Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  IconButton(
+                    onPressed: _removeImage,
+                    icon: const Icon(Icons.close, color: Colors.red),
+                  ),
+                  IconButton(
+                    onPressed: _pickImage,
+                    icon: const Icon(Icons.camera_alt, color: Colors.white),
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ),
+
+        const SizedBox(height: 32),
+
+        // 🔹 حقل الاسم
+        TextField(
+          controller: _nameController,
+          decoration: const InputDecoration(
+            labelText: "Name",
+            border: OutlineInputBorder(),
+          ),
+        ),
+
+        const SizedBox(height: 48),
+
+        // 🔹 العنوان "Roles"
+        const Align(
+          alignment: Alignment.centerLeft,
+          child: Text(
+            "Roles",
+            style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700),
+          ),
+        ),
+        const SizedBox(height: 12),
+
+        // 🔹 Volunteer role
+        Row(
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          children: [
+            Row(
+              children: const [
+                SizedBox(width: 8),
+                Text('Volunteer', style: TextStyle(fontSize: 16)),
+              ],
+            ),
+            Switch(
+              value: _isVolunteer,
+              onChanged: (val) => setState(() => _isVolunteer = val),
+              activeColor: const Color(0xFF429FF2),
+            ),
+          ],
+        ),
+
+        // 🔹 Pet Sitter role
+        Row(
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          children: [
+            Row(
+              children: const [
+                SizedBox(width: 8),
+                Text('Pet Sitter', style: TextStyle(fontSize: 16)),
+              ],
+            ),
+            Switch(
+              value: _isPetSitter,
+              onChanged: (val) => setState(() => _isPetSitter = val),
+              activeColor: const Color(0xFF429FF2),
+            ),
+          ],
+        ),
+
+        const SizedBox(height: 32),
+
+        // 🔹 زر الحفظ
+        Center(
+          child: SizedBox(
+            width: 160,
+            height: 48,
+            child: ElevatedButton(
+              onPressed: _isSaving ? null : _saveChanges,
+              style: ElevatedButton.styleFrom(
+                backgroundColor: const Color(0xFF0C1B4D),
+                foregroundColor: Colors.white,
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(8),
+                ),
+              ),
+              child: _isSaving
+                  ? const CircularProgressIndicator(color: Colors.white)
+                  : const Text(
+                'Save',
+                style: TextStyle(fontSize: 16, fontWeight: FontWeight.w500),
+              ),
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+
 }

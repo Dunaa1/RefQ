@@ -39,6 +39,8 @@ class UserProfileController extends ChangeNotifier {
         currentUser = currentUser!.copyWith(
           name: data["name"] ?? currentUser!.name,
           photoUrl: data["profile_photo"] ?? currentUser!.photoUrl,
+          isVolunteer: data["is_volunteer"] ?? currentUser!.isVolunteer,
+          isPetSitter: data["is_pet_sitter"] ?? currentUser!.isPetSitter,
         );
         notifyListeners();
       }
