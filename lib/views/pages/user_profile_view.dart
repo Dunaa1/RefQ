@@ -128,6 +128,7 @@ class _ProfilePageState extends State<ProfilePage> {
                         ),
                       ),
                       const SizedBox(height: 24),
+                      // roles
                       const Text(
                         'Roles',
                         style: TextStyle(
@@ -136,11 +137,18 @@ class _ProfilePageState extends State<ProfilePage> {
                             color: Color(0xFF000000)),
                       ),
                       const SizedBox(height: 12),
+
                       if (user.isVolunteer)
                         const Text('Volunteer', style: TextStyle(fontSize: 16)),
+
                       if (user.isPetSitter)
                         const Text('Pet Sitter', style: TextStyle(fontSize: 16)),
-                      const SizedBox(height: 24),
+
+                      if (!user.isVolunteer && !user.isPetSitter)
+                        const Text(
+                          'No role selected',
+                          style: TextStyle(fontSize: 16, color: Colors.grey),
+                        ),
 
                       // Pets grid with "For Adoption" curved label
                       Row(
