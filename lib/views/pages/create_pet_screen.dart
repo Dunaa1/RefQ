@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+import 'package:cloud_firestore/cloud_firestore.dart';
+
 import 'package:refq_app/data/theme_colors.dart';
 import 'package:refq_app/views/pages/pets_repository.dart';
 import 'package:refq_app/views/pages/pet_form_controller.dart';
@@ -59,7 +61,6 @@ class _CreatePetView extends StatelessWidget {
       body: SafeArea(
         child: Stack(
           children: [
-            // Decorative bottom-right circle
             Positioned(
               right: -80,
               bottom: -40,
@@ -72,7 +73,6 @@ class _CreatePetView extends StatelessWidget {
                 ),
               ),
             ),
-
             SingleChildScrollView(
               padding: const EdgeInsets.all(16),
               child: Container(
@@ -94,16 +94,18 @@ class _CreatePetView extends StatelessWidget {
                           border: inputBorder,
                           enabledBorder: inputBorder,
                           focusedBorder: inputBorder.copyWith(
-                            borderSide: const BorderSide(color: ThemeColors.primaryBlue),
+                            borderSide:
+                            const BorderSide(color: ThemeColors.primaryBlue),
                           ),
-                          contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+                          contentPadding: const EdgeInsets.symmetric(
+                              horizontal: 16, vertical: 14),
                         ),
                       ),
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           _Field(
-                            label: 'pet Name',
+                            label: 'Pet Name',
                             error: c.errors['name'],
                             child: TextFormField(
                               initialValue: c.name,
@@ -115,26 +117,53 @@ class _CreatePetView extends StatelessWidget {
                           _Field(
                             label: 'Species',
                             error: c.errors['species'],
-                            child: DropdownButtonFormField<String>(
-                              initialValue: c.species,
-                              onChanged: (value) => c.updateSpecies(value ?? ''),
-                              decoration: const InputDecoration(
-                                hintText: 'Select species',
-                                border: OutlineInputBorder(),
-                              ),
-                              items: const [
-                                'Cat', 'Dog', 'Bird', 'Fish', 'Rabbit', 'Hamster',
-                                'Guinea Pig', 'Turtle', 'Snake', 'Lizard', 'Horse',
-                                'Goat', 'Sheep', 'Chicken', 'Duck', 'Ferret', 'Gerbil',
-                                'Mouse', 'Rat', 'Chinchilla', 'Hedgehog', 'Sugar Glider',
-                                'Iguana', 'Bearded Dragon', 'Gecko', 'Frog', 'Toad',
-                                'Hermit Crab', 'Tarantula', 'Other'
-                              ].map((species) {
-                                return DropdownMenuItem<String>(
-                                  value: species,
-                                  child: Text(species),
+                            child: StreamBuilder<QuerySnapshot>(
+                              stream: FirebaseFirestore.instance
+                                  .collection('type')
+                                  .snapshots(),
+                              builder: (context, snapshot) {
+                                if (snapshot.connectionState ==
+                                    ConnectionState.waiting) {
+                                  return const Center(
+                                    child: CircularProgressIndicator(),
+                                  );
+                                }
+                                if (snapshot.hasError) {
+                                  return const Text('Error loading species');
+                                }
+                                if (!snapshot.hasData ||
+                                    snapshot.data!.docs.isEmpty) {
+                                  return const Text('No species found');
+                                }
+
+                                final speciesList = snapshot.data!.docs
+                                    .map((doc) {
+                                  final data = doc.data()
+                                  as Map<String, dynamic>;
+                                  return data['species']?.toString() ?? '';
+                                })
+                                    .where((s) => s.isNotEmpty)
+                                    .toList();
+
+                                return DropdownButtonFormField<String>(
+                                  value: (c.species != null &&
+                                      c.species!.isNotEmpty)
+                                      ? c.species
+                                      : null,
+                                  onChanged: (value) =>
+                                      c.updateSpecies(value ?? ''),
+                                  decoration: const InputDecoration(
+                                    hintText: 'Select species',
+                                    border: OutlineInputBorder(),
+                                  ),
+                                  items: speciesList.map((species) {
+                                    return DropdownMenuItem<String>(
+                                      value: species,
+                                      child: Text(species),
+                                    );
+                                  }).toList(),
                                 );
-                              }).toList(),
+                              },
                             ),
                           ),
                           _Field(
@@ -151,13 +180,21 @@ class _CreatePetView extends StatelessWidget {
                             label: 'Gender',
                             error: c.errors['gender'],
                             child: DropdownButtonFormField<String>(
-                              initialValue: c.gender,
-                              onChanged: (value) => c.updateGender(value ?? ''),
+                              value: (c.gender != null &&
+                                  c.gender!.isNotEmpty)
+                                  ? c.gender
+                                  : null,
+                              onChanged: (value) =>
+                                  c.updateGender(value ?? ''),
                               decoration: const InputDecoration(
                                 hintText: 'Select gender',
                                 border: OutlineInputBorder(),
                               ),
-                              items: const ['Male', 'Female', 'Unknown'].map((gender) {
+                              items: const [
+                                'Male',
+                                'Female',
+                                'Unknown'
+                              ].map((gender) {
                                 return DropdownMenuItem<String>(
                                   value: gender,
                                   child: Text(gender),
@@ -166,23 +203,29 @@ class _CreatePetView extends StatelessWidget {
                             ),
                           ),
                           _Field(
-                            label: 'Age(months)',
+                            label: 'Age (months)',
                             error: c.errors['age'],
                             child: TextFormField(
                               initialValue: c.ageMonths,
                               onChanged: c.updateAgeMonths,
-                              keyboardType: const TextInputType.numberWithOptions(decimal: false),
-                              decoration: const InputDecoration(hintText: 'e.g., 24'),
+                              keyboardType:
+                              const TextInputType.numberWithOptions(
+                                  decimal: false),
+                              decoration:
+                              const InputDecoration(hintText: 'e.g., 24'),
                             ),
                           ),
                           _Field(
-                            label: 'Weight(kg)',
+                            label: 'Weight (kg)',
                             error: c.errors['weight'],
                             child: TextFormField(
                               initialValue: c.weight,
                               onChanged: c.updateWeight,
-                              keyboardType: const TextInputType.numberWithOptions(decimal: true),
-                              decoration: const InputDecoration(hintText: ''),
+                              keyboardType:
+                              const TextInputType.numberWithOptions(
+                                  decimal: true),
+                              decoration:
+                              const InputDecoration(hintText: ''),
                             ),
                           ),
                           _Field(
@@ -197,7 +240,7 @@ class _CreatePetView extends StatelessWidget {
                             ),
                           ),
                           _Field(
-                            label: 'Ped Photo(Optional)',
+                            label: 'Pet Photo (Optional)',
                             child: PhotoPickerWidget(
                               imageUrl: c.imageUrl,
                               onImageUrlChanged: c.updateImageUrl,
@@ -205,15 +248,13 @@ class _CreatePetView extends StatelessWidget {
                               title: ' ',
                             ),
                           ),
-
                           const SizedBox(height: 8),
-
                           Row(
                             mainAxisAlignment: MainAxisAlignment.end,
                             children: [
-                              Text(
-                                'add',
-                                style: const TextStyle(
+                              const Text(
+                                'Add',
+                                style: TextStyle(
                                   fontSize: 20,
                                   fontWeight: FontWeight.w700,
                                   color: Colors.black,
@@ -227,14 +268,20 @@ class _CreatePetView extends StatelessWidget {
                                   padding: const EdgeInsets.all(12),
                                   elevation: 0,
                                 ),
-                                onPressed: (!c.isSaving && c.isValid) ? savePet : null,
+                                onPressed: (!c.isSaving && c.isValid)
+                                    ? savePet
+                                    : null,
                                 child: c.isSaving
                                     ? const SizedBox(
                                   width: 22,
                                   height: 22,
-                                  child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
+                                  child: CircularProgressIndicator(
+                                    strokeWidth: 2,
+                                    color: Colors.white,
+                                  ),
                                 )
-                                    : const Icon(Icons.arrow_right_alt, size: 28, color: Colors.white),
+                                    : const Icon(Icons.arrow_right_alt,
+                                    size: 28, color: Colors.white),
                               ),
                             ],
                           ),
@@ -256,21 +303,38 @@ class _Field extends StatelessWidget {
   final String label;
   final String? error;
   final Widget child;
-  const _Field({required this.label, this.error, required this.child});
+
+  const _Field({
+    required this.label,
+    this.error,
+    required this.child,
+  });
 
   @override
   Widget build(BuildContext context) {
     return Padding(
       padding: const EdgeInsets.only(bottom: 16),
-      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Text(label, style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w500, color: Colors.black)),
-        const SizedBox(height: 8),
-        child,
-        if (error != null) ...[
-          const SizedBox(height: 6),
-          const Text('', style: TextStyle(color: ThemeColors.error)),
-        ]
-      ]),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            label,
+            style: const TextStyle(
+                fontSize: 14,
+                fontWeight: FontWeight.w500,
+                color: Colors.black),
+          ),
+          const SizedBox(height: 8),
+          child,
+          if (error != null) ...[
+            const SizedBox(height: 6),
+            Text(
+              error!,
+              style: const TextStyle(color: ThemeColors.error),
+            ),
+          ]
+        ],
+      ),
     );
   }
 }
