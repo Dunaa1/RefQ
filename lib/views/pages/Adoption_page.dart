@@ -25,7 +25,6 @@ class AdoptionPage extends StatefulWidget {
 
 class _AdoptionPageState extends State<AdoptionPage> {
   String? _species;
-  final Set<String> _availableSpecies = {};
 
   late final Stream<List<Pet>> _petsStream = FirebaseFirestore.instance
       .collection('pets')
@@ -37,7 +36,8 @@ class _AdoptionPageState extends State<AdoptionPage> {
       .toList());
 
   bool get _isFiltering => _species != null;
-  String get _currentFiltersLabel => _species ?? 'Filter pet…';
+  String get _currentFiltersLabel =>
+      _species == null ? 'Filter pet…' : _titleCase(_species!);
 
   List<Pet> _applyFilters(List<Pet> list) {
     return list.where((p) {
@@ -56,13 +56,12 @@ class _AdoptionPageState extends State<AdoptionPage> {
       ),
       builder: (_) => FilterSheet(
         species: _species,
-        availableSpecies: _availableSpecies.toList()..sort(),
         onClear: () {
           setState(() => _species = null);
           Navigator.pop(context);
         },
         onApply: (species) {
-          setState(() => _species = species);
+          setState(() => _species = species); // species يجي lowercase من الشيت
           Navigator.pop(context);
         },
       ),
@@ -75,14 +74,14 @@ class _AdoptionPageState extends State<AdoptionPage> {
 
     return Scaffold(
       backgroundColor: Colors.white,
-      appBar: PreferredSize(
-        preferredSize: const Size.fromHeight(56),
-        child: const CustomTopBar(title: 'Adoption'),
+      appBar: const PreferredSize(
+        preferredSize: Size.fromHeight(56),
+        child: CustomTopBar(title: 'Adoption'),
       ),
 
       bottomNavigationBar: CustomBottomNavBar(
         currentUserId: widget.userId,
-        currentPage: NavBarPage.none, // no icon highlighted
+        currentPage: NavBarPage.none,
       ),
 
       body: SafeArea(
@@ -107,7 +106,7 @@ class _AdoptionPageState extends State<AdoptionPage> {
                           const Icon(Icons.filter_list, size: 18, color: kNavy),
                           const SizedBox(width: 6),
                           Text(
-                            _isFiltering ? _currentFiltersLabel : 'Filter pet…',
+                            _currentFiltersLabel,
                             style: const TextStyle(
                               fontWeight: FontWeight.w600,
                               color: kNavy,
@@ -139,11 +138,6 @@ class _AdoptionPageState extends State<AdoptionPage> {
                     final all = snap.data ?? [];
                     if (all.isEmpty) {
                       return const Center(child: Text('No pets for adoption yet.'));
-                    }
-
-                    for (final p in all) {
-                      final s = p.species.trim();
-                      if (s.isNotEmpty) _availableSpecies.add(s);
                     }
 
                     final pets = _applyFilters(all);
@@ -199,4 +193,7 @@ class _AdoptionPageState extends State<AdoptionPage> {
       ),
     );
   }
+
+  String _titleCase(String s) =>
+      s.isEmpty ? s : s[0].toUpperCase() + s.substring(1).toLowerCase();
 }
