@@ -169,7 +169,6 @@ class _EditPetView extends StatelessWidget {
               ),
             ),
 
-            // الورقة السفلية
             Positioned.fill(
               top: sheetTop,
               child: Container(
@@ -183,18 +182,17 @@ class _EditPetView extends StatelessWidget {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.center,
                       children: [
-                        // ========= الحذف يسار — الاسم بالنص — التعديل يمين =========
                         Row(
                           mainAxisAlignment: MainAxisAlignment.spaceBetween,
                           children: [
-                            // حذف (يسار)
+
                             IconButton(
                               icon: const Icon(Icons.delete_outline, color: Colors.redAccent),
                               tooltip: 'Remove pet',
                               onPressed: () => _confirmAndDelete(context, c),
                             ),
 
-                            // الاسم في الوسط
+
                             Expanded(
                               child: Text(
                                 c.pet.name,
@@ -207,7 +205,7 @@ class _EditPetView extends StatelessWidget {
                               ),
                             ),
 
-                            // تعديل/حفظ (يمين)
+
                             IconButton(
                               icon: Icon(
                                 c.isEditing ? Icons.check : Icons.edit,
@@ -360,7 +358,7 @@ class _EditPetView extends StatelessWidget {
       builder: (ctx) => AlertDialog(
         title: const Text('Remove pet?'),
         content: const Text(
-          'This will remove the pet from your profile and database. This action cannot be undone.',
+          'This will remove the pet from your profile.',
         ),
         actions: [
           TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
@@ -382,7 +380,7 @@ class _EditPetView extends StatelessWidget {
     );
 
     try {
-      // حذف الصورة من التخزين (لو نقدر نستنتج المرجع)
+
       final raw = c.pet.imageUrl?.trim();
       if (raw != null && raw.isNotEmpty) {
         try {
@@ -391,10 +389,10 @@ class _EditPetView extends StatelessWidget {
           } else {
             await FirebaseStorage.instance.ref(raw).delete();
           }
-        } catch (_) {/* تجاهل فشل حذف الصورة */}
+        } catch (_) {}
       }
 
-      // حذف من بروفايل المستخدم (اختياري)
+
       final uid = c.currentUserId;
       if (uid != null && uid.isNotEmpty) {
         try {
@@ -404,13 +402,12 @@ class _EditPetView extends StatelessWidget {
               .collection('pets')
               .doc(c.pet.id)
               .delete();
-        } catch (_) {/* قد لا يوجد، تجاهل */}
+        } catch (_) {}
       }
 
-      // حذف المستند الرئيسي
+
       await FirebaseFirestore.instance.collection('pets').doc(c.pet.id).delete();
 
-      // اغلق progress وارجع بنتيجة true -> الصفحة السابقة تحدّث فوراً
       if (context.mounted) {
         Navigator.pop(context);        // close progress
         Navigator.pop(context, true);  // close details -> result true
