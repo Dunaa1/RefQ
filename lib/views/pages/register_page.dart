@@ -2,7 +2,6 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:email_validator/email_validator.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
-import 'package:flutter_custom_clippers/flutter_custom_clippers.dart';
 
 import '../../auth_services.dart';
 import '../../data/theme_colors.dart';
@@ -16,13 +15,74 @@ class RegisterPage extends StatefulWidget {
   State<RegisterPage> createState() => _RegisterPageState();
 }
 
-class _RegisterPageState extends State<RegisterPage> {
+class _RegisterPageState extends State<RegisterPage>
+    with SingleTickerProviderStateMixin {
   final TextEditingController _nameController = TextEditingController();
   final TextEditingController _emailController = TextEditingController();
   final TextEditingController _passwordController = TextEditingController();
 
   final GlobalKey<FormState> _formKey = GlobalKey<FormState>();
   bool isLoading = false;
+
+  late AnimationController _controller;
+  late Animation<double> _float1;
+  late Animation<double> _float2;
+  late Animation<double> _float3;
+  late Animation<double> _float4;
+
+  @override
+  void initState() {
+    super.initState();
+    _controller = AnimationController(
+      vsync: this,
+      duration: const Duration(seconds: 4),
+    )..repeat(reverse: true);
+
+    _float1 = Tween<double>(begin: 0, end: 20).animate(
+      CurvedAnimation(parent: _controller, curve: Curves.easeInOut),
+    );
+    _float2 = Tween<double>(begin: -15, end: 15).animate(
+      CurvedAnimation(parent: _controller, curve: Curves.easeInOutSine),
+    );
+    _float3 = Tween<double>(begin: -10, end: 25).animate(
+      CurvedAnimation(parent: _controller, curve: Curves.easeInOutCubic),
+    );
+    _float4 = Tween<double>(begin: -20, end: 10).animate(
+      CurvedAnimation(parent: _controller, curve: Curves.easeInOutQuad),
+    );
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    _nameController.dispose();
+    _emailController.dispose();
+    _passwordController.dispose();
+    super.dispose();
+  }
+
+  Widget buildFloatingPaw({
+    required double top,
+    required double left,
+    required Animation<double> animation,
+    required double size,
+    required double opacity,
+  }) {
+    return AnimatedBuilder(
+      animation: _controller,
+      builder: (context, child) {
+        return Positioned(
+          top: top + animation.value,
+          left: left,
+          child: Icon(
+            Icons.pets,
+            size: size,
+            color: const Color(0xFF429FF2).withOpacity(opacity),
+          ),
+        );
+      },
+    );
+  }
 
   void showCustomSnackBar(BuildContext context, String message,
       {bool isError = false, bool isSuccess = false}) {
@@ -34,8 +94,8 @@ class _RegisterPageState extends State<RegisterPage> {
               isError
                   ? Icons.error_outline
                   : isSuccess
-                      ? Icons.check_circle_outline
-                      : Icons.info_outline,
+                  ? Icons.check_circle_outline
+                  : Icons.info_outline,
               color: Colors.white,
             ),
             const SizedBox(width: 10),
@@ -48,7 +108,7 @@ class _RegisterPageState extends State<RegisterPage> {
           ],
         ),
         backgroundColor:
-            isError ? Colors.red : isSuccess ? Colors.green : Colors.blue,
+        isError ? Colors.red : isSuccess ? Colors.green : const Color(0xFF064273),
         behavior: SnackBarBehavior.floating,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(12),
@@ -83,7 +143,7 @@ class _RegisterPageState extends State<RegisterPage> {
       }, SetOptions(merge: true));
 
       if (!mounted) return;
-      showCustomSnackBar(context, 'Account created successfully', isSuccess: true);
+      showCustomSnackBar(context, 'Account created successfully!', isSuccess: true);
 
       Navigator.pushReplacement(
         context,
@@ -99,200 +159,346 @@ class _RegisterPageState extends State<RegisterPage> {
   }
 
   @override
-  void dispose() {
-    _nameController.dispose();
-    _emailController.dispose();
-    _passwordController.dispose();
-    super.dispose();
-  }
-
-  @override
   Widget build(BuildContext context) {
+    final screenWidth = MediaQuery.of(context).size.width;
+    final screenHeight = MediaQuery.of(context).size.height;
+
     return Scaffold(
-      backgroundColor: Colors.white,
-      body: Stack(
-        children: [
-          SingleChildScrollView(
-            child: SafeArea(
-              child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 16),
-                child: Form(
-                  key: _formKey,
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      ClipPath(
-                        clipper: OvalBottomBorderClipper(),
-                        child: Container(
-                          height: 300,
-                          width: double.infinity,
-                          color: ThemeColors.babyBlue,
-                          child: Stack(
-                            children: [
-                              Positioned(
-                                bottom: 40,
-                                left: 30,
-                                child: Text(
-                                  "Register",
-                                  style: TextStyle(
-                                    fontSize: 50,
-                                    fontWeight: FontWeight.bold,
-                                    color: ThemeColors.white,
-                                  ),
-                                ),
-                              ),
-                              Positioned(
-                                top: 10,
-                                right: 5,
-                                child: Image.asset("assets/images/logo.png"),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ),
-                      const SizedBox(height: 50),
-
-                      const Text("Name", style: TextStyle(fontSize: 16)),
-                      const SizedBox(height: 10),
-                      TextFormField(
-                        controller: _nameController,
-                        textCapitalization: TextCapitalization.words,
-                        validator: (value) {
-                          if (value == null || value.trim().isEmpty) {
-                            return 'Please enter your name';
-                          }
-                          return null;
-                        },
-                        decoration: InputDecoration(
-                          hintText: "Enter your full name",
-                          border: OutlineInputBorder(
-                            borderRadius: BorderRadius.circular(12),
-                          ),
-                        ),
-                      ),
-
-                      const SizedBox(height: 20),
-                      const Text("Email", style: TextStyle(fontSize: 16)),
-                      const SizedBox(height: 10),
-                      TextFormField(
-                        controller: _emailController,
-                        keyboardType: TextInputType.emailAddress,
-                        validator: (value) {
-                          if (value == null || value.trim().isEmpty) {
-                            return 'Please enter your email';
-                          }
-                          if (!EmailValidator.validate(value.trim())) {
-                            return 'The email is not valid';
-                          }
-                          return null;
-                        },
-                        decoration: InputDecoration(
-                          hintText: "Enter your email",
-                          border: OutlineInputBorder(
-                            borderRadius: BorderRadius.circular(12),
-                          ),
-                        ),
-                      ),
-
-                      const SizedBox(height: 20),
-                      const Text("Password", style: TextStyle(fontSize: 16)),
-                      const SizedBox(height: 10),
-                      TextFormField(
-                        controller: _passwordController,
-                        obscureText: true,
-                        validator: (value) {
-                          if (value == null || value.isEmpty) {
-                            return 'Please enter your password';
-                          }
-                          if (value.length < 8) {
-                            return 'Please input at least 8 characters';
-                          }
-                          return null;
-                        },
-                        decoration: InputDecoration(
-                          hintText: "Enter your password",
-                          border: OutlineInputBorder(
-                            borderRadius: BorderRadius.circular(12),
-                          ),
-                        ),
-                      ),
-
-                      const SizedBox(height: 20),
-
-                      Center(
-                        child: Container(
-                          width: 200,
-                          height: 50,
-                          decoration: BoxDecoration(
-                            borderRadius: BorderRadius.circular(30),
-                            gradient: const LinearGradient(
-                              colors: [Color(0xFF0C1B4D), Color(0xFF3A4F9A)],
-                              begin: Alignment.topLeft,
-                              end: Alignment.bottomRight,
-                            ),
-                          ),
-                          child: ElevatedButton(
-                            onPressed: isLoading ? null : _register,
-                            style: ElevatedButton.styleFrom(
-                              minimumSize: const Size(200, 50),
-                              backgroundColor: Colors.transparent,
-                              shadowColor: Colors.transparent,
-                              shape: RoundedRectangleBorder(
-                                borderRadius: BorderRadius.circular(30),
-                              ),
-                            ),
-                            child: const Text(
-                              "Register",
-                              style: TextStyle(
-                                color: Colors.white,
-                                fontWeight: FontWeight.bold,
-                              ),
-                            ),
-                          ),
-                        ),
-                      ),
-
-                      const SizedBox(height: 20),
-                      Center(
-                        child: Row(
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          children: [
-                            const Text("Already have an account? "),
-                            TextButton(
-                              onPressed: () {
-                                Navigator.pushReplacement(
-                                  context,
-                                  MaterialPageRoute(
-                                      builder: (_) => const LoginPage()),
-                                );
-                              },
-                              child: const Text(
-                                "Login",
-                                style: TextStyle(color: Colors.blue),
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-            ),
+      body: Container(
+        height: screenHeight,
+        decoration: const BoxDecoration(
+          gradient: LinearGradient(
+            colors: [Color(0xFFB3E5FC), Color(0xFFFFE9C2)],
+            begin: Alignment.topLeft,
+            end: Alignment.bottomRight,
           ),
+        ),
+        child: Stack(
+          children: [
+            // Floating paws - same as welcome page
+            buildFloatingPaw(
+                top: 80, left: 30, animation: _float1, size: 35, opacity: 0.25),
+            buildFloatingPaw(
+                top: 150, left: screenWidth - 80, animation: _float2, size: 40, opacity: 0.2),
+            buildFloatingPaw(
+                top: 400, left: 20, animation: _float3, size: 30, opacity: 0.3),
+            buildFloatingPaw(
+                top: 500, left: screenWidth - 60, animation: _float4, size: 35, opacity: 0.25),
+            buildFloatingPaw(
+                top: 650, left: 50, animation: _float1, size: 25, opacity: 0.2),
 
-          if (isLoading)
-            Container(
-              color: Colors.black.withOpacity(0.3),
-              child: const Center(
-                child: CircularProgressIndicator(
-                  color: Colors.blue,
-                ),
+            // Main content
+            SafeArea(
+              child: LayoutBuilder(
+                builder: (context, constraints) {
+                  return SingleChildScrollView(
+                    child: ConstrainedBox(
+                      constraints: BoxConstraints(
+                        minHeight: constraints.maxHeight,
+                      ),
+                      child: IntrinsicHeight(
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(horizontal: 24.0, vertical: 16.0),
+                          child: Form(
+                            key: _formKey,
+                            child: Column(
+                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                              children: [
+                                // Top section with logo and form
+                                Column(
+                                  children: [
+                                    const SizedBox(height: 20),
+
+                                    // Logo - smaller than welcome page
+                                    Image.asset(
+                                      "assets/images/logo.png",
+                                      height: 120,
+                                    ),
+
+                                    const SizedBox(height: 16),
+
+                                    // Page title
+                                    const Text(
+                                      "Join RefQ",
+                                      style: TextStyle(
+                                        fontSize: 32,
+                                        fontWeight: FontWeight.bold,
+                                        fontStyle: FontStyle.italic,
+                                        color: Color(0xFF064273),
+                                      ),
+                                    ),
+
+                                    const SizedBox(height: 8),
+
+                                    const Text(
+                                      "Create your account to get started",
+                                      style: TextStyle(
+                                        fontSize: 13,
+                                        fontWeight: FontWeight.w500,
+                                        color: Color(0xFF064273),
+                                      ),
+                                    ),
+
+                                    const SizedBox(height: 40),
+
+                                    // Name field
+                                    Container(
+                                      decoration: BoxDecoration(
+                                        borderRadius: BorderRadius.circular(16),
+                                        color: Colors.white,
+                                        boxShadow: [
+                                          BoxShadow(
+                                            color: Colors.black.withOpacity(0.1),
+                                            blurRadius: 8,
+                                            offset: const Offset(0, 4),
+                                          ),
+                                        ],
+                                      ),
+                                      child: TextFormField(
+                                        controller: _nameController,
+                                        textCapitalization: TextCapitalization.words,
+                                        style: const TextStyle(
+                                          fontSize: 16,
+                                          color: Color(0xFF064273),
+                                        ),
+                                        validator: (value) {
+                                          if (value == null || value.trim().isEmpty) {
+                                            return 'Please enter your name';
+                                          }
+                                          return null;
+                                        },
+                                        decoration: InputDecoration(
+                                          hintText: "Enter your full name",
+                                          hintStyle: TextStyle(
+                                            color: const Color(0xFF064273).withOpacity(0.6),
+                                          ),
+                                          border: OutlineInputBorder(
+                                            borderRadius: BorderRadius.circular(16),
+                                            borderSide: BorderSide.none,
+                                          ),
+                                          filled: true,
+                                          fillColor: Colors.white,
+                                          contentPadding: const EdgeInsets.symmetric(
+                                            horizontal: 20,
+                                            vertical: 16,
+                                          ),
+                                        ),
+                                      ),
+                                    ),
+
+                                    const SizedBox(height: 20),
+
+                                    // Email field
+                                    Container(
+                                      decoration: BoxDecoration(
+                                        borderRadius: BorderRadius.circular(16),
+                                        color: Colors.white,
+                                        boxShadow: [
+                                          BoxShadow(
+                                            color: Colors.black.withOpacity(0.1),
+                                            blurRadius: 8,
+                                            offset: const Offset(0, 4),
+                                          ),
+                                        ],
+                                      ),
+                                      child: TextFormField(
+                                        controller: _emailController,
+                                        keyboardType: TextInputType.emailAddress,
+                                        style: const TextStyle(
+                                          fontSize: 16,
+                                          color: Color(0xFF064273),
+                                        ),
+                                        validator: (value) {
+                                          if (value == null || value.trim().isEmpty) {
+                                            return 'Please enter your email';
+                                          }
+                                          if (!EmailValidator.validate(value.trim())) {
+                                            return 'The email is not valid';
+                                          }
+                                          return null;
+                                        },
+                                        decoration: InputDecoration(
+                                          hintText: "Enter your email",
+                                          hintStyle: TextStyle(
+                                            color: const Color(0xFF064273).withOpacity(0.6),
+                                          ),
+                                          border: OutlineInputBorder(
+                                            borderRadius: BorderRadius.circular(16),
+                                            borderSide: BorderSide.none,
+                                          ),
+                                          filled: true,
+                                          fillColor: Colors.white,
+                                          contentPadding: const EdgeInsets.symmetric(
+                                            horizontal: 20,
+                                            vertical: 16,
+                                          ),
+                                        ),
+                                      ),
+                                    ),
+
+                                    const SizedBox(height: 20),
+
+                                    // Password field
+                                    Container(
+                                      decoration: BoxDecoration(
+                                        borderRadius: BorderRadius.circular(16),
+                                        color: Colors.white,
+                                        boxShadow: [
+                                          BoxShadow(
+                                            color: Colors.black.withOpacity(0.1),
+                                            blurRadius: 8,
+                                            offset: const Offset(0, 4),
+                                          ),
+                                        ],
+                                      ),
+                                      child: TextFormField(
+                                        controller: _passwordController,
+                                        obscureText: true,
+                                        style: const TextStyle(
+                                          fontSize: 16,
+                                          color: Color(0xFF064273),
+                                        ),
+                                        validator: (value) {
+                                          if (value == null || value.isEmpty) {
+                                            return 'Please enter your password';
+                                          }
+                                          if (value.length < 8) {
+                                            return 'Please input at least 8 characters';
+                                          }
+                                          return null;
+                                        },
+                                        decoration: InputDecoration(
+                                          hintText: "Enter your password",
+                                          hintStyle: TextStyle(
+                                            color: const Color(0xFF064273).withOpacity(0.6),
+                                          ),
+                                          border: OutlineInputBorder(
+                                            borderRadius: BorderRadius.circular(16),
+                                            borderSide: BorderSide.none,
+                                          ),
+                                          filled: true,
+                                          fillColor: Colors.white,
+                                          contentPadding: const EdgeInsets.symmetric(
+                                            horizontal: 20,
+                                            vertical: 16,
+                                          ),
+                                        ),
+                                      ),
+                                    ),
+
+                                    const SizedBox(height: 40),
+
+                                    // Register button - same style as welcome page buttons
+                                    SizedBox(
+                                      //width: double.infinity,
+                                      width: 150,
+                                      height: 42,
+                                      child: ElevatedButton(
+                                        onPressed: isLoading ? null : _register,
+                                        style: ElevatedButton.styleFrom(
+                                          backgroundColor: Colors.transparent,
+                                          shadowColor: Colors.transparent,
+                                          padding: EdgeInsets.zero,
+                                          shape: RoundedRectangleBorder(
+                                            borderRadius: BorderRadius.circular(16),
+                                          ),
+                                        ),
+                                        child: Ink(
+                                          decoration: BoxDecoration(
+                                            gradient: const LinearGradient(
+                                              colors: [Color(0xFF0C1B4D), Color(0xFF3A4F9A)],
+                                              begin: Alignment.topLeft,
+                                              end: Alignment.bottomRight,
+                                            ),
+                                            borderRadius: BorderRadius.circular(16),
+                                            /*boxShadow: [
+                                              BoxShadow(
+                                                color: const Color(0xFF3A4F9A).withOpacity(0.4),
+                                                blurRadius: 12,
+                                                offset: const Offset(0, 6),
+                                              ),
+                                            ],*/
+                                          ),
+                                          child: ClipRRect(
+                                            borderRadius: BorderRadius.circular(16),
+                                          child: Container(
+                                            alignment: Alignment.center,
+                                            child: isLoading
+                                                ? const SizedBox(
+                                              width: 24,
+                                              height: 24,
+                                              child: CircularProgressIndicator(
+                                                color: Colors.white,
+                                                strokeWidth: 2,
+                                              ),
+                                            )
+
+                                        : const Text(
+                                              "Create Account",
+                                              style: TextStyle(
+                                                fontSize: 16,
+                                                fontWeight: FontWeight.w600,
+                                                color: Colors.white,
+                                              ),
+                                            ),
+                                          ),
+                                          ),
+                                        ),
+                                      ),
+                                    ),
+                                  ],
+                                ),
+
+                                // Bottom section with login link
+                                Column(
+                                  children: [
+                                    Row(
+                                      mainAxisAlignment: MainAxisAlignment.center,
+                                      children: [
+                                        Text(
+                                          "Already have an account? ",
+                                          style: TextStyle(
+                                            fontSize: 16,
+                                            color: const Color(0xFF064273).withOpacity(0.8),
+                                            fontWeight: FontWeight.w500,
+                                          ),
+                                        ),
+                                        GestureDetector(
+                                          onTap: () {
+                                            Navigator.pushReplacement(
+                                              context,
+                                              MaterialPageRoute(
+                                                  builder: (_) => const LoginPage()),
+                                            );
+                                          },
+                                          child: const Text(
+                                            "Login",
+                                            style: TextStyle(
+                                              fontSize: 16,
+                                              fontWeight: FontWeight.w600,
+                                              color: Color(0xFF064273),
+                                              decoration: TextDecoration.underline,
+                                            ),
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                    const SizedBox(height: 20),
+                                  ],
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                  );
+                },
               ),
             ),
-        ],
+          ],
+        ),
       ),
     );
   }
 }
-

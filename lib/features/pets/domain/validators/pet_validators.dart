@@ -11,14 +11,12 @@ class PetValidators {
     return null;
   }
 
-  static String? validateAgeYears(String? v) {
+  static String? validateAgeMonths(String? v) {
     if (v == null || v.trim().isEmpty) return 'Age is required';
-    final d = double.tryParse(v.trim());
-    if (d == null) return 'Enter a valid number';
-    if (d < 0) return 'Cannot be negative';
-    if (d > 30) return 'Max 30 years';
-    final parts = v.split('.');
-    if (parts.length > 1 && parts[1].length > 1) return 'One decimal only';
+    final i = int.tryParse(v.trim());
+    if (i == null) return 'Enter a valid number';
+    if (i < 0) return 'Cannot be negative';
+    if (i > 360) return 'Max 360 months (30 years)';
     return null;
   }
 

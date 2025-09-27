@@ -88,7 +88,7 @@ class PetDetailsPage extends StatelessWidget {
                           spacing: 12,
                           runSpacing: 12,
                           children: [
-                            _InfoPill(title: 'Sex',     value: pet.gender),
+                            _InfoPill(title: 'Gender',     value: pet.gender),
                             _InfoPill(title: 'Weight',  value: '${pet.weight}kg'),
                             _InfoPill(title: 'Species', value: pet.species),
                             _InfoPill(title: 'Breed',   value: pet.breed.isEmpty ? '—' : pet.breed),
@@ -257,10 +257,11 @@ class _PetPhotoBox extends StatelessWidget {
   }
 
   Widget _buildImage() {
-    if (imageUrl == null || imageUrl!.trim().isEmpty) return _placeholder();
+    final url = imageUrl?.trim();
+    if (url == null || url.isEmpty) return _placeholder();
 
     return Image.network(
-      imageUrl!,
+      url,
       fit: BoxFit.cover,
       alignment: alignment,
       filterQuality: FilterQuality.high,

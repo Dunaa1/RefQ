@@ -4,7 +4,6 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:refq_app/views/pages/register_page.dart';
 import 'package:refq_app/views/pages/services_page.dart';
 import '../../data/theme_colors.dart';
-import 'package:flutter_custom_clippers/flutter_custom_clippers.dart';
 
 class LoginPage extends StatefulWidget {
   const LoginPage({super.key});
@@ -13,12 +12,71 @@ class LoginPage extends StatefulWidget {
   State<LoginPage> createState() => _LoginPageState();
 }
 
-class _LoginPageState extends State<LoginPage> {
+class _LoginPageState extends State<LoginPage>
+    with SingleTickerProviderStateMixin {
   final TextEditingController _emailController = TextEditingController();
   final TextEditingController _passwordController = TextEditingController();
   bool isLoading = false;
 
-  /// 🔹 Custom SnackBar
+  late AnimationController _controller;
+  late Animation<double> _float1;
+  late Animation<double> _float2;
+  late Animation<double> _float3;
+  late Animation<double> _float4;
+
+  @override
+  void initState() {
+    super.initState();
+    _controller = AnimationController(
+      vsync: this,
+      duration: const Duration(seconds: 4),
+    )..repeat(reverse: true);
+
+    _float1 = Tween<double>(begin: 0, end: 20).animate(
+      CurvedAnimation(parent: _controller, curve: Curves.easeInOut),
+    );
+    _float2 = Tween<double>(begin: -15, end: 15).animate(
+      CurvedAnimation(parent: _controller, curve: Curves.easeInOutSine),
+    );
+    _float3 = Tween<double>(begin: -10, end: 25).animate(
+      CurvedAnimation(parent: _controller, curve: Curves.easeInOutCubic),
+    );
+    _float4 = Tween<double>(begin: -20, end: 10).animate(
+      CurvedAnimation(parent: _controller, curve: Curves.easeInOutQuad),
+    );
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    _emailController.dispose();
+    _passwordController.dispose();
+    super.dispose();
+  }
+
+  Widget buildFloatingPaw({
+    required double top,
+    required double left,
+    required Animation<double> animation,
+    required double size,
+    required double opacity,
+  }) {
+    return AnimatedBuilder(
+      animation: _controller,
+      builder: (context, child) {
+        return Positioned(
+          top: top + animation.value,
+          left: left,
+          child: Icon(
+            Icons.pets,
+            size: size,
+            color: const Color(0xFF429FF2).withOpacity(opacity),
+          ),
+        );
+      },
+    );
+  }
+
   void showCustomSnackBar(BuildContext context, String message,
       {bool isError = false, bool isSuccess = false}) {
     ScaffoldMessenger.of(context).showSnackBar(
@@ -43,7 +101,7 @@ class _LoginPageState extends State<LoginPage> {
           ],
         ),
         backgroundColor:
-        isError ? Colors.red : isSuccess ? Colors.green : Colors.blue,
+        isError ? Colors.red : isSuccess ? Colors.green : const Color(0xFF064273),
         behavior: SnackBarBehavior.floating,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(12),
@@ -66,38 +124,33 @@ class _LoginPageState extends State<LoginPage> {
     setState(() => isLoading = true);
 
     try {
-      //  Firebase Auth login
       final userCredential = await FirebaseAuth.instance
           .signInWithEmailAndPassword(email: email, password: password);
 
       final uid = userCredential.user!.uid;
 
-      // 🔹 Fetch Firestore document using UID as doc ID
       final docSnapshot =
       await FirebaseFirestore.instance.collection('users').doc(uid).get();
 
       if (docSnapshot.exists) {
-        final userData = docSnapshot.data(); // Map<String, dynamic>?
-        print("✅ Logged in as: ${userData?['name'] ?? 'No name set'}");
+        final userData = docSnapshot.data();
+        print("Logged in as: ${userData?['name'] ?? 'No name set'}");
       } else {
-        print("⚠️ No Firestore document found for this user.");
+        print("No Firestore document found for this user.");
       }
 
-      //  Navigate to ServicesPage
       if (!mounted) return;
       Navigator.pushReplacement(
         context,
         MaterialPageRoute(builder: (_) => ServicesPage(currentUserId: uid)),
       );
 
-      showCustomSnackBar(context, "Login successful", isSuccess: true);
+      showCustomSnackBar(context, "Login successful!", isSuccess: true);
     } on FirebaseAuthException catch (e) {
-      // Handle Firebase Auth errors separately
       showCustomSnackBar(context, "Failed: ${e.message}", isError: true);
     } catch (e, stackTrace) {
-      // Handle all other unexpected errors
-      print("🔹 Unexpected error: $e");
-      print("🔹 Stack trace: $stackTrace");
+      print("Unexpected error: $e");
+      print("Stack trace: $stackTrace");
 
       showCustomSnackBar(
         context,
@@ -129,161 +182,294 @@ class _LoginPageState extends State<LoginPage> {
 
   @override
   Widget build(BuildContext context) {
+    final screenWidth = MediaQuery.of(context).size.width;
+    final screenHeight = MediaQuery.of(context).size.height;
+
     return Scaffold(
-      backgroundColor: Colors.white,
-      body: Stack(
-        children: [
-
-          /// Main scrollable content
-          SingleChildScrollView(
-            child: SafeArea(
-              child: Padding(
-                padding:
-                const EdgeInsets.symmetric(horizontal: 24, vertical: 16),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    ClipPath(
-                      clipper: OvalBottomBorderClipper(),
-                      child: Container(
-                        height: 300,
-                        width: double.infinity,
-                        color: ThemeColors.babyBlue,
-                        child: Stack(
-                          children: [
-                            Positioned(
-                              bottom: 40,
-                              left: 30,
-                              child: Text(
-                                "Login",
-                                style: TextStyle(
-                                  fontSize: 50,
-                                  fontWeight: FontWeight.bold,
-                                  color: ThemeColors.white,
-                                ),
-                              ),
-                            ),
-                            Positioned(
-                              top: 10,
-                              right: 5,
-                              child: Image.asset("assets/images/logo.png"),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
-                    const SizedBox(height: 50),
-                    const Text("Email", style: TextStyle(fontSize: 16)),
-                    const SizedBox(height: 10),
-                    TextField(
-                      controller: _emailController,
-                      keyboardType: TextInputType.emailAddress,
-                      decoration: InputDecoration(
-                        hintText: "Enter your email",
-                        border: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(12),
-                        ),
-                      ),
-                    ),
-                    const SizedBox(height: 20),
-                    const Text("Password", style: TextStyle(fontSize: 16)),
-                    const SizedBox(height: 10),
-                    TextField(
-                      controller: _passwordController,
-                      obscureText: true,
-                      decoration: InputDecoration(
-                        hintText: "Enter your password",
-                        border: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(12),
-                        ),
-                      ),
-                    ),
-                    const SizedBox(height: 10),
-                    Align(
-                      alignment: Alignment.centerRight,
-                      child: TextButton(
-                        onPressed: _resetPassword,
-                        child: const Text(
-                          "Forgot Password?",
-                          style: TextStyle(color: Colors.blue),
-                        ),
-                      ),
-                    ),
-                    const SizedBox(height: 20),
-
-                    // 🔹 Login button with navy gradient
-                    Center(
-                      child: Container(
-                        width: 200,
-                        height: 50,
-                        decoration: BoxDecoration(
-                          borderRadius: BorderRadius.circular(30),
-                          gradient: const LinearGradient(
-                            colors: [Color(0xFF0C1B4D), Color(0xFF3A4F9A)],
-                            begin: Alignment.topLeft,
-                            end: Alignment.bottomRight,
-                          ),
-                        ),
-                        child: ElevatedButton(
-                          onPressed: isLoading ? null : _login,
-                          style: ElevatedButton.styleFrom(
-                            minimumSize: const Size(200, 50),
-                            backgroundColor: Colors.transparent,
-                            shadowColor: Colors.transparent,
-                            shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(30),
-                            ),
-                          ),
-                          child: const Text(
-                            "Login",
-                            style: TextStyle(
-                              color: Colors.white,
-                              fontWeight: FontWeight.bold,
-                            ),
-                          ),
-                        ),
-                      ),
-                    ),
-
-                    const SizedBox(height: 20),
-                    Center(
-                      child: Row(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          const Text("Don't have an account? "),
-                          TextButton(
-                            onPressed: () {
-                              Navigator.push(
-                                context,
-                                MaterialPageRoute(
-                                    builder: (_) => const RegisterPage()),
-                              );
-                            },
-                            child: const Text(
-                              "Sign Up",
-                              style: TextStyle(color: Colors.blue),
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ),
+      body: Container(
+        height: screenHeight,
+        decoration: const BoxDecoration(
+          gradient: LinearGradient(
+            colors: [Color(0xFFB3E5FC), Color(0xFFFFE9C2)],
+            begin: Alignment.topLeft,
+            end: Alignment.bottomRight,
           ),
+        ),
+        child: Stack(
+          children: [
+            // Floating paws - same as welcome and register page
+            buildFloatingPaw(
+                top: 100, left: 40, animation: _float1, size: 30, opacity: 0.25),
+            buildFloatingPaw(
+                top: 180, left: screenWidth - 70, animation: _float2, size: 35, opacity: 0.2),
+            buildFloatingPaw(
+                top: 450, left: 30, animation: _float3, size: 28, opacity: 0.3),
+            buildFloatingPaw(
+                top: 580, left: screenWidth - 80, animation: _float4, size: 32, opacity: 0.25),
+            buildFloatingPaw(
+                top: 700, left: 60, animation: _float1, size: 25, opacity: 0.2),
 
-          /// 🔹 Loading overlay
-          if (isLoading)
-            Container(
-              color: Colors.black.withOpacity(0.3),
-              child: const Center(
-                child: CircularProgressIndicator(
-                  color: Colors.blue,
-                ),
+            // Main content
+            SafeArea(
+              child: LayoutBuilder(
+                builder: (context, constraints) {
+                  return SingleChildScrollView(
+                    child: ConstrainedBox(
+                      constraints: BoxConstraints(
+                        minHeight: constraints.maxHeight,
+                      ),
+                      child: IntrinsicHeight(
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(horizontal: 24.0, vertical: 16.0),
+                          child: Column(
+                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                            children: [
+                              // Top section with logo and form
+                              Column(
+                                children: [
+                                  const SizedBox(height: 40),
+
+                                  // Logo - same size as register page
+                                  Image.asset(
+                                    "assets/images/logo.png",
+                                    height: 120,
+                                  ),
+
+                                  const SizedBox(height: 16),
+
+                                  // Page title
+                                  const Text(
+                                    "Welcome Back",
+                                    style: TextStyle(
+                                      fontSize: 32,
+                                      fontWeight: FontWeight.bold,
+                                      fontStyle: FontStyle.italic,
+                                      color: Color(0xFF064273),
+                                    ),
+                                  ),
+
+                                  const SizedBox(height: 8),
+
+                                  const Text(
+                                    "Login to continue your journey",
+                                    style: TextStyle(
+                                      fontSize: 13,
+                                      fontWeight: FontWeight.w500,
+                                      color: Color(0xFF064273),
+                                    ),
+                                  ),
+
+                                  const SizedBox(height: 50),
+
+                                  // Email field
+                                  Container(
+                                    decoration: BoxDecoration(
+                                      borderRadius: BorderRadius.circular(16),
+                                      color: Colors.white,
+                                      boxShadow: [
+                                        BoxShadow(
+                                          color: Colors.black.withOpacity(0.1),
+                                          blurRadius: 8,
+                                          offset: const Offset(0, 4),
+                                        ),
+                                      ],
+                                    ),
+                                    child: TextField(
+                                      controller: _emailController,
+                                      keyboardType: TextInputType.emailAddress,
+                                      style: const TextStyle(
+                                        fontSize: 16,
+                                        color: Color(0xFF064273),
+                                      ),
+                                      decoration: InputDecoration(
+                                        hintText: "Enter your email",
+                                        hintStyle: TextStyle(
+                                          color: const Color(0xFF064273).withOpacity(0.6),
+                                        ),
+                                        border: OutlineInputBorder(
+                                          borderRadius: BorderRadius.circular(16),
+                                          borderSide: BorderSide.none,
+                                        ),
+                                        filled: true,
+                                        fillColor: Colors.white,
+                                        contentPadding: const EdgeInsets.symmetric(
+                                          horizontal: 20,
+                                          vertical: 16,
+                                        ),
+                                      ),
+                                    ),
+                                  ),
+
+                                  const SizedBox(height: 20),
+
+                                  // Password field
+                                  Container(
+                                    decoration: BoxDecoration(
+                                      borderRadius: BorderRadius.circular(16),
+                                      color: Colors.white,
+                                      boxShadow: [
+                                        BoxShadow(
+                                          color: Colors.black.withOpacity(0.1),
+                                          blurRadius: 8,
+                                          offset: const Offset(0, 4),
+                                        ),
+                                      ],
+                                    ),
+                                    child: TextField(
+                                      controller: _passwordController,
+                                      obscureText: true,
+                                      style: const TextStyle(
+                                        fontSize: 16,
+                                        color: Color(0xFF064273),
+                                      ),
+                                      decoration: InputDecoration(
+                                        hintText: "Enter your password",
+                                        hintStyle: TextStyle(
+                                          color: const Color(0xFF064273).withOpacity(0.6),
+                                        ),
+                                        border: OutlineInputBorder(
+                                          borderRadius: BorderRadius.circular(16),
+                                          borderSide: BorderSide.none,
+                                        ),
+                                        filled: true,
+                                        fillColor: Colors.white,
+                                        contentPadding: const EdgeInsets.symmetric(
+                                          horizontal: 20,
+                                          vertical: 16,
+                                        ),
+                                      ),
+                                    ),
+                                  ),
+
+                                  const SizedBox(height: 16),
+
+                                  // Forgot Password link
+                                  Align(
+                                    alignment: Alignment.centerRight,
+                                    child: GestureDetector(
+                                      onTap: _resetPassword,
+                                      child: const Text(
+                                        "Forgot Password?",
+                                        style: TextStyle(
+                                          fontSize: 14,
+                                          color: Color(0xFF064273),
+                                          decoration: TextDecoration.underline,
+                                          fontWeight: FontWeight.w500,
+                                        ),
+                                      ),
+                                    ),
+                                  ),
+
+                                  const SizedBox(height: 40),
+
+                                  // Login button - same style as register page
+                                  SizedBox(
+                                    //width: double.infinity,
+                                    width: 90,
+                                    height: 42,
+                                    child: ElevatedButton(
+                                      onPressed: isLoading ? null : _login,
+                                      style: ElevatedButton.styleFrom(
+                                        backgroundColor: Colors.transparent,
+                                        shadowColor: Colors.transparent,
+                                        padding: EdgeInsets.zero,
+                                        shape: RoundedRectangleBorder(
+                                          borderRadius: BorderRadius.circular(16),
+                                        ),
+                                      ),
+                                      child: Ink(
+                                        decoration: BoxDecoration(
+                                          gradient: const LinearGradient(
+                                            colors: [Color(0xFF0C1B4D), Color(0xFF3A4F9A)],
+                                            begin: Alignment.topLeft,
+                                            end: Alignment.bottomRight,
+                                          ),
+                                          borderRadius: BorderRadius.circular(16),
+                                          /*boxShadow: [
+                                            BoxShadow(
+                                              color: const Color(0xFF3A4F9A).withOpacity(0.4),
+                                              blurRadius: 12,
+                                              offset: const Offset(0, 6),
+                                            ),
+                                          ],*/
+                                        ),
+                                        child: ClipRRect(
+                                          borderRadius: BorderRadius.circular(16),
+                                        child: Container(
+                                          alignment: Alignment.center,
+                                          child: isLoading
+                                              ? const SizedBox(
+                                            width: 24,
+                                            height: 24,
+                                            child: CircularProgressIndicator(
+                                              color: Colors.white,
+                                              strokeWidth: 2,
+                                            ),
+                                          )
+                                              : const Text(
+                                            "Login",
+                                            style: TextStyle(
+                                              fontSize: 16,
+                                              fontWeight: FontWeight.w600,
+                                              color: Colors.white,
+                                            ),
+                                          ),
+                                        ),
+                                        ),
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ),
+
+                              // Bottom section with sign up link
+                              Column(
+                                children: [
+                                  Row(
+                                    mainAxisAlignment: MainAxisAlignment.center,
+                                    children: [
+                                      Text(
+                                        "Don't have an account? ",
+                                        style: TextStyle(
+                                          fontSize: 16,
+                                          color: const Color(0xFF064273).withOpacity(0.8),
+                                          fontWeight: FontWeight.w500,
+                                        ),
+                                      ),
+                                      GestureDetector(
+                                        onTap: () {
+                                          Navigator.push(
+                                            context,
+                                            MaterialPageRoute(
+                                                builder: (_) => const RegisterPage()),
+                                          );
+                                        },
+                                        child: const Text(
+                                          "Sign Up",
+                                          style: TextStyle(
+                                            fontSize: 16,
+                                            fontWeight: FontWeight.w600,
+                                            color: Color(0xFF064273),
+                                            decoration: TextDecoration.underline,
+                                          ),
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                  const SizedBox(height: 20),
+                                ],
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ),
+                  );
+                },
               ),
             ),
-        ],
+          ],
+        ),
       ),
     );
   }
