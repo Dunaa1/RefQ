@@ -61,6 +61,41 @@ class _RegisterPageState extends State<RegisterPage>
     super.dispose();
   }
 
+  // Enhanced password validation function
+  String? validatePassword(String? value) {
+    if (value == null || value.isEmpty) {
+      return 'Please enter your password';
+    }
+
+    List<String> errors = [];
+
+    // Check minimum length
+    if (value.length < 8) {
+      errors.add('• At least 8 characters');
+    }
+
+    // Check for uppercase letter
+    if (!RegExp(r'[A-Z]').hasMatch(value)) {
+      errors.add('• One uppercase letter (A-Z)');
+    }
+
+    // Check for lowercase letter
+    if (!RegExp(r'[a-z]').hasMatch(value)) {
+      errors.add('• One lowercase letter (a-z)');
+    }
+
+    // Check for number
+    if (!RegExp(r'[0-9]').hasMatch(value)) {
+      errors.add('• One number (0-9)');
+    }
+
+    if (errors.isNotEmpty) {
+      return 'Password must contain:\n${errors.join('\n')}';
+    }
+
+    return null;
+  }
+
   Widget buildFloatingPaw({
     required double top,
     required double left,
@@ -338,7 +373,7 @@ class _RegisterPageState extends State<RegisterPage>
 
                                     const SizedBox(height: 20),
 
-                                    // Password field
+                                    // Password field with enhanced validation
                                     Container(
                                       decoration: BoxDecoration(
                                         borderRadius: BorderRadius.circular(16),
@@ -358,15 +393,7 @@ class _RegisterPageState extends State<RegisterPage>
                                           fontSize: 16,
                                           color: Color(0xFF064273),
                                         ),
-                                        validator: (value) {
-                                          if (value == null || value.isEmpty) {
-                                            return 'Please enter your password';
-                                          }
-                                          if (value.length < 8) {
-                                            return 'Please input at least 8 characters';
-                                          }
-                                          return null;
-                                        },
+                                        validator: validatePassword,
                                         decoration: InputDecoration(
                                           hintText: "Enter your password",
                                           hintStyle: TextStyle(
@@ -386,7 +413,14 @@ class _RegisterPageState extends State<RegisterPage>
                                       ),
                                     ),
 
-                                    const SizedBox(height: 40),
+                                    // Password requirements hint
+                                    const SizedBox(height: 12),
+                                    Container(
+                                      padding: const EdgeInsets.symmetric(horizontal: 16),
+
+                                    ),
+
+                                    const SizedBox(height: 28),
 
                                     // Register button - same style as welcome page buttons
                                     SizedBox(
@@ -421,27 +455,27 @@ class _RegisterPageState extends State<RegisterPage>
                                           ),
                                           child: ClipRRect(
                                             borderRadius: BorderRadius.circular(16),
-                                          child: Container(
-                                            alignment: Alignment.center,
-                                            child: isLoading
-                                                ? const SizedBox(
-                                              width: 24,
-                                              height: 24,
-                                              child: CircularProgressIndicator(
-                                                color: Colors.white,
-                                                strokeWidth: 2,
-                                              ),
-                                            )
+                                            child: Container(
+                                              alignment: Alignment.center,
+                                              child: isLoading
+                                                  ? const SizedBox(
+                                                width: 24,
+                                                height: 24,
+                                                child: CircularProgressIndicator(
+                                                  color: Colors.white,
+                                                  strokeWidth: 2,
+                                                ),
+                                              )
 
-                                        : const Text(
-                                              "Create Account",
-                                              style: TextStyle(
-                                                fontSize: 16,
-                                                fontWeight: FontWeight.w600,
-                                                color: Colors.white,
+                                                  : const Text(
+                                                "Create Account",
+                                                style: TextStyle(
+                                                  fontSize: 16,
+                                                  fontWeight: FontWeight.w600,
+                                                  color: Colors.white,
+                                                ),
                                               ),
                                             ),
-                                          ),
                                           ),
                                         ),
                                       ),
