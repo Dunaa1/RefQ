@@ -37,6 +37,14 @@ class _SelectPetForAdopState extends State<SelectPetForAdop> {
     }
   }
 
+  // Added the same age formatting function from PetCard
+  static String _prettyAge(int months) {
+    final y = months ~/ 12, m = months % 12;
+    if (y > 0 && m == 0) return '${y}yr';
+    if (y > 0) return '${y}yr ${m}mo';
+    return '${m}mo';
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -187,10 +195,10 @@ class _SelectPetForAdopState extends State<SelectPetForAdop> {
                                           spacing: 6,
                                           runSpacing: 4,
                                           children: [
-                                            if (data['species'] != null)
-                                              _Chip(text: data['breed'] ?? ''),
+                                            if (data['breed'] != null && data['breed'].toString().isNotEmpty)
+                                              _Chip(text: data['breed']),
                                             if (data['age'] != null)
-                                              _Chip(text: data['age'].toString()),
+                                              _Chip(text: _prettyAge(data['age'])),
                                             if (data['gender'] != null)
                                               _Chip(text: data['gender']),
                                           ],
