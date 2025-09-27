@@ -37,7 +37,7 @@ class _AdoptionPageState extends State<AdoptionPage> {
 
   bool get _isFiltering => _species != null;
   String get _currentFiltersLabel =>
-      _species == null ? 'Filter pet…' : _titleCase(_species!);
+      _species == null ? 'Filter pet' : _titleCase(_species!);
 
   List<Pet> _applyFilters(List<Pet> list) {
     return list.where((p) {
