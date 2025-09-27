@@ -43,7 +43,7 @@ class _CreatePetView extends StatelessWidget {
     );
 
     return Scaffold(
-      backgroundColor: ThemeColors.lightGrey,
+      backgroundColor: ThemeColors.lighterBlue,
       appBar: AppBar(
         backgroundColor: Colors.transparent,
         elevation: 0,
@@ -123,13 +123,16 @@ class _CreatePetView extends StatelessWidget {
                                 border: OutlineInputBorder(),
                               ),
                               items: const [
-                                'cat', 'dog', 'bird', 'fish', 'rabbit', 'hamster',
-                                'guinea_pig', 'turtle', 'snake', 'lizard', 'horse',
-                                'goat', 'sheep', 'chicken', 'duck', 'other'
+                                'Cat', 'Dog', 'Bird', 'Fish', 'Rabbit', 'Hamster',
+                                'Guinea Pig', 'Turtle', 'Snake', 'Lizard', 'Horse',
+                                'Goat', 'Sheep', 'Chicken', 'Duck', 'Ferret', 'Gerbil',
+                                'Mouse', 'Rat', 'Chinchilla', 'Hedgehog', 'Sugar Glider',
+                                'Iguana', 'Bearded Dragon', 'Gecko', 'Frog', 'Toad',
+                                'Hermit Crab', 'Tarantula', 'Other'
                               ].map((species) {
                                 return DropdownMenuItem<String>(
                                   value: species,
-                                  child: Text(_titleCase(species.replaceAll('', ' '))),
+                                  child: Text(species),
                                 );
                               }).toList(),
                             ),
@@ -271,5 +274,3 @@ class _Field extends StatelessWidget {
     );
   }
 }
-
-String _titleCase(String s) => s.isEmpty ? s : s[0].toUpperCase() + s.substring(1);
