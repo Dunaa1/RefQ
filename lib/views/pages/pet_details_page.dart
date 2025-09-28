@@ -11,7 +11,7 @@ class PetDetailsPage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final ageLabel   = _formatAgePretty(pet.age);
+    final ageLabel   = _formatAgePretty(pet.age);      // يقبل num/ double/ int
     final gender     = _orDash(pet.gender);
     final species    = _orDash(pet.species);
     final breed      = _orDash(pet.breed);
@@ -22,12 +22,12 @@ class PetDetailsPage extends StatelessWidget {
       body: SafeArea(
         child: LayoutBuilder(
           builder: (context, c) {
-            final shortestSide = c.biggest.shortestSide;
-            final double photoSize = (shortestSide * 0.68).clamp(280.0, 460.0);
-            final double sheetTop  = c.maxHeight * 0.60;
+            final shortestSide   = c.biggest.shortestSide;
+            final double photoSize = (shortestSide * 0.68).clamp(260.0, 460.0);
 
             return Stack(
               children: [
+                // زر الرجوع
                 Positioned(
                   top: 12,
                   left: 4,
@@ -37,6 +37,7 @@ class PetDetailsPage extends StatelessWidget {
                   ),
                 ),
 
+                // صورة الحيوان
                 Align(
                   alignment: const Alignment(0, -0.62),
                   child: _PetPhotoBox(
@@ -46,65 +47,99 @@ class PetDetailsPage extends StatelessWidget {
                   ),
                 ),
 
-                Positioned.fill(
-                  top: sheetTop,
-                  child: Container(
-                    decoration: const BoxDecoration(
-                      color: Colors.white,
-                      borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
-                    ),
-                    padding: const EdgeInsets.fromLTRB(20, 12, 20, 24), // ⬅️ قللنا العلوي
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.center,
-                      children: [
-                        Text(
-                          pet.name,
-                          textAlign: TextAlign.center,
-                          style: const TextStyle(
-                            fontSize: 26,
-                            fontWeight: FontWeight.w900,
-                            color: kNavy,
-                          ),
-                        ),
-                        const SizedBox(height: 6), // ⬅️ بدل 18
-
-                        Wrap(
-                          alignment: WrapAlignment.center,
-                          spacing: 8,   // ⬅️ بدل 12
-                          runSpacing: 8, // ⬅️ بدل 12
+                // الشيت قابل للسحب والتمرير
+                DraggableScrollableSheet(
+                  initialChildSize: 0.46, // يبدأ أعلى قليلًا
+                  minChildSize: 0.42,
+                  maxChildSize: 0.9,
+                  builder: (context, scrollController) {
+                    return Container(
+                      decoration: const BoxDecoration(
+                        color: Colors.white,
+                        borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
+                      ),
+                      padding: const EdgeInsets.fromLTRB(20, 12, 20, 24),
+                      child: SingleChildScrollView(
+                        controller: scrollController,
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.center,
                           children: [
-                            _InfoPill(title: 'Age',     value: ageLabel),
-                            _InfoPill(title: 'Gender',  value: gender),
-                            _InfoPill(title: 'Weight',  value: weightText),
-                            _InfoPill(title: 'Species', value: species),
-                            _InfoPill(title: 'Breed',   value: breed),
-                          ],
-                        ),
-
-                        const SizedBox(height: 18),
-
-                        if (_notEmpty(pet.medicalInfo))
-                          Expanded(
-                            child: SingleChildScrollView(
-                              padding: const EdgeInsets.only(bottom: 90),
-                              child: Text(
-                                pet.medicalInfo,
-                                textAlign: TextAlign.center,
-                                style: const TextStyle(
-                                  fontSize: 16,
-                                  height: 1.5,
-                                  color: kNavy,
-                                ),
+                            // Handle
+                            Container(
+                              width: 42,
+                              height: 4,
+                              margin: const EdgeInsets.only(bottom: 10),
+                              decoration: BoxDecoration(
+                                color: Colors.black12,
+                                borderRadius: BorderRadius.circular(999),
                               ),
                             ),
-                          )
-                        else
-                          const Spacer(),
-                      ],
-                    ),
-                  ),
+
+                            // الاسم
+                            Text(
+                              pet.name,
+                              textAlign: TextAlign.center,
+                              style: const TextStyle(
+                                fontSize: 26,
+                                fontWeight: FontWeight.w900,
+                                color: kNavy,
+                              ),
+                            ),
+                            const SizedBox(height: 6),
+
+                            // الحبات (سنتر)
+                            Wrap(
+                              alignment: WrapAlignment.center,
+                              spacing: 8,
+                              runSpacing: 8,
+                              children: [
+                                _InfoPill(title: 'Age',     value: ageLabel),
+                                _InfoPill(title: 'Gender',  value: gender),
+                                _InfoPill(title: 'Weight',  value: weightText),
+                                _InfoPill(title: 'Species', value: species),
+                                _InfoPill(title: 'Breed',   value: breed),
+                              ],
+                            ),
+
+                            const SizedBox(height: 18),
+
+                            // عنوان اختياري
+                            if (_notEmpty(pet.medicalInfo))
+                              const Text(
+                                'Medical Info',
+                                textAlign: TextAlign.center,
+                                style: TextStyle(
+                                  color: kNavy,
+                                  fontWeight: FontWeight.w700,
+                                  fontSize: 15,
+                                ),
+                              ),
+
+                            if (_notEmpty(pet.medicalInfo))
+                              const SizedBox(height: 8),
+
+                            // النص الطبي — يلتف ويتمدّد مع التمرير
+                            Text(
+                              _notEmpty(pet.medicalInfo) ? pet.medicalInfo : '-',
+                              textAlign: TextAlign.center,
+                              softWrap: true,
+                              style: const TextStyle(
+                                fontSize: 16,
+                                height: 1.5,
+                                color: kNavy,
+                              ),
+                            ),
+
+                            // مسافة أمان عشان ما يتغطّى النص بزر التبنّي
+                            const SizedBox(height: 110),
+                          ],
+                        ),
+                      ),
+                    );
+                  },
                 ),
 
+                // زر التبنّي ثابت أسفل
                 Positioned(
                   left: 20,
                   right: 20,
@@ -141,10 +176,23 @@ class PetDetailsPage extends StatelessWidget {
   }
 
   // ---------- Helpers ----------
-  static String _formatAgePretty(int months) {
-    final y = months ~/ 12, m = months % 12;
+  /// يقبل int/num/double. أقل من شهر => أيام (تقريب 30 يوم).
+  static String _formatAgePretty(num monthsRaw) {
+    if (monthsRaw.isNaN || monthsRaw.isInfinite) return '-';
+
+    // أقل من شهر: إلى أيام
+    if (monthsRaw > 0 && monthsRaw < 1) {
+      final days = (monthsRaw * 30).round(); // 0.5 => 15 d
+      return '$days d';
+    }
+
+    // من شهر فأكثر: yr/mo
+    final intMonths = monthsRaw.floor();
+    final y = intMonths ~/ 12;
+    final m = intMonths % 12;
+
     if (y > 0 && m == 0) return '$y yr';
-    if (y > 0 && m > 0) return '$y yr $m mo';
+    if (y > 0 && m > 0)  return '$y yr $m mo';
     return '$m mo';
   }
 
@@ -162,6 +210,7 @@ class PetDetailsPage extends StatelessWidget {
   }
 }
 
+// ---------- Info Pill ----------
 class _InfoPill extends StatelessWidget {
   final String title;
   final String value;
@@ -169,42 +218,57 @@ class _InfoPill extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-      decoration: BoxDecoration(
-        color: kLightBlue,
-        borderRadius: BorderRadius.circular(16),
+    // حدّ أعلى للعرض عشان النص الطويل يلف بدل ما يقطع
+    final maxPillWidth = MediaQuery.of(context).size.width * 0.42;
+
+    return ConstrainedBox(
+      constraints: BoxConstraints(
+        minWidth: 88,
+        maxWidth: maxPillWidth.clamp(120.0, 220.0),
       ),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.center, // سنتر
-        children: [
-          Text(
-            title,
-            textAlign: TextAlign.center,
-            style: const TextStyle(
-              color: kBlue,
-              fontWeight: FontWeight.w700,
-              fontSize: 12,
-              letterSpacing: .2,
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+        decoration: BoxDecoration(
+          color: kLightBlue,
+          borderRadius: BorderRadius.circular(16),
+        ),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.center,
+          children: [
+            Text(
+              title,
+              textAlign: TextAlign.center,
+              softWrap: true,
+              style: const TextStyle(
+                color: kBlue,
+                fontWeight: FontWeight.w700,
+                fontSize: 12,
+                letterSpacing: .2,
+              ),
             ),
-          ),
-          const SizedBox(height: 6),
-          Text(
-            value,
-            textAlign: TextAlign.center,
-            style: const TextStyle(
-              color: kNavy,
-              fontWeight: FontWeight.w800,
-              fontSize: 16,
+            const SizedBox(height: 6),
+            Text(
+              value,
+              textAlign: TextAlign.center,
+              softWrap: true,
+              maxLines: 5,                  // يسمح بعرض أطول
+              overflow: TextOverflow.visible,
+              style: const TextStyle(
+                color: kNavy,
+                fontWeight: FontWeight.w800,
+                fontSize: 16,
+                height: 1.2,
+              ),
             ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }
 }
 
+// ---------- Photo Box ----------
 class _PetPhotoBox extends StatelessWidget {
   final double size;
   final String? imageUrl;

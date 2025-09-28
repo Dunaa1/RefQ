@@ -74,7 +74,7 @@ class Pet {
     String? species,
     String? breed,
     String? gender,
-    int? age,
+    double? age,
     double? weight,
     String? medicalInfo,
     String? imageUrl,
