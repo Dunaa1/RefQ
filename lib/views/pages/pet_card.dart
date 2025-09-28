@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:refq_app/views/pages/pet.dart';
 
-
 const _kNavy    = Color(0xFF0C1B4D);
 const kBabyBlue = Color(0xFFC2EBFF);
 
@@ -42,8 +41,9 @@ class PetCard extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-
-            Expanded(
+            // صورة
+            Flexible(
+              fit: FlexFit.tight,
               child: ClipRRect(
                 borderRadius: const BorderRadius.vertical(top: Radius.circular(18)),
                 child: hasImage
@@ -59,49 +59,40 @@ class PetCard extends StatelessWidget {
               ),
             ),
 
-
             Container(height: 2, color: kBabyBlue),
 
-
-            Container(
-              height: 60,
-              padding: const EdgeInsets.fromLTRB(8, 6, 8, 8),
-              color: Colors.white,
+            // النصوص + chips
+            Padding(
+              padding: const EdgeInsets.fromLTRB(10, 8, 10, 10),
               child: Column(
-                mainAxisAlignment: MainAxisAlignment.center,
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.center,
                 children: [
                   // الاسم
-                  FittedBox(
-                    fit: BoxFit.scaleDown,
-                    child: Text(
-                      pet.name,
-                      textAlign: TextAlign.center,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
-                        fontWeight: FontWeight.w800,
-                        fontSize: 13,
-                        color: _kNavy,
-                        height: 1.1,
-                      ),
+                  Text(
+                    pet.name,
+                    textAlign: TextAlign.center,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                      fontWeight: FontWeight.w800,
+                      fontSize: 15,
+                      color: _kNavy,
+                      height: 1.2,
                     ),
                   ),
 
                   const SizedBox(height: 8),
 
-
-                  FittedBox(
-                    fit: BoxFit.scaleDown,
-                    child: Wrap(
-                      alignment: WrapAlignment.center,
-                      spacing: 6,
-                      runSpacing: 4,
-                      children: [
-                        _Chip(text: pet.breed),
-                        _Chip(text: _prettyAge(pet.age)),
-                        _Chip(text: pet.gender),
-                      ],
-                    ),
+                  // ✅ chips للـspecies والعمر
+                  Wrap(
+                    alignment: WrapAlignment.center,
+                    spacing: 8,
+                    runSpacing: 6,
+                    children: [
+                      _InfoChip(text: _titleCase(pet.species)),   // species
+                      _InfoChip(text: _prettyAge(pet.age)),       // age
+                    ],
                   ),
                 ],
               ),
@@ -119,6 +110,11 @@ class PetCard extends StatelessWidget {
     return '$m mo';
   }
 
+  static String _titleCase(String s) {
+    if (s.isEmpty) return s;
+    return s[0].toUpperCase() + s.substring(1).toLowerCase();
+  }
+
   Widget _placeholder() {
     return Container(
       color: Colors.white,
@@ -128,51 +124,31 @@ class PetCard extends StatelessWidget {
   }
 }
 
-class _Chip extends StatelessWidget {
+class _InfoChip extends StatelessWidget {
   final String text;
-  const _Chip({required this.text});
+  const _InfoChip({required this.text});
 
   @override
   Widget build(BuildContext context) {
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
       decoration: BoxDecoration(
         color: kBabyBlue,
         borderRadius: BorderRadius.circular(999),
-        border: Border.all(color: _kNavy.withAlpha(38), width: 1),
+        border: Border.all(color: _kNavy.withAlpha(38), width: 1.2),
       ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        mainAxisAlignment: MainAxisAlignment.center,
-        crossAxisAlignment: CrossAxisAlignment.center,
-        children: [
-
-          Container(
-            width: 6,
-            height: 6,
-            decoration: const BoxDecoration(color: kBabyBlue, shape: BoxShape.circle),
-          ),
-          const SizedBox(width: 6),
-
-
-          Text(
-            text,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            textAlign: TextAlign.center,
-            style: const TextStyle(
-              fontSize: 10,
-              fontWeight: FontWeight.w700,
-              color: _kNavy,
-              height: 1.0,
-            ),
-          ),
-
-
-          const SizedBox(width: 12),
-        ],
+      child: Text(
+        text,
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+        textAlign: TextAlign.center,
+        style: const TextStyle(
+          fontSize: 12,
+          fontWeight: FontWeight.w700,
+          color: _kNavy,
+          height: 1.2,
+        ),
       ),
     );
   }
 }
-
