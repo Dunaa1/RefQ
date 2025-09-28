@@ -393,7 +393,7 @@ class _RegisterPageState extends State<RegisterPage>
                                         });
                                       },
                                     ),
-                                    _buildRoleCheckbox(
+                                    _buildRoleCheckbox( //hh
                                       title: "Pet Sitter",
                                       description: "I want to board pets",
                                       value: _isPetSitter,
