@@ -12,7 +12,7 @@ const kNavy      = Color(0xFF0C1B4D);
 
 class EditPetDetailsPage extends StatelessWidget {
   final Pet pet;
-  final String? currentUserId; // اختياري: لحذف من بروفايل المستخدم أيضاً
+  final String? currentUserId;
 
   const EditPetDetailsPage({
     super.key,
@@ -33,7 +33,6 @@ class EditPetDetailsPage extends StatelessWidget {
 class EditPetController extends ChangeNotifier {
   Pet pet;
   bool isEditing = false;
-
   final String? currentUserId;
 
   List<String> speciesList = [];
@@ -50,6 +49,9 @@ class EditPetController extends ChangeNotifier {
 
   File? pickedImage;
 
+  // Errors for inline validation
+  Map<String, String?> errors = {};
+
   EditPetController(this.pet, {this.currentUserId}) {
     _init();
   }
@@ -57,14 +59,14 @@ class EditPetController extends ChangeNotifier {
   void _init() async {
     nameController.text    = pet.name;
     breedController.text   = pet.breed;
-    ageController.text     = (pet.age ~/ 12).toString(); // سنوات
+    ageController.text     = pet.age.toString();
     weightController.text  = pet.weight.toString();
     medicalController.text = pet.medicalInfo;
 
     selectedSpecies = pet.species;
     selectedGender  = pet.gender;
 
-    // جلب الأنواع من مجموعة pets (بدّلها إذا عندك كوليكشن مخصص للأنواع)
+    // Load species dynamically
     final snapshot = await FirebaseFirestore.instance.collection('pets').get();
     final speciesSet = <String>{};
     for (var doc in snapshot.docs) {
@@ -91,7 +93,69 @@ class EditPetController extends ChangeNotifier {
     }
   }
 
+  // ---------------- Validation Methods ----------------
+  void updateName(String value) {
+    nameController.text = value;
+    if (value.trim().isEmpty) {
+      errors['name'] = 'Name is required';
+    } else {
+      errors['name'] = null;
+    }
+    notifyListeners();
+  }
+
+  void updateAge(String value) {
+    ageController.text = value;
+    final age = double.tryParse(value);
+    if (value.trim().isEmpty) {
+      errors['age'] = 'Age is required';
+    } else if (age == null || age < 0) {
+      errors['age'] = 'Enter a valid non-negative number';
+    } else {
+      errors['age'] = null;
+    }
+    notifyListeners();
+  }
+
+  void updateWeight(String value) {
+    weightController.text = value;
+    final w = double.tryParse(value);
+    if (value.trim().isEmpty) {
+      errors['weight'] = 'Weight is required';
+    } else if (w == null || w <= 0) {
+      errors['weight'] = 'Enter a valid positive number';
+    } else {
+      errors['weight'] = null;
+    }
+    notifyListeners();
+  }
+
+  void updateBreed(String value) {
+    breedController.text = value;
+    // Optional field, no required validation
+    errors['breed'] = null;
+    notifyListeners();
+  }
+
+  void updateMedical(String value) {
+    medicalController.text = value;
+    errors['medical'] = null; // optional
+    notifyListeners();
+  }
+
+  bool get isValid {
+    return (errors.values.where((e) => e != null).isEmpty) &&
+        nameController.text.trim().isNotEmpty &&
+        selectedSpecies != null &&
+        selectedGender != null &&
+        ageController.text.trim().isNotEmpty &&
+        weightController.text.trim().isNotEmpty;
+  }
+
+  // ---------------- Save Method ----------------
   Future<void> save() async {
+    if (!isValid) return;
+
     String? imageUrl = pet.imageUrl;
     if (pickedImage != null) {
       final fileName = 'pets/${pet.id}_${DateTime.now().millisecondsSinceEpoch}.jpg';
@@ -103,12 +167,10 @@ class EditPetController extends ChangeNotifier {
     pet = pet.copyWith(
       name:        nameController.text.trim(),
       breed:       breedController.text.trim(),
-      species:     (selectedSpecies ?? pet.species).trim(),
-      gender:      (selectedGender ?? pet.gender).trim(),
-      age:         int.tryParse(ageController.text) != null
-          ? int.parse(ageController.text) * 12
-          : pet.age, // بالأشهر
-      weight:      double.tryParse(weightController.text) ?? pet.weight,
+      species:     selectedSpecies!.trim(),
+      gender:      selectedGender!.trim(),
+      age:         double.parse(ageController.text.trim()),
+      weight:      double.parse(weightController.text.trim()),
       medicalInfo: medicalController.text.trim(),
       imageUrl:    imageUrl?.trim(),
     );
@@ -144,7 +206,6 @@ class _EditPetView extends StatelessWidget {
       body: SafeArea(
         child: Stack(
           children: [
-            // ⬅️ Back Arrow - same style as PetDetailsPage (transparent)
             Positioned(
               top: 12,
               left: 4,
@@ -153,8 +214,6 @@ class _EditPetView extends StatelessWidget {
                 onPressed: () => Navigator.pop(context),
               ),
             ),
-
-            // الصورة
             Align(
               alignment: const Alignment(0, -0.62),
               child: GestureDetector(
@@ -163,12 +222,9 @@ class _EditPetView extends StatelessWidget {
                   size: photoSize,
                   imageUrl: c.pet.imageUrl,
                   localImage: c.pickedImage,
-                  alignment: Alignment.topCenter,
                 ),
               ),
             ),
-
-            // الورقة السفلية
             Positioned.fill(
               top: sheetTop,
               child: Container(
@@ -182,18 +238,14 @@ class _EditPetView extends StatelessWidget {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.center,
                       children: [
-                        // ========= الحذف يسار — الاسم بالنص — التعديل يمين =========
                         Row(
                           mainAxisAlignment: MainAxisAlignment.spaceBetween,
                           children: [
-                            // حذف (يسار)
                             IconButton(
                               icon: const Icon(Icons.delete_outline, color: Colors.redAccent),
                               tooltip: 'Remove pet',
                               onPressed: () => _confirmAndDelete(context, c),
                             ),
-
-                            // الاسم في الوسط
                             Expanded(
                               child: Text(
                                 c.pet.name,
@@ -205,16 +257,21 @@ class _EditPetView extends StatelessWidget {
                                 ),
                               ),
                             ),
-
-                            // تعديل/حفظ (يمين)
                             IconButton(
                               icon: Icon(
                                 c.isEditing ? Icons.check : Icons.edit,
                                 color: kBlue,
                               ),
-                              onPressed: () {
+                              onPressed: () async {
                                 if (c.isEditing) {
-                                  c.save();
+                                  // live validation before save
+                                  c.updateName(c.nameController.text);
+                                  c.updateAge(c.ageController.text);
+                                  c.updateWeight(c.weightController.text);
+
+                                  if (!c.isValid) return;
+
+                                  await c.save();
                                 } else {
                                   c.toggleEdit();
                                 }
@@ -222,21 +279,27 @@ class _EditPetView extends StatelessWidget {
                             ),
                           ],
                         ),
-
                         const SizedBox(height: 18),
-
                         c.isEditing
                             ? Column(
                           children: [
-                            TextField(
+                            TextFormField(
                               controller: c.nameController,
-                              decoration: const InputDecoration(labelText: 'Name'),
+                              decoration: InputDecoration(
+                                labelText: 'Name',
+                                errorText: c.errors['name'],
+                              ),
+                              onChanged: c.updateName,
                             ),
                             const SizedBox(height: 12),
-                            TextField(
+                            TextFormField(
                               controller: c.ageController,
-                              keyboardType: TextInputType.number,
-                              decoration: const InputDecoration(labelText: 'Age (years)'),
+                              keyboardType: TextInputType.numberWithOptions(decimal: true),
+                              decoration: InputDecoration(
+                                labelText: 'Age (months)',
+                                errorText: c.errors['age'],
+                              ),
+                              onChanged: c.updateAge,
                             ),
                             const SizedBox(height: 12),
                             c.loadingSpecies
@@ -249,13 +312,28 @@ class _EditPetView extends StatelessWidget {
                                 child: Text(s),
                               ))
                                   .toList(),
-                              onChanged: (v) => c.selectedSpecies = v,
-                              decoration: const InputDecoration(labelText: 'Species'),
+                              onChanged: (v) {
+                                c.selectedSpecies = v;
+                                if (v == null || v.isEmpty) {
+                                  c.errors['species'] = 'Species is required';
+                                } else {
+                                  c.errors['species'] = null;
+                                }
+                                c.notifyListeners();
+                              },
+                              decoration: InputDecoration(
+                                labelText: 'Species',
+                                errorText: c.errors['species'],
+                              ),
                             ),
                             const SizedBox(height: 12),
-                            TextField(
+                            TextFormField(
                               controller: c.breedController,
-                              decoration: const InputDecoration(labelText: 'Breed'),
+                              decoration: InputDecoration(
+                                labelText: 'Breed',
+                                errorText: c.errors['breed'],
+                              ),
+                              onChanged: c.updateBreed,
                             ),
                             const SizedBox(height: 12),
                             DropdownButtonFormField<String>(
@@ -266,20 +344,39 @@ class _EditPetView extends StatelessWidget {
                                 child: Text(g),
                               ))
                                   .toList(),
-                              onChanged: (v) => c.selectedGender = v,
-                              decoration: const InputDecoration(labelText: 'Gender'),
+                              onChanged: (v) {
+                                c.selectedGender = v;
+                                if (v == null || v.isEmpty) {
+                                  c.errors['gender'] = 'Gender is required';
+                                } else {
+                                  c.errors['gender'] = null;
+                                }
+                                c.notifyListeners();
+                              },
+                              decoration: InputDecoration(
+                                labelText: 'Gender',
+                                errorText: c.errors['gender'],
+                              ),
                             ),
                             const SizedBox(height: 12),
-                            TextField(
+                            TextFormField(
                               controller: c.weightController,
-                              keyboardType: TextInputType.number,
-                              decoration: const InputDecoration(labelText: 'Weight (kg)'),
+                              keyboardType: TextInputType.numberWithOptions(decimal: true),
+                              decoration: InputDecoration(
+                                labelText: 'Weight (kg)',
+                                errorText: c.errors['weight'],
+                              ),
+                              onChanged: c.updateWeight,
                             ),
                             const SizedBox(height: 12),
-                            TextField(
+                            TextFormField(
                               controller: c.medicalController,
                               maxLines: 4,
-                              decoration: const InputDecoration(labelText: 'Medical Info'),
+                              decoration: InputDecoration(
+                                labelText: 'Medical Info',
+                                errorText: c.errors['medical'],
+                              ),
+                              onChanged: c.updateMedical,
                             ),
                           ],
                         )
@@ -288,7 +385,7 @@ class _EditPetView extends StatelessWidget {
                           spacing: 12,
                           runSpacing: 12,
                           children: [
-                            _InfoPill(title: 'Age', value: _formatAgePretty(c.pet.age)),
+                            _InfoPill(title: 'Age', value: '${c.pet.age} mo'),
                             _InfoPill(title: 'Gender', value: c.pet.gender),
                             _InfoPill(title: 'Weight', value: '${c.pet.weight}kg'),
                             _InfoPill(title: 'Species', value: c.pet.species),
@@ -298,9 +395,7 @@ class _EditPetView extends StatelessWidget {
                             ),
                           ],
                         ),
-
                         const SizedBox(height: 22),
-
                         if (!c.isEditing && c.pet.medicalInfo.isNotEmpty)
                           Text(
                             c.pet.medicalInfo,
@@ -317,13 +412,6 @@ class _EditPetView extends StatelessWidget {
         ),
       ),
     );
-  }
-
-  static String _formatAgePretty(int months) {
-    final y = months ~/ 12, m = months % 12;
-    if (y > 0 && m == 0) return '$y yr';
-    if (y > 0 && m > 0) return '$y yr $m mo';
-    return '$m mo';
   }
 
   Future<void> _confirmAndDelete(BuildContext context, EditPetController c) async {
@@ -346,7 +434,6 @@ class _EditPetView extends StatelessWidget {
 
     if (yes != true) return;
 
-    // progress
     showDialog(
       context: context,
       barrierDismissible: false,
@@ -354,7 +441,6 @@ class _EditPetView extends StatelessWidget {
     );
 
     try {
-      // حذف الصورة من التخزين (لو نقدر نستنتج المرجع)
       final raw = c.pet.imageUrl?.trim();
       if (raw != null && raw.isNotEmpty) {
         try {
@@ -363,10 +449,9 @@ class _EditPetView extends StatelessWidget {
           } else {
             await FirebaseStorage.instance.ref(raw).delete();
           }
-        } catch (_) {/* تجاهل فشل حذف الصورة */}
+        } catch (_) {}
       }
 
-      // حذف من بروفايل المستخدم (اختياري)
       final uid = c.currentUserId;
       if (uid != null && uid.isNotEmpty) {
         try {
@@ -376,19 +461,17 @@ class _EditPetView extends StatelessWidget {
               .collection('pets')
               .doc(c.pet.id)
               .delete();
-        } catch (_) {/* قد لا يوجد، تجاهل */}
+        } catch (_) {}
       }
 
-      // حذف المستند الرئيسي
       await FirebaseFirestore.instance.collection('pets').doc(c.pet.id).delete();
 
-      // اغلق progress وارجع بنتيجة true -> الصفحة السابقة تحدّث فوراً
       if (context.mounted) {
-        Navigator.pop(context);        // close progress
-        Navigator.pop(context, true);  // close details -> result true
+        Navigator.pop(context);
+        Navigator.pop(context, true);
       }
     } catch (e) {
-      if (context.mounted) Navigator.pop(context); // اغلق progress
+      if (context.mounted) Navigator.pop(context);
       if (context.mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(content: Text('Failed to remove pet: $e')),

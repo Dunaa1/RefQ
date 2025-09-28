@@ -41,7 +41,7 @@ class PetCard extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            // صورة
+            // الصورة
             Flexible(
               fit: FlexFit.tight,
               child: ClipRRect(
@@ -59,6 +59,7 @@ class PetCard extends StatelessWidget {
               ),
             ),
 
+            // فاصل
             Container(height: 2, color: kBabyBlue),
 
             // النصوص + chips
@@ -81,17 +82,16 @@ class PetCard extends StatelessWidget {
                       height: 1.2,
                     ),
                   ),
-
                   const SizedBox(height: 8),
 
-                  // ✅ chips للـspecies والعمر
+                  // chips: النوع + العمر
                   Wrap(
                     alignment: WrapAlignment.center,
                     spacing: 8,
                     runSpacing: 6,
                     children: [
-                      _InfoChip(text: _titleCase(pet.species)),   // species
-                      _InfoChip(text: _prettyAge(pet.age)),       // age
+                      _InfoChip(text: _titleCase(pet.species)),
+                      _InfoChip(text: _prettyAge(pet.age)), // age: double
                     ],
                   ),
                 ],
@@ -103,10 +103,26 @@ class PetCard extends StatelessWidget {
     );
   }
 
-  static String _prettyAge(int months) {
-    final y = months ~/ 12, m = months % 12;
+  /// تنسيق العمر:
+  /// < 1 شهر  => أيام (0.5 => 15 d)
+  /// >= 1 شهر => yr/mo
+  static String _prettyAge(double months) {
+    if (months.isNaN || months.isInfinite) return '-';
+
+    // أقل من شهر: أيام (تقريب 30 يوم = شهر)
+    if (months < 1) {
+      final clamped = months < 0 ? 0.0 : months;
+      final days = (clamped * 30).round();
+      return '$days d';
+    }
+
+    // شهر فأكثر
+    final intMonths = months.floor();
+    final y = intMonths ~/ 12;
+    final m = intMonths % 12;
+
     if (y > 0 && m == 0) return '$y yr';
-    if (y > 0) return '$y yr $m mo';
+    if (y > 0 && m > 0)  return '$y yr $m mo';
     return '$m mo';
   }
 
