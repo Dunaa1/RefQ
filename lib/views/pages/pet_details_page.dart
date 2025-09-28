@@ -15,7 +15,7 @@ class PetDetailsPage extends StatelessWidget {
     final gender     = _orDash(pet.gender);
     final species    = _orDash(pet.species);
     final breed      = _orDash(pet.breed);
-    final weightText = _numOrDash(pet.weight, suffix: 'kg'); // يدعم null
+    final weightText = _numOrDash(pet.weight, suffix: 'kg');
 
     return Scaffold(
       backgroundColor: kLightBlue,
@@ -28,7 +28,6 @@ class PetDetailsPage extends StatelessWidget {
 
             return Stack(
               children: [
-                // ⬅️ Back Arrow
                 Positioned(
                   top: 12,
                   left: 4,
@@ -38,7 +37,6 @@ class PetDetailsPage extends StatelessWidget {
                   ),
                 ),
 
-                // صورة الحيوان
                 Align(
                   alignment: const Alignment(0, -0.62),
                   child: _PetPhotoBox(
@@ -48,7 +46,6 @@ class PetDetailsPage extends StatelessWidget {
                   ),
                 ),
 
-                // الشيت
                 Positioned.fill(
                   top: sheetTop,
                   child: Container(
@@ -56,7 +53,7 @@ class PetDetailsPage extends StatelessWidget {
                       color: Colors.white,
                       borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
                     ),
-                    padding: const EdgeInsets.fromLTRB(20, 22, 20, 24),
+                    padding: const EdgeInsets.fromLTRB(20, 12, 20, 24), // ⬅️ قللنا العلوي
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.center,
                       children: [
@@ -69,12 +66,12 @@ class PetDetailsPage extends StatelessWidget {
                             color: kNavy,
                           ),
                         ),
-                        const SizedBox(height: 18),
+                        const SizedBox(height: 6), // ⬅️ بدل 18
 
                         Wrap(
                           alignment: WrapAlignment.center,
-                          spacing: 12,
-                          runSpacing: 12,
+                          spacing: 8,   // ⬅️ بدل 12
+                          runSpacing: 8, // ⬅️ بدل 12
                           children: [
                             _InfoPill(title: 'Age',     value: ageLabel),
                             _InfoPill(title: 'Gender',  value: gender),
@@ -84,9 +81,8 @@ class PetDetailsPage extends StatelessWidget {
                           ],
                         ),
 
-                        const SizedBox(height: 22),
+                        const SizedBox(height: 18),
 
-                        // وصف/معلومة طبية
                         if (_notEmpty(pet.medicalInfo))
                           Expanded(
                             child: SingleChildScrollView(
@@ -94,7 +90,11 @@ class PetDetailsPage extends StatelessWidget {
                               child: Text(
                                 pet.medicalInfo,
                                 textAlign: TextAlign.center,
-                                style: const TextStyle(fontSize: 16, height: 1.5),
+                                style: const TextStyle(
+                                  fontSize: 16,
+                                  height: 1.5,
+                                  color: kNavy,
+                                ),
                               ),
                             ),
                           )
@@ -105,7 +105,6 @@ class PetDetailsPage extends StatelessWidget {
                   ),
                 ),
 
-                // زر Adopt Me
                 Positioned(
                   left: 20,
                   right: 20,
@@ -151,22 +150,18 @@ class PetDetailsPage extends StatelessWidget {
 
   static bool _notEmpty(String? s) => s != null && s.trim().isNotEmpty;
 
-  /// يعيد "-" إذا كانت القيمة null أو فاضية
   static String _orDash(String? v) {
     if (v == null) return '-';
     final t = v.trim();
-    return t.isEmpty ? '--' : t;
+    return t.isEmpty ? '-' : t;
   }
 
-  /// يعيد "-" لو الرقم null، وإلا يعيده مع لاحقة (مثل kg)
   static String _numOrDash(num? v, {String? suffix}) {
     if (v == null) return '-';
-    final s = suffix == null ? '$v' : '$v$suffix';
-    return s;
+    return suffix == null ? '$v' : '$v$suffix';
   }
 }
 
-// شريحة معلومات
 class _InfoPill extends StatelessWidget {
   final String title;
   final String value;
@@ -182,11 +177,11 @@ class _InfoPill extends StatelessWidget {
       ),
       child: Column(
         mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.center, // ✅ المحاذاة للسنتر
+        crossAxisAlignment: CrossAxisAlignment.center, // سنتر
         children: [
           Text(
             title,
-            textAlign: TextAlign.center, // ✅ سنتر
+            textAlign: TextAlign.center,
             style: const TextStyle(
               color: kBlue,
               fontWeight: FontWeight.w700,
@@ -197,7 +192,7 @@ class _InfoPill extends StatelessWidget {
           const SizedBox(height: 6),
           Text(
             value,
-            textAlign: TextAlign.center, // ✅ سنتر
+            textAlign: TextAlign.center,
             style: const TextStyle(
               color: kNavy,
               fontWeight: FontWeight.w800,
