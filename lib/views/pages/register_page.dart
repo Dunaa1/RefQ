@@ -23,6 +23,8 @@ class _RegisterPageState extends State<RegisterPage>
 
   final GlobalKey<FormState> _formKey = GlobalKey<FormState>();
   bool isLoading = false;
+  bool _isVolunteer = false;
+  bool _isPetSitter = false;
 
   late AnimationController _controller;
   late Animation<double> _float1;
@@ -170,10 +172,12 @@ class _RegisterPageState extends State<RegisterPage>
       // Update display name
       await authService.value.updateUsername(username: name);
 
-      // Create Firestore user doc
+      // Create Firestore user doc with role information
       await FirebaseFirestore.instance.collection('users').doc(uid).set({
         'name': name,
         'email': email,
+        'is_volunteer': _isVolunteer,
+        'is_pet_sitter': _isPetSitter,
         'createdAt': FieldValue.serverTimestamp(),
       }, SetOptions(merge: true));
 
@@ -191,6 +195,57 @@ class _RegisterPageState extends State<RegisterPage>
     } finally {
       if (mounted) setState(() => isLoading = false);
     }
+  }
+
+  Widget _buildRoleCheckbox({
+    required String title,
+    required String description,
+    required bool value,
+    required ValueChanged<bool?> onChanged,
+  }) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 4),
+      child: Row(
+        children: [
+          Transform.scale(
+            scale: 0.6,
+            child: Checkbox(
+              value: value,
+              onChanged: onChanged,
+              activeColor: const Color(0xFF429FF2),
+              materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(2),
+              ),
+            ),
+          ),
+          const SizedBox(width: 2),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  title,
+                  style: const TextStyle(
+                    fontSize: 14,
+                    fontWeight: FontWeight.w600,
+                    color: Color(0xFF064273),
+                  ),
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  description,
+                  style: TextStyle(
+                    fontSize: 11,
+                    color: const Color(0xFF064273).withOpacity(0.7),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
   }
 
   @override
@@ -413,14 +468,48 @@ class _RegisterPageState extends State<RegisterPage>
                                       ),
                                     ),
 
-                                    // Password requirements hint
-                                    const SizedBox(height: 12),
-                                    Container(
-                                      padding: const EdgeInsets.symmetric(horizontal: 16),
+                                    const SizedBox(height: 24),
 
+                                    // Role selection section
+                                    const Align(
+                                      alignment: Alignment.centerLeft,
+                                      child: Text(
+                                        "Select your roles (optional):",
+                                        style: TextStyle(
+                                          fontSize: 14,
+                                          fontWeight: FontWeight.w600,
+                                          color: Color(0xFF064273),
+                                        ),
+                                      ),
                                     ),
 
-                                    const SizedBox(height: 28),
+                                    const SizedBox(height: 8),
+
+                                    // Volunteer checkbox
+                                    _buildRoleCheckbox(
+                                      title: "Volunteer",
+                                      description: "Help injured pets in need",
+                                      value: _isVolunteer,
+                                      onChanged: (value) {
+                                        setState(() {
+                                          _isVolunteer = value ?? false;
+                                        });
+                                      },
+                                    ),
+
+                                    // Pet Sitter checkbox
+                                    _buildRoleCheckbox(
+                                      title: "Pet Sitter",
+                                      description: "I want to board pets",
+                                      value: _isPetSitter,
+                                      onChanged: (value) {
+                                        setState(() {
+                                          _isPetSitter = value ?? false;
+                                        });
+                                      },
+                                    ),
+
+                                    const SizedBox(height: 16),
 
                                     // Register button - same style as welcome page buttons
                                     SizedBox(
@@ -486,6 +575,7 @@ class _RegisterPageState extends State<RegisterPage>
                                 // Bottom section with login link
                                 Column(
                                   children: [
+                                    const SizedBox(height: 20),
                                     Row(
                                       mainAxisAlignment: MainAxisAlignment.center,
                                       children: [
