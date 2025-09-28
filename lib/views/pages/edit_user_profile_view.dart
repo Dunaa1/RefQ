@@ -18,6 +18,7 @@ class EditProfilePage extends StatefulWidget {
 class _EditProfilePageState extends State<EditProfilePage> {
   late TextEditingController _nameController;
   File? _pickedImageFile;
+  bool _removeProfileImage = false;
   bool _isSaving = false;
   bool _isVolunteer = false;
   bool _isPetSitter = false;
@@ -28,7 +29,7 @@ class _EditProfilePageState extends State<EditProfilePage> {
     super.initState();
     final user = context.read<UserProfileController>().currentUser;
     _nameController = TextEditingController(text: user?.name ?? "");
-    _pickedImageFile = null; // Load existing
+    _pickedImageFile = null;
     _isVolunteer = user?.isVolunteer ?? false;
     _isPetSitter = user?.isPetSitter ?? false;
   }
@@ -47,14 +48,15 @@ class _EditProfilePageState extends State<EditProfilePage> {
     if (picked != null) {
       setState(() {
         _pickedImageFile = File(picked.path);
+        _removeProfileImage = false; // ألغينا حذف الصورة إذا اختار وحدة جديدة
       });
     }
   }
 
-
   void _removeImage() {
     setState(() {
-      _pickedImageFile  = null; // Remove image
+      _pickedImageFile = null;
+      _removeProfileImage = true; // المستخدم حذف الصورة
     });
   }
 
@@ -68,12 +70,17 @@ class _EditProfilePageState extends State<EditProfilePage> {
     try {
       String? photoUrl = controller.currentUser?.photoUrl;
 
-      // إذا المستخدم اختار صورة جديدة، نرفعها
+      // ✅ إذا المستخدم اختار صورة جديدة، نرفعها
       if (_pickedImageFile != null) {
         photoUrl = await controller.uploadProfilePicture(userId, _pickedImageFile!);
       }
 
-      // تحديث الاسم والرابط في Firestore
+      // ✅ إذا حذف الصورة
+      if (_removeProfileImage) {
+        photoUrl = "";
+      }
+
+      // ✅ نحدث البيانات في Firestore
       await controller.updateUser(userId, {
         "name": _nameController.text,
         "profile_photo": photoUrl ?? "",
@@ -81,9 +88,7 @@ class _EditProfilePageState extends State<EditProfilePage> {
         "is_pet_sitter": _isPetSitter,
       });
 
-      if (mounted) {
-        Navigator.pop(context, true);
-      }
+      if (mounted) Navigator.pop(context, true);
     } catch (e) {
       debugPrint("Error saving changes: $e");
       ScaffoldMessenger.of(context).showSnackBar(
@@ -97,10 +102,15 @@ class _EditProfilePageState extends State<EditProfilePage> {
     }
   }
 
-
   Widget _buildProfileImage() {
     final user = context.read<UserProfileController>().currentUser;
 
+    // ✅ إذا المستخدم حذف الصورة أو اختار يحذفها
+    if (_removeProfileImage) {
+      return const Icon(Icons.person, size: 80, color: Colors.black);
+    }
+
+    // ✅ إذا المستخدم اختار صورة جديدة
     if (_pickedImageFile != null) {
       return ClipOval(
         child: Image.file(
@@ -110,7 +120,10 @@ class _EditProfilePageState extends State<EditProfilePage> {
           height: 140,
         ),
       );
-    } else if (user?.photoUrl != null && user!.photoUrl!.isNotEmpty) {
+    }
+
+    // ✅ إذا عنده صورة محفوظة من قبل
+    if (user?.photoUrl != null && user!.photoUrl!.isNotEmpty) {
       return ClipOval(
         child: Image.network(
           user.photoUrl!,
@@ -119,11 +132,11 @@ class _EditProfilePageState extends State<EditProfilePage> {
           height: 140,
         ),
       );
-    } else {
-      return const Icon(Icons.person, size: 80, color: Colors.black);
     }
-  }
 
+    // ✅ الافتراضية
+    return const Icon(Icons.person, size: 80, color: Colors.black);
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -154,7 +167,7 @@ class _EditProfilePageState extends State<EditProfilePage> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        // 🔹 سهم الرجوع أعلى يسار الصفحة
+        // 🔹 سهم الرجوع
         Padding(
           padding: const EdgeInsets.only(top: 16, left: 8),
           child: IconButton(
@@ -170,17 +183,14 @@ class _EditProfilePageState extends State<EditProfilePage> {
           child: Stack(
             alignment: Alignment.bottomRight,
             children: [
-              GestureDetector(
-                onTap: _pickImage,
-                child: Container(
-                  width: 140,
-                  height: 140,
-                  decoration: const BoxDecoration(
-                    shape: BoxShape.circle,
-                    color: Color(0xFFF6C12F),
-                  ),
-                  child: _buildProfileImage(),
+              Container(
+                width: 140,
+                height: 140,
+                decoration: const BoxDecoration(
+                  shape: BoxShape.circle,
+                  color: Color(0xFFF6C12F),
                 ),
+                child: _buildProfileImage(),
               ),
               Row(
                 mainAxisSize: MainAxisSize.min,
@@ -212,7 +222,6 @@ class _EditProfilePageState extends State<EditProfilePage> {
 
         const SizedBox(height: 48),
 
-        // 🔹 العنوان "Roles"
         const Align(
           alignment: Alignment.centerLeft,
           child: Text(
@@ -222,16 +231,10 @@ class _EditProfilePageState extends State<EditProfilePage> {
         ),
         const SizedBox(height: 12),
 
-        // 🔹 Volunteer role
         Row(
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
-            Row(
-              children: const [
-                SizedBox(width: 8),
-                Text('Volunteer', style: TextStyle(fontSize: 16)),
-              ],
-            ),
+            const Text('Volunteer', style: TextStyle(fontSize: 16)),
             Switch(
               value: _isVolunteer,
               onChanged: (val) => setState(() => _isVolunteer = val),
@@ -240,16 +243,10 @@ class _EditProfilePageState extends State<EditProfilePage> {
           ],
         ),
 
-        // 🔹 Pet Sitter role
         Row(
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
-            Row(
-              children: const [
-                SizedBox(width: 8),
-                Text('Pet Sitter', style: TextStyle(fontSize: 16)),
-              ],
-            ),
+            const Text('Pet Sitter', style: TextStyle(fontSize: 16)),
             Switch(
               value: _isPetSitter,
               onChanged: (val) => setState(() => _isPetSitter = val),
@@ -260,7 +257,6 @@ class _EditProfilePageState extends State<EditProfilePage> {
 
         const SizedBox(height: 32),
 
-        // 🔹 زر الحفظ
         Center(
           child: SizedBox(
             width: 160,
@@ -286,5 +282,4 @@ class _EditProfilePageState extends State<EditProfilePage> {
       ],
     );
   }
-
 }
