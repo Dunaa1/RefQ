@@ -144,7 +144,6 @@ class _ProfilePageState extends State<ProfilePage> {
                           style: TextStyle(fontSize: 16, color: Colors.grey),
                         ),
 
-                      // 🔥 Pets Grid now uses StreamBuilder (Firestore snapshots)
                       Row(
                         mainAxisAlignment: MainAxisAlignment.spaceBetween,
                         children: [
@@ -220,20 +219,87 @@ class _ProfilePageState extends State<ProfilePage> {
                                       top: -12,
                                       left: 0,
                                       right: 0,
-                                      child: ClipRRect(
-                                        borderRadius:
-                                        const BorderRadius.vertical(
-                                            top: Radius.circular(28)),
-                                        child: Container(
-                                          padding: const EdgeInsets.symmetric(
-                                              vertical: 6),
-                                          color: const Color(0xFF64ADEF),
-                                          alignment: Alignment.center,
-                                          child: const Text(
-                                            'For Adoption',
-                                            style: TextStyle(
-                                                color: Colors.white,
-                                                fontWeight: FontWeight.bold),
+                                      child: GestureDetector(
+                                        onTap: () async {
+                                          final confirm =
+                                          await showDialog<bool>(
+                                            context: context,
+                                            builder: (ctx) => AlertDialog(
+                                              title: const Text(
+                                                  "Remove from Adoption"),
+                                              content: const Text(
+                                                  "Are you sure you want to remove this pet from adoption?"),
+                                              actions: [
+                                                TextButton(
+                                                  onPressed: () =>
+                                                      Navigator.pop(
+                                                          ctx, false),
+                                                  child:
+                                                  const Text("Cancel"),
+                                                ),
+                                                ElevatedButton(
+                                                  onPressed: () =>
+                                                      Navigator.pop(
+                                                          ctx, true),
+                                                  style: ElevatedButton
+                                                      .styleFrom(
+                                                    backgroundColor:
+                                                    const Color(
+                                                        0xFF0C1B4D),
+                                                    foregroundColor:
+                                                    Colors.white,
+                                                  ),
+                                                  child: const Text(
+                                                      "Yes, Remove"),
+                                                ),
+                                              ],
+                                            ),
+                                          );
+
+                                          if (confirm == true) {
+                                            await FirebaseFirestore.instance
+                                                .collection('pets')
+                                                .doc(pet.id)
+                                                .update(
+                                                {'isForAdoption': false});
+                                          }
+                                        },
+                                        child: ClipRRect(
+                                          borderRadius:
+                                          const BorderRadius.vertical(
+                                              top: Radius.circular(28)),
+                                          child: Container(
+                                            width: double.infinity,
+                                            padding:
+                                            const EdgeInsets.symmetric(
+                                                vertical: 6),
+                                            color: const Color(0xFF64ADEF),
+                                            alignment: Alignment.center,
+                                            child: const Column(
+                                              mainAxisSize: MainAxisSize.min,
+                                              crossAxisAlignment:
+                                              CrossAxisAlignment.center,
+                                              children: [
+                                                Text(
+                                                  'For Adoption',
+                                                  textAlign: TextAlign.center,
+                                                  style: TextStyle(
+                                                    color: Colors.white,
+                                                    fontWeight: FontWeight.bold,
+                                                    fontSize: 14,
+                                                  ),
+                                                ),
+                                                Text(
+                                                  '(Tap to remove)',
+                                                  textAlign: TextAlign.center,
+                                                  style: TextStyle(
+                                                    color: Colors.white70,
+                                                    fontSize: 12,
+                                                    fontWeight: FontWeight.normal,
+                                                  ),
+                                                ),
+                                              ],
+                                            ),
                                           ),
                                         ),
                                       ),
