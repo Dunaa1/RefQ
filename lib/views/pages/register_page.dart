@@ -395,7 +395,7 @@ class _RegisterPageState extends State<RegisterPage>
                                     ),
                                     _buildRoleCheckbox(
                                       title: "Pet Sitter",
-                                      description: "When I want to board pets",
+                                      description: "I want to board pets",
                                       value: _isPetSitter,
                                       onChanged: (value) {
                                         setState(() {
