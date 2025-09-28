@@ -3,7 +3,6 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:refq_app/views/pages/register_page.dart';
 import 'package:refq_app/views/pages/services_page.dart';
-import '../../data/theme_colors.dart';
 
 class LoginPage extends StatefulWidget {
   const LoginPage({super.key});
@@ -197,47 +196,47 @@ class _LoginPageState extends State<LoginPage>
         ),
         child: Stack(
           children: [
-            // Floating paws - same as welcome and register page
             buildFloatingPaw(
                 top: 100, left: 40, animation: _float1, size: 30, opacity: 0.25),
             buildFloatingPaw(
-                top: 180, left: screenWidth - 70, animation: _float2, size: 35, opacity: 0.2),
+                top: 180,
+                left: screenWidth - 70,
+                animation: _float2,
+                size: 35,
+                opacity: 0.2),
             buildFloatingPaw(
                 top: 450, left: 30, animation: _float3, size: 28, opacity: 0.3),
             buildFloatingPaw(
-                top: 580, left: screenWidth - 80, animation: _float4, size: 32, opacity: 0.25),
+                top: 580,
+                left: screenWidth - 80,
+                animation: _float4,
+                size: 32,
+                opacity: 0.25),
             buildFloatingPaw(
                 top: 700, left: 60, animation: _float1, size: 25, opacity: 0.2),
 
-            // Main content
             SafeArea(
               child: LayoutBuilder(
                 builder: (context, constraints) {
                   return SingleChildScrollView(
                     child: ConstrainedBox(
-                      constraints: BoxConstraints(
-                        minHeight: constraints.maxHeight,
-                      ),
+                      constraints: BoxConstraints(minHeight: constraints.maxHeight),
                       child: IntrinsicHeight(
                         child: Padding(
                           padding: const EdgeInsets.symmetric(horizontal: 24.0, vertical: 16.0),
                           child: Column(
                             mainAxisAlignment: MainAxisAlignment.spaceBetween,
                             children: [
-                              // Top section with logo and form
                               Column(
                                 children: [
                                   const SizedBox(height: 40),
 
-                                  // Logo - same size as register page
                                   Image.asset(
                                     "assets/images/logo.png",
                                     height: 120,
                                   ),
-
                                   const SizedBox(height: 16),
 
-                                  // Page title
                                   const Text(
                                     "Welcome Back",
                                     style: TextStyle(
@@ -247,7 +246,6 @@ class _LoginPageState extends State<LoginPage>
                                       color: Color(0xFF064273),
                                     ),
                                   ),
-
                                   const SizedBox(height: 8),
 
                                   const Text(
@@ -258,92 +256,122 @@ class _LoginPageState extends State<LoginPage>
                                       color: Color(0xFF064273),
                                     ),
                                   ),
-
                                   const SizedBox(height: 50),
 
                                   // Email field
-                                  Container(
-                                    decoration: BoxDecoration(
-                                      borderRadius: BorderRadius.circular(16),
-                                      color: Colors.white,
-                                      boxShadow: [
-                                        BoxShadow(
-                                          color: Colors.black.withOpacity(0.1),
-                                          blurRadius: 8,
-                                          offset: const Offset(0, 4),
+                                  Column(
+                                    crossAxisAlignment: CrossAxisAlignment.start,
+                                    children: [
+                                      const Padding(
+                                        padding: EdgeInsets.only(left: 4, bottom: 8),
+                                        child: Text(
+                                          "Email",
+                                          style: TextStyle(
+                                            fontSize: 14,
+                                            fontWeight: FontWeight.w600,
+                                            color: Color(0xFF064273),
+                                          ),
                                         ),
-                                      ],
-                                    ),
-                                    child: TextField(
-                                      controller: _emailController,
-                                      keyboardType: TextInputType.emailAddress,
-                                      style: const TextStyle(
-                                        fontSize: 16,
-                                        color: Color(0xFF064273),
                                       ),
-                                      decoration: InputDecoration(
-                                        hintText: "Enter your email",
-                                        hintStyle: TextStyle(
-                                          color: const Color(0xFF064273).withOpacity(0.6),
-                                        ),
-                                        border: OutlineInputBorder(
+                                      Container(
+                                        decoration: BoxDecoration(
                                           borderRadius: BorderRadius.circular(16),
-                                          borderSide: BorderSide.none,
+                                          color: Colors.white,
+                                          boxShadow: [
+                                            BoxShadow(
+                                              color: Colors.black.withOpacity(0.1),
+                                              blurRadius: 8,
+                                              offset: const Offset(0, 4),
+                                            ),
+                                          ],
                                         ),
-                                        filled: true,
-                                        fillColor: Colors.white,
-                                        contentPadding: const EdgeInsets.symmetric(
-                                          horizontal: 20,
-                                          vertical: 16,
+                                        child: TextFormField(
+                                          controller: _emailController,
+                                          keyboardType: TextInputType.emailAddress,
+                                          style: const TextStyle(
+                                            fontSize: 16,
+                                            color: Color(0xFF064273),
+                                          ),
+                                          decoration: InputDecoration(
+                                            hintText: "Enter your email",
+                                            hintStyle: TextStyle(
+                                              color: const Color(0xFF064273).withOpacity(0.6),
+                                            ),
+                                            border: OutlineInputBorder(
+                                              borderRadius: BorderRadius.circular(16),
+                                              borderSide: BorderSide.none,
+                                            ),
+                                            filled: true,
+                                            fillColor: Colors.white,
+                                            contentPadding: const EdgeInsets.symmetric(
+                                              horizontal: 16,
+                                              vertical: 12,
+                                            ),
+                                          ),
                                         ),
                                       ),
-                                    ),
+                                    ],
                                   ),
 
                                   const SizedBox(height: 20),
 
                                   // Password field
-                                  Container(
-                                    decoration: BoxDecoration(
-                                      borderRadius: BorderRadius.circular(16),
-                                      color: Colors.white,
-                                      boxShadow: [
-                                        BoxShadow(
-                                          color: Colors.black.withOpacity(0.1),
-                                          blurRadius: 8,
-                                          offset: const Offset(0, 4),
+                                  Column(
+                                    crossAxisAlignment: CrossAxisAlignment.start,
+                                    children: [
+                                      const Padding(
+                                        padding: EdgeInsets.only(left: 4, bottom: 8),
+                                        child: Text(
+                                          "Password",
+                                          style: TextStyle(
+                                            fontSize: 14,
+                                            fontWeight: FontWeight.w600,
+                                            color: Color(0xFF064273),
+                                          ),
                                         ),
-                                      ],
-                                    ),
-                                    child: TextField(
-                                      controller: _passwordController,
-                                      obscureText: true,
-                                      style: const TextStyle(
-                                        fontSize: 16,
-                                        color: Color(0xFF064273),
                                       ),
-                                      decoration: InputDecoration(
-                                        hintText: "Enter your password",
-                                        hintStyle: TextStyle(
-                                          color: const Color(0xFF064273).withOpacity(0.6),
-                                        ),
-                                        border: OutlineInputBorder(
+                                      Container(
+                                        decoration: BoxDecoration(
                                           borderRadius: BorderRadius.circular(16),
-                                          borderSide: BorderSide.none,
+                                          color: Colors.white,
+                                          boxShadow: [
+                                            BoxShadow(
+                                              color: Colors.black.withOpacity(0.1),
+                                              blurRadius: 8,
+                                              offset: const Offset(0, 4),
+                                            ),
+                                          ],
                                         ),
-                                        filled: true,
-                                        fillColor: Colors.white,
-                                        contentPadding: const EdgeInsets.symmetric(
-                                          horizontal: 20,
-                                          vertical: 16,
+                                        child: TextFormField(
+                                          controller: _passwordController,
+                                          obscureText: true,
+                                          style: const TextStyle(
+                                            fontSize: 16,
+                                            color: Color(0xFF064273),
+                                          ),
+                                          decoration: InputDecoration(
+                                            hintText: "Enter your password",
+                                            hintStyle: TextStyle(
+                                              color: const Color(0xFF064273).withOpacity(0.6),
+                                            ),
+                                            border: OutlineInputBorder(
+                                              borderRadius: BorderRadius.circular(16),
+                                              borderSide: BorderSide.none,
+                                            ),
+                                            filled: true,
+                                            fillColor: Colors.white,
+                                            contentPadding: const EdgeInsets.symmetric(
+                                              horizontal: 16,
+                                              vertical: 12,
+                                            ),
+                                          ),
                                         ),
                                       ),
-                                    ),
+                                    ],
                                   ),
 
                                   const SizedBox(height: 16),
 
-                                  // Forgot Password link
                                   Align(
                                     alignment: Alignment.centerRight,
                                     child: GestureDetector(
@@ -362,9 +390,7 @@ class _LoginPageState extends State<LoginPage>
 
                                   const SizedBox(height: 40),
 
-                                  // Login button - same style as register page
                                   SizedBox(
-                                    //width: double.infinity,
                                     width: 90,
                                     height: 42,
                                     child: ElevatedButton(
@@ -385,36 +411,29 @@ class _LoginPageState extends State<LoginPage>
                                             end: Alignment.bottomRight,
                                           ),
                                           borderRadius: BorderRadius.circular(16),
-                                          /*boxShadow: [
-                                            BoxShadow(
-                                              color: const Color(0xFF3A4F9A).withOpacity(0.4),
-                                              blurRadius: 12,
-                                              offset: const Offset(0, 6),
-                                            ),
-                                          ],*/
                                         ),
                                         child: ClipRRect(
                                           borderRadius: BorderRadius.circular(16),
-                                        child: Container(
-                                          alignment: Alignment.center,
-                                          child: isLoading
-                                              ? const SizedBox(
-                                            width: 24,
-                                            height: 24,
-                                            child: CircularProgressIndicator(
-                                              color: Colors.white,
-                                              strokeWidth: 2,
-                                            ),
-                                          )
-                                              : const Text(
-                                            "Login",
-                                            style: TextStyle(
-                                              fontSize: 16,
-                                              fontWeight: FontWeight.w600,
-                                              color: Colors.white,
+                                          child: Container(
+                                            alignment: Alignment.center,
+                                            child: isLoading
+                                                ? const SizedBox(
+                                              width: 24,
+                                              height: 24,
+                                              child: CircularProgressIndicator(
+                                                color: Colors.white,
+                                                strokeWidth: 2,
+                                              ),
+                                            )
+                                                : const Text(
+                                              "Login",
+                                              style: TextStyle(
+                                                fontSize: 16,
+                                                fontWeight: FontWeight.w600,
+                                                color: Colors.white,
+                                              ),
                                             ),
                                           ),
-                                        ),
                                         ),
                                       ),
                                     ),
@@ -422,7 +441,6 @@ class _LoginPageState extends State<LoginPage>
                                 ],
                               ),
 
-                              // Bottom section with sign up link
                               Column(
                                 children: [
                                   Row(
