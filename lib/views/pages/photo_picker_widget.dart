@@ -1,4 +1,3 @@
-// lib/features/pets/presentation/widgets/photo_picker_widget.dart
 import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
@@ -152,10 +151,8 @@ class _PhotoPickerWidgetState extends State<PhotoPickerWidget> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(widget.title, style: Theme.of(context).textTheme.titleMedium),
-        const SizedBox(height: 8),
         Container(
-          height: 200,
+          height:80,
           decoration: BoxDecoration(
             border: Border.all(color: borderClr),
             borderRadius: BorderRadius.circular(12),

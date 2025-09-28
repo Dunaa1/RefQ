@@ -115,69 +115,67 @@ class _CreatePetView extends StatelessWidget {
                             ),
                           ),
 
-                          _Field(
-                            label: 'Species *',
-                            error: c.errors['species'],
-                            child: StreamBuilder<QuerySnapshot>(
-                              stream: FirebaseFirestore.instance
-                                  .collection('type')
-                                  .snapshots(),
-                              builder: (context, snapshot) {
-                                if (snapshot.connectionState ==
-                                    ConnectionState.waiting) {
-                                  return const Center(
-                                    child: CircularProgressIndicator(),
-                                  );
-                                }
-                                if (snapshot.hasError) {
-                                  return const Text('Error loading species');
-                                }
-                                if (!snapshot.hasData ||
-                                    snapshot.data!.docs.isEmpty) {
-                                  return const Text('No species found');
-                                }
+                          Row(
+                            children: [
+                              Expanded(
+                                child: _Field(
+                                  label: 'Species *',
+                                  error: c.errors['species'],
+                                  child: StreamBuilder<QuerySnapshot>(
+                                    stream: FirebaseFirestore.instance.collection('type').snapshots(),
+                                    builder: (context, snapshot) {
+                                      if (snapshot.connectionState == ConnectionState.waiting) {
+                                        return const Center(child: CircularProgressIndicator());
+                                      }
+                                      if (snapshot.hasError) {
+                                        return const Text('Error loading species');
+                                      }
+                                      if (!snapshot.hasData || snapshot.data!.docs.isEmpty) {
+                                        return const Text('No species found');
+                                      }
 
-                                final speciesList = snapshot.data!.docs
-                                    .map((doc) {
-                                  final data = doc.data()
-                                  as Map<String, dynamic>;
-                                  return data['species']?.toString() ?? '';
-                                })
-                                    .where((s) => s.isNotEmpty)
-                                    .toList();
+                                      final speciesList = snapshot.data!.docs.map((doc) {
+                                        final data = doc.data() as Map<String, dynamic>;
+                                        return data['species']?.toString() ?? '';
+                                      }).where((s) => s.isNotEmpty).toList();
 
-                                return DropdownButtonFormField<String>(
-                                  value: (c.species != null &&
-                                      c.species!.isNotEmpty)
-                                      ? c.species
-                                      : null,
-                                  onChanged: (value) =>
-                                      c.updateSpecies(value ?? ''),
-                                  decoration: const InputDecoration(
-                                    hintText: 'Select species',
-                                    border: OutlineInputBorder(),
+                                      return DropdownButtonFormField<String>(
+                                        isExpanded: true,
+                                        value: (c.species != null && c.species!.isNotEmpty)
+                                            ? c.species
+                                            : null,
+                                        onChanged: (value) => c.updateSpecies(value ?? ''),
+                                        decoration: const InputDecoration(
+                                          hintText: 'Select species',
+                                          border: OutlineInputBorder(),
+                                        ),
+                                        items: speciesList.map((species) {
+                                          return DropdownMenuItem<String>(
+                                            value: species,
+                                            child: Text(species),
+                                          );
+                                        }).toList(),
+                                      );
+                                    },
                                   ),
-                                  items: speciesList.map((species) {
-                                    return DropdownMenuItem<String>(
-                                      value: species,
-                                      child: Text(species),
-                                    );
-                                  }).toList(),
-                                );
-                              },
-                            ),
+                                ),
+                              ),
+                              const SizedBox(width: 12),
+                              Expanded(
+                                child: _Field(
+                                  label: 'Breed',
+                                  error: c.errors['breed'],
+                                  child: TextFormField(
+                                    initialValue: c.breed,
+                                    onChanged: c.updateBreed,
+                                    textInputAction: TextInputAction.next,
+                                    decoration: const InputDecoration(hintText: ''),
+                                  ),
+                                ),
+                              ),
+                            ],
                           ),
 
-                          _Field(
-                            label: 'Breed',
-                            error: c.errors['breed'],
-                            child: TextFormField(
-                              initialValue: c.breed,
-                              onChanged: c.updateBreed,
-                              textInputAction: TextInputAction.next,
-                              decoration: const InputDecoration(hintText: ''),
-                            ),
-                          ),
 
                           _Field(
                             label: 'Gender *',
@@ -204,28 +202,36 @@ class _CreatePetView extends StatelessWidget {
                             ),
                           ),
 
-                          _Field(
-                            label: 'Age (months) *',
-                            error: c.errors['age'],
-                            child: TextFormField(
-                              initialValue: c.ageMonths,
-                              onChanged: c.updateAgeMonths,
-                              keyboardType: const TextInputType.numberWithOptions(decimal: true), // allow double
-                              decoration: const InputDecoration(
-                                  hintText: 'e.g., 24.5'),
-                            ),
+                          Row(
+                            children: [
+                              Expanded(
+                                child: _Field(
+                                  label: 'Age (months) *',
+                                  error: c.errors['age'],
+                                  child: TextFormField(
+                                    initialValue: c.ageMonths,
+                                    onChanged: c.updateAgeMonths,
+                                    keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                                    decoration: const InputDecoration(hintText: 'e.g., 2.5'),
+                                  ),
+                                ),
+                              ),
+                              const SizedBox(width: 12),
+                              Expanded(
+                                child: _Field(
+                                  label: 'Weight (kg) *',
+                                  error: c.errors['weight'],
+                                  child: TextFormField(
+                                    initialValue: c.weight,
+                                    onChanged: c.updateWeight,
+                                    keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                                    decoration: const InputDecoration(hintText: 'e.g., 4.5'),
+                                  ),
+                                ),
+                              ),
+                            ],
                           ),
 
-                          _Field(
-                            label: 'Weight (kg) *',
-                            error: c.errors['weight'],
-                            child: TextFormField(
-                              initialValue: c.weight,
-                              onChanged: c.updateWeight,
-                              keyboardType: const TextInputType.numberWithOptions(decimal: true),
-                              decoration: const InputDecoration(hintText: ''),
-                            ),
-                          ),
 
                           _Field(
                             label: 'Medical Information',
@@ -233,21 +239,24 @@ class _CreatePetView extends StatelessWidget {
                             child: TextFormField(
                               initialValue: c.medicalInfo,
                               onChanged: c.updateMedicalInfo,
-                              maxLines: 4,
+                              maxLines: 2,
                               maxLength: 500,
                               decoration: const InputDecoration(hintText: ''),
                             ),
                           ),
 
                           _Field(
-                            label: 'Pet Photo (Optional)',
-                            child: PhotoPickerWidget(
-                              imageUrl: c.imageUrl,
-                              onImageUrlChanged: c.updateImageUrl,
-                              borderColor: Colors.black26,
-                              title: ' ',
+                            label: 'Pet Photo',
+                            child: SizedBox(
+                              height: 80,
+                              child: PhotoPickerWidget(
+                                imageUrl: c.imageUrl,
+                                onImageUrlChanged: c.updateImageUrl,
+                                borderColor: Colors.black26,
+                              ),
                             ),
                           ),
+
 
                           const SizedBox(height: 8),
                           Row(
