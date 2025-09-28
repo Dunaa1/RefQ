@@ -11,25 +11,24 @@ class PetDetailsPage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final ageLabel = _formatAgePretty(pet.age);
+    final ageLabel   = _formatAgePretty(pet.age);
+    final gender     = _orDash(pet.gender);
+    final species    = _orDash(pet.species);
+    final breed      = _orDash(pet.breed);
+    final weightText = _numOrDash(pet.weight, suffix: 'kg'); // يدعم null
 
     return Scaffold(
       backgroundColor: kLightBlue,
       body: SafeArea(
         child: LayoutBuilder(
           builder: (context, c) {
-
             final shortestSide = c.biggest.shortestSide;
-
             final double photoSize = (shortestSide * 0.68).clamp(280.0, 460.0);
-
             final double sheetTop  = c.maxHeight * 0.60;
-
 
             return Stack(
               children: [
-
-                // ⬅️ Back Arrow - same style as SelectPetForAdop
+                // ⬅️ Back Arrow
                 Positioned(
                   top: 12,
                   left: 4,
@@ -39,19 +38,17 @@ class PetDetailsPage extends StatelessWidget {
                   ),
                 ),
 
-
+                // صورة الحيوان
                 Align(
                   alignment: const Alignment(0, -0.62),
                   child: _PetPhotoBox(
                     size: photoSize,
                     imageUrl: (pet.imageUrl ?? '').trim().isEmpty ? null : pet.imageUrl,
-
                     alignment: Alignment.topCenter,
                   ),
                 ),
 
-
-
+                // الشيت
                 Positioned.fill(
                   top: sheetTop,
                   child: Container(
@@ -63,7 +60,6 @@ class PetDetailsPage extends StatelessWidget {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.center,
                       children: [
-
                         Text(
                           pet.name,
                           textAlign: TextAlign.center,
@@ -75,27 +71,26 @@ class PetDetailsPage extends StatelessWidget {
                         ),
                         const SizedBox(height: 18),
 
-
                         Wrap(
                           alignment: WrapAlignment.center,
                           spacing: 12,
                           runSpacing: 12,
                           children: [
                             _InfoPill(title: 'Age',     value: ageLabel),
-                            _InfoPill(title: 'Gender',     value: pet.gender),
-                            _InfoPill(title: 'Weight',  value: '${pet.weight}kg'),
-                            _InfoPill(title: 'Species', value: pet.species),
-                            _InfoPill(title: 'Breed',   value: pet.breed.isEmpty ? '—' : pet.breed),
+                            _InfoPill(title: 'Gender',  value: gender),
+                            _InfoPill(title: 'Weight',  value: weightText),
+                            _InfoPill(title: 'Species', value: species),
+                            _InfoPill(title: 'Breed',   value: breed),
                           ],
                         ),
 
                         const SizedBox(height: 22),
 
-                        // وصف/معلومة طبية — سنتر
-                        if (pet.medicalInfo.isNotEmpty)
+                        // وصف/معلومة طبية
+                        if (_notEmpty(pet.medicalInfo))
                           Expanded(
                             child: SingleChildScrollView(
-                              padding: const EdgeInsets.only(bottom: 90), // مساحة للزر الثابت
+                              padding: const EdgeInsets.only(bottom: 90),
                               child: Text(
                                 pet.medicalInfo,
                                 textAlign: TextAlign.center,
@@ -110,7 +105,7 @@ class PetDetailsPage extends StatelessWidget {
                   ),
                 ),
 
-                // زر Adopt Me — ثابت أسفل
+                // زر Adopt Me
                 Positioned(
                   left: 20,
                   right: 20,
@@ -153,6 +148,22 @@ class PetDetailsPage extends StatelessWidget {
     if (y > 0 && m > 0) return '$y yr $m mo';
     return '$m mo';
   }
+
+  static bool _notEmpty(String? s) => s != null && s.trim().isNotEmpty;
+
+  /// يعيد "-" إذا كانت القيمة null أو فاضية
+  static String _orDash(String? v) {
+    if (v == null) return '-';
+    final t = v.trim();
+    return t.isEmpty ? '--' : t;
+  }
+
+  /// يعيد "-" لو الرقم null، وإلا يعيده مع لاحقة (مثل kg)
+  static String _numOrDash(num? v, {String? suffix}) {
+    if (v == null) return '-';
+    final s = suffix == null ? '$v' : '$v$suffix';
+    return s;
+  }
 }
 
 // شريحة معلومات
@@ -171,10 +182,11 @@ class _InfoPill extends StatelessWidget {
       ),
       child: Column(
         mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.start,
+        crossAxisAlignment: CrossAxisAlignment.center, // ✅ المحاذاة للسنتر
         children: [
           Text(
             title,
+            textAlign: TextAlign.center, // ✅ سنتر
             style: const TextStyle(
               color: kBlue,
               fontWeight: FontWeight.w700,
@@ -185,6 +197,7 @@ class _InfoPill extends StatelessWidget {
           const SizedBox(height: 6),
           Text(
             value,
+            textAlign: TextAlign.center, // ✅ سنتر
             style: const TextStyle(
               color: kNavy,
               fontWeight: FontWeight.w800,
@@ -196,7 +209,6 @@ class _InfoPill extends StatelessWidget {
     );
   }
 }
-
 
 class _PetPhotoBox extends StatelessWidget {
   final double size;
