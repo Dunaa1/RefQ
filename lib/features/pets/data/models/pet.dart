@@ -7,7 +7,7 @@ class Pet {
   final String species;
   final String breed;
   final String gender;
-  final int age;
+  final double age;
   final double weight;
   final String medicalInfo;
   final String imageUrl;
@@ -41,7 +41,7 @@ class Pet {
       species: (json['species'] ?? '').toString(),
       breed: (json['breed'] ?? '').toString(),
       gender: (json['gender'] ?? '').toString(),
-      age: int.tryParse('${json['age'] ?? 0}') ?? 0,
+      age: (json['age'] is num) ? (json['age'] as num).toDouble() : double.tryParse('${json['age'] ?? 0}') ?? 0,
       weight: (json['weight'] is num) ? (json['weight'] as num).toDouble() : double.tryParse('${json['weight'] ?? 0}') ?? 0,
       medicalInfo: (json['medicalInfo'] ?? '').toString(),
       imageUrl: (json['imageUrl'] ?? '').toString(),
@@ -74,7 +74,7 @@ class Pet {
     String? species,
     String? breed,
     String? gender,
-    int? age,
+    double? age,
     double? weight,
     String? medicalInfo,
     String? imageUrl,
