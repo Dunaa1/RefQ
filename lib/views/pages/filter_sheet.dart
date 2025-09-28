@@ -1,13 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 
-/// ألوان موحّدة مع بقية الصفحات
 const kLightBlue = Color(0xFFC2EBFF);
 const kBlue      = Color(0xFF64ADEF);
 const kNavy      = Color(0xFF0C1B4D);
 
 class FilterSheet extends StatefulWidget {
-  final String? species; // القيمة المختارة حاليًا (أي حالة حروف)
+  final String? species;
   final VoidCallback onClear;
   final void Function(String? species) onApply; // يمرّر lowercase أو null
 
@@ -23,7 +22,7 @@ class FilterSheet extends StatefulWidget {
 }
 
 class _FilterSheetState extends State<FilterSheet> {
-  String? _tempSpecies; // نخزّن دائمًا lowercase
+  String? _tempSpecies;
 
   @override
   void initState() {
@@ -34,9 +33,10 @@ class _FilterSheetState extends State<FilterSheet> {
   @override
   Widget build(BuildContext context) {
     return StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
+
       stream: FirebaseFirestore.instance
-          .collection('type')                 // <-- الكوليكشن الصحيح
-          .orderBy('species', descending: false) // <-- الترتيب على خاصية species
+          .collection('pets')
+          .where('isForAdoption', isEqualTo: true)
           .snapshots(),
       builder: (context, snap) {
         if (snap.connectionState == ConnectionState.waiting) {
@@ -61,13 +61,14 @@ class _FilterSheetState extends State<FilterSheet> {
           );
         }
 
-        // استخرج species: إن ما وُجدت، نستخدم doc.id
+
         final set = <String>{};
         for (final d in snap.data!.docs) {
-          final data    = d.data();
-          final raw     = (data['species'] as String?)?.trim(); // <-- الحقل species
-          final value   = (raw == null || raw.isEmpty) ? d.id : raw;
-          if (value.trim().isNotEmpty) set.add(value.trim().toLowerCase());
+          final data = d.data();
+          final raw  = (data['species'] as String?)?.trim();
+          if (raw != null && raw.isNotEmpty) {
+            set.add(raw.toLowerCase());
+          }
         }
 
         final normalized = set.toList()..sort();
@@ -166,7 +167,7 @@ class _FilterSheetState extends State<FilterSheet> {
     );
   }
 
-  // نفس الـUI مغلّف لحالات التحميل/الخطأ
+
   Widget _sheetScaffold(BuildContext context, {required Widget body}) {
     return Container(
       decoration: const BoxDecoration(
