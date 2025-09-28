@@ -1,7 +1,6 @@
 import 'package:flutter/foundation.dart';
 import '../../features/pets/data/models/pet.dart';
 import 'pets_repository.dart';
-import 'pet_validators.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 
 class PetFormController extends ChangeNotifier {
@@ -12,9 +11,9 @@ class PetFormController extends ChangeNotifier {
   String? species;
   String breed = '';
   String? gender;
-  String ageMonths = '';
+  String ageMonths = ''; // input as string
   String medicalInfo = '';
-  String weight = '';
+  String weight = ''; // input as string
   String? imageUrl;
 
   final Map<String, String> errors = {};
@@ -26,41 +25,58 @@ class PetFormController extends ChangeNotifier {
           species != null &&
           gender != null &&
           ageMonths.trim().isNotEmpty &&
-          weight.trim().isNotEmpty;
+          double.tryParse(ageMonths.trim()) != null &&
+          weight.trim().isNotEmpty &&
+          double.tryParse(weight.trim()) != null;
 
+  // ---------------- Updates ----------------
   void updateName(String v) {
     name = v;
-    _set('name', PetValidators.validateName(v));
+    _set('name', v.trim().isEmpty ? 'Name is required' : null);
   }
 
   void updateSpecies(String v) {
     species = v;
-    notifyListeners();
+    _set('species', (v.trim().isEmpty) ? 'Species is required' : null);
   }
 
   void updateBreed(String v) {
     breed = v;
-    _set('breed', PetValidators.validateBreed(v));
+    // optional, can add validation if needed
   }
 
   void updateGender(String v) {
     gender = v;
-    notifyListeners();
+    _set('gender', (v.trim().isEmpty) ? 'Gender is required' : null);
   }
 
   void updateAgeMonths(String v) {
     ageMonths = v;
-    _set('age', PetValidators.validateAgeMonths(v));
+    final val = double.tryParse(v.trim());
+    if (v.trim().isEmpty) {
+      _set('age', 'Age is required');
+    } else if (val == null || val < 0) {
+      _set('age', 'Enter a valid number');
+    } else {
+      _set('age', null);
+    }
   }
 
   void updateMedicalInfo(String v) {
     medicalInfo = v;
-    _set('medicalInfo', PetValidators.validateMedicalInfo(v));
+    // optional, can add validation if needed
   }
 
   void updateWeight(String v) {
     weight = v;
-    _set('weight', PetValidators.validateWeight(v));
+    final val = double.tryParse(v.trim());
+    if (v.trim().isEmpty) {
+      _set('weight', 'Weight is required');
+    } else if (val == null || val <= 0) {
+      _set('weight', 'Enter a valid weight');
+    } else {
+      _set('weight', null);
+    }
   }
 
   void updateImageUrl(String? url) {
@@ -68,6 +84,7 @@ class PetFormController extends ChangeNotifier {
     notifyListeners();
   }
 
+  // ---------------- Save ----------------
   Future<String?> save() async {
     if (FirebaseAuth.instance.currentUser == null) {
       errors['auth'] = 'Please login to save pet profile';
@@ -75,6 +92,7 @@ class PetFormController extends ChangeNotifier {
       return null;
     }
 
+    // re-validate
     updateName(name);
     updateBreed(breed);
     updateAgeMonths(ageMonths);
@@ -89,7 +107,9 @@ class PetFormController extends ChangeNotifier {
     notifyListeners();
 
     try {
-      final months = int.parse(ageMonths.trim());
+      final months = double.parse(ageMonths.trim());
+      final petWeight = double.parse(weight.trim());
+
       final pet = Pet(
         id: '',
         ownerId: '',
@@ -97,12 +117,13 @@ class PetFormController extends ChangeNotifier {
         species: species!.trim(),
         breed: breed.trim(),
         gender: gender!.trim(),
-        age: months,
-        weight: double.parse(weight.trim()),
+        age: months, // double
+        weight: petWeight, // double
         medicalInfo: medicalInfo.trim(),
         imageUrl: imageUrl ?? '',
         isForAdoption: false,
       );
+
       final id = await repo.createPet(draft: pet, photo: null);
       isSaving = false;
       notifyListeners();

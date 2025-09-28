@@ -2,8 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:refq_app/views/pages/pet.dart';
 
 const kLightBlue = Color(0xFFC2EBFF);
-const kBlue      = Color(0xFF64ADEF);
-const kNavy      = Color(0xFF0C1B4D);
+const kBlue = Color(0xFF64ADEF);
+const kNavy = Color(0xFF0C1B4D);
 
 class PetDetailsPage extends StatelessWidget {
   final Pet pet;
@@ -11,11 +11,7 @@ class PetDetailsPage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final ageLabel   = _formatAgePretty(pet.age);
-    final gender     = _orDash(pet.gender);
-    final species    = _orDash(pet.species);
-    final breed      = _orDash(pet.breed);
-    final weightText = _numOrDash(pet.weight, suffix: 'kg');
+    final ageLabel = _formatAgePretty(pet.age);
 
     return Scaffold(
       backgroundColor: kLightBlue,
@@ -23,11 +19,12 @@ class PetDetailsPage extends StatelessWidget {
         child: LayoutBuilder(
           builder: (context, c) {
             final shortestSide = c.biggest.shortestSide;
-            final double photoSize = (shortestSide * 0.68).clamp(280.0, 460.0);
-            final double sheetTop  = c.maxHeight * 0.60;
+            final photoSize = (shortestSide * 0.68).clamp(280.0, 460.0);
+            final sheetTop = c.maxHeight * 0.60;
 
             return Stack(
               children: [
+                // ⬅️ Back Arrow
                 Positioned(
                   top: 12,
                   left: 4,
@@ -37,6 +34,7 @@ class PetDetailsPage extends StatelessWidget {
                   ),
                 ),
 
+                // الصورة
                 Align(
                   alignment: const Alignment(0, -0.62),
                   child: _PetPhotoBox(
@@ -46,6 +44,7 @@ class PetDetailsPage extends StatelessWidget {
                   ),
                 ),
 
+                // الورقة السفلية
                 Positioned.fill(
                   top: sheetTop,
                   child: Container(
@@ -53,7 +52,7 @@ class PetDetailsPage extends StatelessWidget {
                       color: Colors.white,
                       borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
                     ),
-                    padding: const EdgeInsets.fromLTRB(20, 12, 20, 24), // ⬅️ قللنا العلوي
+                    padding: const EdgeInsets.fromLTRB(20, 22, 20, 24),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.center,
                       children: [
@@ -66,35 +65,32 @@ class PetDetailsPage extends StatelessWidget {
                             color: kNavy,
                           ),
                         ),
-                        const SizedBox(height: 6), // ⬅️ بدل 18
+                        const SizedBox(height: 18),
 
                         Wrap(
                           alignment: WrapAlignment.center,
-                          spacing: 8,   // ⬅️ بدل 12
-                          runSpacing: 8, // ⬅️ بدل 12
+                          spacing: 12,
+                          runSpacing: 12,
                           children: [
-                            _InfoPill(title: 'Age',     value: ageLabel),
-                            _InfoPill(title: 'Gender',  value: gender),
-                            _InfoPill(title: 'Weight',  value: weightText),
-                            _InfoPill(title: 'Species', value: species),
-                            _InfoPill(title: 'Breed',   value: breed),
+                            _InfoPill(title: 'Age', value: ageLabel),
+                            _InfoPill(title: 'Gender', value: pet.gender),
+                            _InfoPill(title: 'Weight', value: '${pet.weight.toStringAsFixed(1)}kg'),
+                            _InfoPill(title: 'Species', value: pet.species),
+                            _InfoPill(title: 'Breed', value: pet.breed.isEmpty ? '—' : pet.breed),
                           ],
                         ),
 
-                        const SizedBox(height: 18),
+                        const SizedBox(height: 22),
 
-                        if (_notEmpty(pet.medicalInfo))
+                        // وصف/معلومة طبية
+                        if (pet.medicalInfo.isNotEmpty)
                           Expanded(
                             child: SingleChildScrollView(
                               padding: const EdgeInsets.only(bottom: 90),
                               child: Text(
                                 pet.medicalInfo,
                                 textAlign: TextAlign.center,
-                                style: const TextStyle(
-                                  fontSize: 16,
-                                  height: 1.5,
-                                  color: kNavy,
-                                ),
+                                style: const TextStyle(fontSize: 16, height: 1.5),
                               ),
                             ),
                           )
@@ -105,6 +101,7 @@ class PetDetailsPage extends StatelessWidget {
                   ),
                 ),
 
+                // زر Adopt Me — ثابت أسفل
                 Positioned(
                   left: 20,
                   right: 20,
@@ -113,7 +110,7 @@ class PetDetailsPage extends StatelessWidget {
                     width: double.infinity,
                     child: ElevatedButton(
                       onPressed: () {
-                        // TODO: adoption logic
+                        // TODO: implement adoption logic
                       },
                       style: ElevatedButton.styleFrom(
                         backgroundColor: kBlue,
@@ -141,27 +138,16 @@ class PetDetailsPage extends StatelessWidget {
   }
 
   // ---------- Helpers ----------
-  static String _formatAgePretty(int months) {
-    final y = months ~/ 12, m = months % 12;
+  static String _formatAgePretty(double months) {
+    final y = months ~/ 12;
+    final m = (months % 12).round();
     if (y > 0 && m == 0) return '$y yr';
     if (y > 0 && m > 0) return '$y yr $m mo';
     return '$m mo';
   }
-
-  static bool _notEmpty(String? s) => s != null && s.trim().isNotEmpty;
-
-  static String _orDash(String? v) {
-    if (v == null) return '-';
-    final t = v.trim();
-    return t.isEmpty ? '-' : t;
-  }
-
-  static String _numOrDash(num? v, {String? suffix}) {
-    if (v == null) return '-';
-    return suffix == null ? '$v' : '$v$suffix';
-  }
 }
 
+// شريحة معلومات
 class _InfoPill extends StatelessWidget {
   final String title;
   final String value;
@@ -177,11 +163,10 @@ class _InfoPill extends StatelessWidget {
       ),
       child: Column(
         mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.center, // سنتر
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(
             title,
-            textAlign: TextAlign.center,
             style: const TextStyle(
               color: kBlue,
               fontWeight: FontWeight.w700,
@@ -192,7 +177,6 @@ class _InfoPill extends StatelessWidget {
           const SizedBox(height: 6),
           Text(
             value,
-            textAlign: TextAlign.center,
             style: const TextStyle(
               color: kNavy,
               fontWeight: FontWeight.w800,
@@ -247,8 +231,7 @@ class _PetPhotoBox extends StatelessWidget {
       fit: BoxFit.cover,
       alignment: alignment,
       filterQuality: FilterQuality.high,
-      loadingBuilder: (c, w, p) =>
-      p == null ? w : const Center(child: CircularProgressIndicator()),
+      loadingBuilder: (c, w, p) => p == null ? w : const Center(child: CircularProgressIndicator()),
       errorBuilder: (c, e, s) => _placeholder(),
     );
   }
