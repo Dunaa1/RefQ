@@ -126,7 +126,7 @@ class _FilterSheetState extends State<FilterSheet> {
                 style: const TextStyle(color: kNavy, fontWeight: FontWeight.w600),
                 decoration: _pillInputDecoration(
                   label: 'Species',
-                  hint: 'Choose species',
+                  hint: 'Choose Species',
                 ),
               ),
 
