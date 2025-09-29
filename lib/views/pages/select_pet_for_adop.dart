@@ -35,7 +35,19 @@ class _SelectPetForAdopState extends State<SelectPetForAdop> {
 
     await batch.commit();
 
-    // Navigate to AdoptionPage after all updates
+    // Show success message
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(
+        content: Text('Pets successfully added for adoption!'),
+        backgroundColor: Colors.green,
+        duration: Duration(seconds: 2),
+      ),
+    );
+
+    // Delay so user can see the message
+    await Future.delayed(const Duration(seconds: 2));
+
+    // Navigate to AdoptionPage after showing the message
     Navigator.pushReplacement(
       context,
       MaterialPageRoute(
@@ -91,7 +103,8 @@ class _SelectPetForAdopState extends State<SelectPetForAdop> {
                 }
 
                 final pets = docs
-                    .map((d) => Pet.fromMap(d.id, d.data() as Map<String, dynamic>))
+                    .map((d) =>
+                    Pet.fromMap(d.id, d.data() as Map<String, dynamic>))
                     .toList();
 
                 return GridView.builder(
