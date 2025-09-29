@@ -1,5 +1,4 @@
 // Add imports if not present
-
 import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
@@ -17,6 +16,8 @@ class EditProfilePage extends StatefulWidget {
 
 class _EditProfilePageState extends State<EditProfilePage> {
   late TextEditingController _nameController;
+  final GlobalKey<FormState> _formKey = GlobalKey<FormState>();
+
   File? _pickedImageFile;
   bool _removeProfileImage = false;
   bool _isSaving = false;
@@ -48,7 +49,7 @@ class _EditProfilePageState extends State<EditProfilePage> {
     if (picked != null) {
       setState(() {
         _pickedImageFile = File(picked.path);
-        _removeProfileImage = false; // ألغينا حذف الصورة إذا اختار وحدة جديدة
+        _removeProfileImage = false;
       });
     }
   }
@@ -56,11 +57,13 @@ class _EditProfilePageState extends State<EditProfilePage> {
   void _removeImage() {
     setState(() {
       _pickedImageFile = null;
-      _removeProfileImage = true; // المستخدم حذف الصورة
+      _removeProfileImage = true;
     });
   }
 
   Future<void> _saveChanges() async {
+    if (!_formKey.currentState!.validate()) return; // ✅ تحقق من الاسم
+
     final controller = context.read<UserProfileController>();
     final userId = controller.currentUser?.id;
     if (userId == null) return;
@@ -70,19 +73,17 @@ class _EditProfilePageState extends State<EditProfilePage> {
     try {
       String? photoUrl = controller.currentUser?.photoUrl;
 
-      // ✅ إذا المستخدم اختار صورة جديدة، نرفعها
       if (_pickedImageFile != null) {
-        photoUrl = await controller.uploadProfilePicture(userId, _pickedImageFile!);
+        photoUrl =
+        await controller.uploadProfilePicture(userId, _pickedImageFile!);
       }
 
-      // ✅ إذا حذف الصورة
       if (_removeProfileImage) {
         photoUrl = "";
       }
 
-      // ✅ نحدث البيانات في Firestore
       await controller.updateUser(userId, {
-        "name": _nameController.text,
+        "name": _nameController.text.trim(),
         "profile_photo": photoUrl ?? "",
         "is_volunteer": _isVolunteer,
         "is_pet_sitter": _isPetSitter,
@@ -105,12 +106,10 @@ class _EditProfilePageState extends State<EditProfilePage> {
   Widget _buildProfileImage() {
     final user = context.read<UserProfileController>().currentUser;
 
-    // ✅ إذا المستخدم حذف الصورة أو اختار يحذفها
     if (_removeProfileImage) {
       return const Icon(Icons.person, size: 80, color: Colors.black);
     }
 
-    // ✅ إذا المستخدم اختار صورة جديدة
     if (_pickedImageFile != null) {
       return ClipOval(
         child: Image.file(
@@ -122,7 +121,6 @@ class _EditProfilePageState extends State<EditProfilePage> {
       );
     }
 
-    // ✅ إذا عنده صورة محفوظة من قبل
     if (user?.photoUrl != null && user!.photoUrl!.isNotEmpty) {
       return ClipOval(
         child: Image.network(
@@ -134,7 +132,6 @@ class _EditProfilePageState extends State<EditProfilePage> {
       );
     }
 
-    // ✅ الافتراضية
     return const Icon(Icons.person, size: 80, color: Colors.black);
   }
 
@@ -153,8 +150,9 @@ class _EditProfilePageState extends State<EditProfilePage> {
                 ? const Center(
               child: CircularProgressIndicator(color: Color(0xFF0C1B4D)),
             )
-                : Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 24.0),
+                : SingleChildScrollView(
+              padding: const EdgeInsets.symmetric(
+                  horizontal: 24.0, vertical: 16.0),
               child: _buildForm(user),
             ),
           ),
@@ -164,122 +162,134 @@ class _EditProfilePageState extends State<EditProfilePage> {
   }
 
   Widget _buildForm(UserProfileModel user) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        // 🔹 سهم الرجوع
-        Padding(
-          padding: const EdgeInsets.only(top: 16, left: 8),
-          child: IconButton(
-            icon: const Icon(Icons.arrow_back, color: Color(0xFF0C1B4D), size: 28),
-            onPressed: () => Navigator.pop(context),
+    return Form(
+      key: _formKey,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          // 🔹 سهم الرجوع
+          Padding(
+            padding: const EdgeInsets.only(top: 16, left: 8),
+            child: IconButton(
+              icon:
+              const Icon(Icons.arrow_back, color: Color(0xFF0C1B4D), size: 28),
+              onPressed: () => Navigator.pop(context),
+            ),
           ),
-        ),
 
-        const SizedBox(height: 16),
+          const SizedBox(height: 16),
 
-        // 🔹 الصورة الرمزية (Avatar)
-        Center(
-          child: Stack(
-            alignment: Alignment.bottomRight,
-            children: [
-              Container(
-                width: 140,
-                height: 140,
-                decoration: const BoxDecoration(
-                  shape: BoxShape.circle,
-                  color: Color(0xFFF6C12F),
+          // 🔹 الصورة الرمزية
+          Center(
+            child: Stack(
+              alignment: Alignment.bottomRight,
+              children: [
+                Container(
+                  width: 140,
+                  height: 140,
+                  decoration: const BoxDecoration(
+                    shape: BoxShape.circle,
+                    color: Color(0xFFF6C12F),
+                  ),
+                  child: _buildProfileImage(),
                 ),
-                child: _buildProfileImage(),
-              ),
-              Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  IconButton(
-                    onPressed: _removeImage,
-                    icon: const Icon(Icons.close, color: Colors.red),
-                  ),
-                  IconButton(
-                    onPressed: _pickImage,
-                    icon: const Icon(Icons.camera_alt, color: Colors.white),
-                  ),
-                ],
+                Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    IconButton(
+                      onPressed: _removeImage,
+                      icon: const Icon(Icons.close, color: Colors.red),
+                    ),
+                    IconButton(
+                      onPressed: _pickImage,
+                      icon: const Icon(Icons.camera_alt, color: Colors.white),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+
+          const SizedBox(height: 32),
+
+          // 🔹 حقل الاسم مع Validator
+          TextFormField(
+            controller: _nameController,
+            decoration: const InputDecoration(
+              labelText: "Name",
+              border: OutlineInputBorder(),
+            ),
+            validator: (value) {
+              if (value == null || value.trim().isEmpty) {
+                return 'Please enter your name';
+              }
+              return null;
+            },
+            autovalidateMode: AutovalidateMode.onUserInteraction,
+          ),
+
+          const SizedBox(height: 48),
+
+          const Align(
+            alignment: Alignment.centerLeft,
+            child: Text(
+              "Roles",
+              style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700),
+            ),
+          ),
+          const SizedBox(height: 12),
+
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              const Text('Volunteer', style: TextStyle(fontSize: 16)),
+              Switch(
+                value: _isVolunteer,
+                onChanged: (val) => setState(() => _isVolunteer = val),
+                activeColor: const Color(0xFF429FF2),
               ),
             ],
           ),
-        ),
 
-        const SizedBox(height: 32),
-
-        // 🔹 حقل الاسم
-        TextField(
-          controller: _nameController,
-          decoration: const InputDecoration(
-            labelText: "Name",
-            border: OutlineInputBorder(),
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              const Text('Pet Sitter', style: TextStyle(fontSize: 16)),
+              Switch(
+                value: _isPetSitter,
+                onChanged: (val) => setState(() => _isPetSitter = val),
+                activeColor: const Color(0xFF429FF2),
+              ),
+            ],
           ),
-        ),
 
-        const SizedBox(height: 48),
+          const SizedBox(height: 32),
 
-        const Align(
-          alignment: Alignment.centerLeft,
-          child: Text(
-            "Roles",
-            style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700),
-          ),
-        ),
-        const SizedBox(height: 12),
-
-        Row(
-          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-          children: [
-            const Text('Volunteer', style: TextStyle(fontSize: 16)),
-            Switch(
-              value: _isVolunteer,
-              onChanged: (val) => setState(() => _isVolunteer = val),
-              activeColor: const Color(0xFF429FF2),
-            ),
-          ],
-        ),
-
-        Row(
-          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-          children: [
-            const Text('Pet Sitter', style: TextStyle(fontSize: 16)),
-            Switch(
-              value: _isPetSitter,
-              onChanged: (val) => setState(() => _isPetSitter = val),
-              activeColor: const Color(0xFF429FF2),
-            ),
-          ],
-        ),
-
-        const SizedBox(height: 32),
-
-        Center(
-          child: SizedBox(
-            width: 160,
-            height: 48,
-            child: ElevatedButton(
-              onPressed: _isSaving ? null : _saveChanges,
-              style: ElevatedButton.styleFrom(
-                backgroundColor: const Color(0xFF0C1B4D),
-                foregroundColor: Colors.white,
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(8),
+          Center(
+            child: SizedBox(
+              width: 160,
+              height: 48,
+              child: ElevatedButton(
+                onPressed: _isSaving ? null : _saveChanges,
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: const Color(0xFF0C1B4D),
+                  foregroundColor: Colors.white,
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(8),
+                  ),
+                ),
+                child: _isSaving
+                    ? const CircularProgressIndicator(color: Colors.white)
+                    : const Text(
+                  'Save',
+                  style: TextStyle(
+                      fontSize: 16, fontWeight: FontWeight.w500),
                 ),
               ),
-              child: _isSaving
-                  ? const CircularProgressIndicator(color: Colors.white)
-                  : const Text(
-                'Save',
-                style: TextStyle(fontSize: 16, fontWeight: FontWeight.w500),
-              ),
             ),
           ),
-        ),
-      ],
+        ],
+      ),
     );
   }
 }
