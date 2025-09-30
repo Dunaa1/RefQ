@@ -59,16 +59,19 @@ class ServiceCard extends StatelessWidget {
               ),
             ),
 
-            // Pet image
+            // Pet image at top center
             Positioned(
               top: -50,
-              left: 110,
-              child: SizedBox(
-                width: 120,
-                height: 120,
-                child: Image.asset(
-                  imageAsset,
-                  fit: BoxFit.contain,
+              left: 0,
+              right: 0,
+              child: Center(
+                child: SizedBox(
+                  width: 120,
+                  height: 120,
+                  child: Image.asset(
+                    imageAsset,
+                    fit: BoxFit.contain,
+                  ),
                 ),
               ),
             ),
