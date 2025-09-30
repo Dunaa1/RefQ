@@ -21,48 +21,74 @@ class CreatePetScreen extends StatelessWidget {
   }
 }
 
-class _CreatePetView extends StatelessWidget {
+class _CreatePetView extends StatefulWidget {
   const _CreatePetView();
 
   @override
-  Widget build(BuildContext context) {
-    final c = context.watch<PetFormController>();
+  State<_CreatePetView> createState() => _CreatePetViewState();
+}
 
-    final formKey = GlobalKey<FormState>();
+class _CreatePetViewState extends State<_CreatePetView> {
+  final formKey = GlobalKey<FormState>();
 
-    void savePet() async {
-      final ok = formKey.currentState?.validate() ?? false;
-      if (!ok) {
-        if (context.mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(
-              content: Text('Please fix the highlighted fields'),
-              backgroundColor: Colors.red,
-            ),
-          );
-        }
-        return;
-      }
+  late final TextEditingController nameController;
+  late final TextEditingController ageController;
+  late final TextEditingController weightController;
 
-      final id = await context.read<PetFormController>().save();
-      if (id != null && context.mounted) {
+  @override
+  void initState() {
+    super.initState();
+    final c = context.read<PetFormController>();
+    nameController = TextEditingController(text: c.name);
+    ageController = TextEditingController(text: c.ageMonths);
+    weightController = TextEditingController(text: c.weight);
+  }
+
+  @override
+  void dispose() {
+    nameController.dispose();
+    ageController.dispose();
+    weightController.dispose();
+    super.dispose();
+  }
+
+  void savePet(BuildContext context, PetFormController c) async {
+    final ok = formKey.currentState?.validate() ?? false;
+    if (!ok) {
+      if (context.mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(
-            content: Text('Pet profile created'),
-            backgroundColor: Colors.green,
-          ),
-        );
-        Navigator.of(context).pop(true);
-      } else if (c.errors.isNotEmpty && context.mounted) {
-        final msg = c.errors.values.first;
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(msg),
+            content: Text('Please fix the highlighted fields'),
             backgroundColor: Colors.red,
           ),
         );
       }
+      return;
     }
+
+    final id = await context.read<PetFormController>().save();
+    if (id != null && context.mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Pet profile created'),
+          backgroundColor: Colors.green,
+        ),
+      );
+      Navigator.of(context).pop(true);
+    } else if (c.errors.isNotEmpty && context.mounted) {
+      final msg = c.errors.values.first;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(msg),
+          backgroundColor: Colors.red,
+        ),
+      );
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.watch<PetFormController>();
 
     final inputBorder = OutlineInputBorder(
       borderRadius: BorderRadius.circular(14),
@@ -119,7 +145,8 @@ class _CreatePetView extends StatelessWidget {
                           border: inputBorder,
                           enabledBorder: inputBorder,
                           focusedBorder: inputBorder.copyWith(
-                            borderSide: const BorderSide(color: ThemeColors.primaryBlue),
+                            borderSide: const BorderSide(
+                                color: ThemeColors.primaryBlue),
                           ),
                           contentPadding: const EdgeInsets.symmetric(
                             horizontal: 16,
@@ -133,18 +160,21 @@ class _CreatePetView extends StatelessWidget {
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
+                            // Pet Name
                             _Field(
                               label: 'Pet Name *',
                               error: c.errors['name'],
                               child: TextFormField(
-                                initialValue: c.name,
+                                controller: nameController,
                                 onChanged: c.updateName,
                                 textInputAction: TextInputAction.next,
-                                decoration: const InputDecoration(hintText: ''),
+                                decoration:
+                                const InputDecoration(hintText: ''),
                                 validator: PetValidators.validateName,
                               ),
                             ),
 
+                            // Species + Breed
                             Row(
                               children: [
                                 Expanded(
@@ -152,42 +182,62 @@ class _CreatePetView extends StatelessWidget {
                                     label: 'Species *',
                                     error: c.errors['species'],
                                     child: StreamBuilder<QuerySnapshot>(
-                                      stream: FirebaseFirestore.instance.collection('type').snapshots(),
+                                      stream: FirebaseFirestore.instance
+                                          .collection('type')
+                                          .snapshots(),
                                       builder: (context, snapshot) {
-                                        if (snapshot.connectionState == ConnectionState.waiting) {
-                                          return const Center(child: CircularProgressIndicator());
+                                        if (snapshot.connectionState ==
+                                            ConnectionState.waiting) {
+                                          return const Center(
+                                              child:
+                                              CircularProgressIndicator());
                                         }
                                         if (snapshot.hasError) {
-                                          return const Text('Error loading species');
+                                          return const Text(
+                                              'Error loading species');
                                         }
-                                        if (!snapshot.hasData || snapshot.data!.docs.isEmpty) {
-                                          return const Text('No species found');
+                                        if (!snapshot.hasData ||
+                                            snapshot.data!.docs.isEmpty) {
+                                          return const Text(
+                                              'No species found');
                                         }
 
-                                        final speciesList = snapshot.data!.docs
+                                        final speciesList = snapshot
+                                            .data!.docs
                                             .map((doc) {
-                                          final data = doc.data() as Map<String, dynamic>;
-                                          return data['species']?.toString() ?? '';
+                                          final data = doc.data()
+                                          as Map<String, dynamic>;
+                                          return data['species']
+                                              ?.toString() ??
+                                              '';
                                         })
                                             .where((s) => s.isNotEmpty)
                                             .toList();
 
-                                        return DropdownButtonFormField<String>(
+                                        return DropdownButtonFormField<
+                                            String>(
                                           isExpanded: true,
-                                          value: (c.species != null && c.species!.isNotEmpty) ? c.species : null,
-                                          onChanged: (value) => c.updateSpecies(value ?? ''),
+                                          value: (c.species != null &&
+                                              c.species!.isNotEmpty)
+                                              ? c.species
+                                              : null,
+                                          onChanged: (value) =>
+                                              c.updateSpecies(value ?? ''),
                                           decoration: const InputDecoration(
                                             hintText: 'Select species',
                                             border: OutlineInputBorder(),
                                           ),
-                                          items: speciesList.map((species) {
+                                          items: speciesList
+                                              .map((species) {
                                             return DropdownMenuItem<String>(
                                               value: species,
                                               child: Text(species),
                                             );
                                           }).toList(),
                                           validator: (v) {
-                                            if (v == null || v.isEmpty) return 'Species is required';
+                                            if (v == null || v.isEmpty) {
+                                              return 'Species is required';
+                                            }
                                             return null;
                                           },
                                         );
@@ -203,13 +253,15 @@ class _CreatePetView extends StatelessWidget {
                                     child: TextFormField(
                                       initialValue: c.breed,
                                       onChanged: c.updateBreed,
-                                      textInputAction: TextInputAction.next,
-                                      decoration: const InputDecoration(hintText: ''),
-                                      validator: PetValidators.validateBreed,
+                                      textInputAction:
+                                      TextInputAction.next,
+                                      decoration: const InputDecoration(
+                                          hintText: ''),
+                                      validator:
+                                      PetValidators.validateBreed,
+
                                       inputFormatters: [
-                                        FilteringTextInputFormatter.allow(
-                                          RegExp(r'^[A-Za-z][A-Za-z\s-]*$'),
-                                        ),
+                                        FilteringTextInputFormatter.allow(RegExp(r'[A-Za-z0-9\s-]')),
                                       ],
                                     ),
                                   ),
@@ -217,29 +269,41 @@ class _CreatePetView extends StatelessWidget {
                               ],
                             ),
 
+                            // Gender
                             _Field(
                               label: 'Gender *',
                               error: c.errors['gender'],
                               child: DropdownButtonFormField<String>(
-                                value: (c.gender != null && c.gender!.isNotEmpty) ? c.gender : null,
-                                onChanged: (value) => c.updateGender(value ?? ''),
+                                value: (c.gender != null &&
+                                    c.gender!.isNotEmpty)
+                                    ? c.gender
+                                    : null,
+                                onChanged: (value) =>
+                                    c.updateGender(value ?? ''),
                                 decoration: const InputDecoration(
                                   hintText: 'Select gender',
                                   border: OutlineInputBorder(),
                                 ),
-                                items: const ['Male', 'Female', 'Unknown'].map((gender) {
+                                items: const [
+                                  'Male',
+                                  'Female',
+                                  'Unknown'
+                                ].map((gender) {
                                   return DropdownMenuItem<String>(
                                     value: gender,
                                     child: Text(gender),
                                   );
                                 }).toList(),
                                 validator: (v) {
-                                  if (v == null || v.isEmpty) return 'Gender is required';
+                                  if (v == null || v.isEmpty) {
+                                    return 'Gender is required';
+                                  }
                                   return null;
                                 },
                               ),
                             ),
 
+                            // Age + Weight
                             Row(
                               children: [
                                 Expanded(
@@ -247,16 +311,19 @@ class _CreatePetView extends StatelessWidget {
                                     label: 'Age (months) *',
                                     error: c.errors['age'],
                                     child: TextFormField(
-                                      initialValue: c.ageMonths,
+                                      controller: ageController,
                                       onChanged: c.updateAgeMonths,
-                                      keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                                      keyboardType: const TextInputType
+                                          .numberWithOptions(decimal: true),
                                       inputFormatters: [
                                         FilteringTextInputFormatter.allow(
                                           RegExp(r'^\d*\.?\d*$'),
                                         ),
                                       ],
-                                      decoration: const InputDecoration(hintText: 'e.g., 0.5, 3, 12.75'),
-                                      validator: PetValidators.validateAgeMonths,
+                                      decoration: const InputDecoration(
+                                          hintText: 'e.g., 0.5, 3, 12.75'),
+                                      validator: PetValidators
+                                          .validateAgeMonths,
                                     ),
                                   ),
                                 ),
@@ -265,17 +332,21 @@ class _CreatePetView extends StatelessWidget {
                                   child: _Field(
                                     label: 'Weight (kg)',
                                     child: TextFormField(
-                                      initialValue: c.weight,
+                                      controller: weightController,
                                       onChanged: c.updateWeight,
-                                      keyboardType: const TextInputType.numberWithOptions(decimal: true),
-                                      decoration: const InputDecoration(hintText: 'e.g., 4.5'),
-                                      validator: PetValidators.validateWeight,
+                                      keyboardType: const TextInputType
+                                          .numberWithOptions(decimal: true),
+                                      decoration: const InputDecoration(
+                                          hintText: 'e.g., 4.5'),
+                                      validator:
+                                      PetValidators.validateWeight,
                                     ),
                                   ),
                                 ),
                               ],
                             ),
 
+                            // Medical Info
                             _Field(
                               label: 'Medical Information',
                               error: c.errors['medicalInfo'],
@@ -284,11 +355,14 @@ class _CreatePetView extends StatelessWidget {
                                 onChanged: c.updateMedicalInfo,
                                 maxLines: 2,
                                 maxLength: 500,
-                                decoration: const InputDecoration(hintText: ''),
-                                validator: PetValidators.validateMedicalInfo,
+                                decoration: const InputDecoration(
+                                    hintText: ''),
+                                validator:
+                                PetValidators.validateMedicalInfo,
                               ),
                             ),
 
+                            // Photo Picker
                             _Field(
                               label: 'Pet Photo',
                               child: SizedBox(
@@ -321,17 +395,21 @@ class _CreatePetView extends StatelessWidget {
                                     padding: const EdgeInsets.all(12),
                                     elevation: 0,
                                   ),
-                                  onPressed: !c.isSaving ? savePet : null,
+                                  onPressed: !c.isSaving
+                                      ? () => savePet(context, c)
+                                      : null,
                                   child: c.isSaving
                                       ? const SizedBox(
                                     width: 22,
                                     height: 22,
-                                    child: CircularProgressIndicator(
+                                    child:
+                                    CircularProgressIndicator(
                                       strokeWidth: 2,
                                       color: Colors.white,
                                     ),
                                   )
-                                      : const Icon(Icons.arrow_right_alt, size: 28, color: Colors.white),
+                                      : const Icon(Icons.arrow_right_alt,
+                                      size: 28, color: Colors.white),
                                 ),
                               ],
                             ),
