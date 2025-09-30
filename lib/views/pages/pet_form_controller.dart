@@ -11,9 +11,9 @@ class PetFormController extends ChangeNotifier {
   String? species;
   String breed = '';
   String? gender;
-  String ageMonths = ''; // input as string
+  String ageMonths = '';
   String medicalInfo = '';
-  String weight = ''; // input as string
+  String weight = '';
   String? imageUrl;
 
   final Map<String, String> errors = {};
@@ -25,11 +25,8 @@ class PetFormController extends ChangeNotifier {
           species != null &&
           gender != null &&
           ageMonths.trim().isNotEmpty &&
-          double.tryParse(ageMonths.trim()) != null &&
-          weight.trim().isNotEmpty &&
-          double.tryParse(weight.trim()) != null;
+          double.tryParse(ageMonths.trim()) != null;
 
-  // ---------------- Updates ----------------
   void updateName(String v) {
     name = v;
     _set('name', v.trim().isEmpty ? 'Name is required' : null);
@@ -42,7 +39,6 @@ class PetFormController extends ChangeNotifier {
 
   void updateBreed(String v) {
     breed = v;
-    // optional, can add validation if needed
   }
 
   void updateGender(String v) {
@@ -55,8 +51,8 @@ class PetFormController extends ChangeNotifier {
     final val = double.tryParse(v.trim());
     if (v.trim().isEmpty) {
       _set('age', 'Age is required');
-    } else if (val == null || val < 0) {
-      _set('age', 'Enter a valid number');
+    } else if (val == null || val <= 0) {
+      _set('age', 'Enter a valid number > 0');
     } else {
       _set('age', null);
     }
@@ -64,16 +60,22 @@ class PetFormController extends ChangeNotifier {
 
   void updateMedicalInfo(String v) {
     medicalInfo = v;
-    // optional, can add validation if needed
   }
 
   void updateWeight(String v) {
-    weight = v;
-    final val = double.tryParse(v.trim());
-    if (v.trim().isEmpty) {
-      _set('weight', 'Weight is required');
-    } else if (val == null || val <= 0) {
-      _set('weight', 'Enter a valid weight');
+    weight = v.trim();
+
+    if (weight.isEmpty) {
+      _set('weight', null);
+      return;
+    }
+
+    final d = double.tryParse(weight);
+    if (d == null) {
+      _set('weight', 'Enter a valid number');
+      _set('weight', 'Must be greater than 0');
+    } else if (d > 200) {
+      _set('weight', 'Max 200 kg');
     } else {
       _set('weight', null);
     }
@@ -84,7 +86,6 @@ class PetFormController extends ChangeNotifier {
     notifyListeners();
   }
 
-  // ---------------- Save ----------------
   Future<String?> save() async {
     if (FirebaseAuth.instance.currentUser == null) {
       errors['auth'] = 'Please login to save pet profile';
@@ -92,7 +93,7 @@ class PetFormController extends ChangeNotifier {
       return null;
     }
 
-    // re-validate
+
     updateName(name);
     updateBreed(breed);
     updateAgeMonths(ageMonths);
@@ -108,7 +109,8 @@ class PetFormController extends ChangeNotifier {
 
     try {
       final months = double.parse(ageMonths.trim());
-      final petWeight = double.parse(weight.trim());
+      final petWeight =
+      weight.trim().isEmpty ? 0 : double.parse(weight.trim());
 
       final pet = Pet(
         id: '',
@@ -117,8 +119,8 @@ class PetFormController extends ChangeNotifier {
         species: species!.trim(),
         breed: breed.trim(),
         gender: gender!.trim(),
-        age: months, // double
-        weight: petWeight, // double
+        age: months,
+        weight: weight.trim().isEmpty ? 0 : double.parse(weight.trim()),
         medicalInfo: medicalInfo.trim(),
         imageUrl: imageUrl ?? '',
         isForAdoption: false,
