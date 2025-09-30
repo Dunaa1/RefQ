@@ -1,14 +1,14 @@
 import 'package:flutter/material.dart';
 import 'package:refq_app/views/pages/user_profile_view.dart';
 import 'package:refq_app/views/pages/services_page.dart';
-import 'package:refq_app/views/pages/location_page.dart'; // Make sure this exists
-import 'package:refq_app/views/pages/wallet_page.dart';   // Make sure this exists
+import 'package:refq_app/views/pages/location_page.dart';
+import 'package:refq_app/views/pages/wallet_page.dart';
 
 enum NavBarPage { none, services, location, wallet, profile }
 
 class CustomBottomNavBar extends StatelessWidget {
   final String? currentUserId;
-  final NavBarPage currentPage; // NEW: current active page
+  final NavBarPage currentPage;
 
   const CustomBottomNavBar({
     this.currentUserId,
@@ -17,30 +17,37 @@ class CustomBottomNavBar extends StatelessWidget {
   }) : super(key: key);
 
   Color _iconColor(NavBarPage page) {
-    // Highlight the icon if it's the current page
     return page == currentPage ? Colors.yellow : Colors.white;
   }
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      height: 80,
-      decoration: const BoxDecoration(
-        gradient: LinearGradient(
-          colors: [Color(0xFF0C1B4D), Color(0xFF3A4F9A)],
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
+    return SafeArea(
+      bottom: true, // Prevents overlap with OS navigation bar
+      child: Container(
+        padding: const EdgeInsets.symmetric(vertical: 10),
+        decoration: const BoxDecoration(
+          gradient: LinearGradient(
+            colors: [Color(0xFF0C1B4D), Color(0xFF3A4F9A)],
+            begin: Alignment.topLeft,
+            end: Alignment.bottomRight,
+          ),
+          borderRadius: BorderRadius.only(
+            topLeft: Radius.circular(25),
+            topRight: Radius.circular(25),
+          ),
+          boxShadow: [
+            BoxShadow(
+              color: Colors.black26,
+              blurRadius: 8,
+              offset: Offset(0, -2), // soft shadow above navbar
+            ),
+          ],
         ),
-        borderRadius: BorderRadius.only(
-          topLeft: Radius.circular(25),
-          topRight: Radius.circular(25),
-        ),
-      ),
-      child: Center(
         child: Row(
           mainAxisAlignment: MainAxisAlignment.spaceEvenly,
           children: [
-            // Services Page (Menu)
+            // Services Page
             IconButton(
               onPressed: () {
                 if (currentUserId != null &&
