@@ -415,25 +415,53 @@ class _EditPetView extends StatelessWidget {
   }
 
   Future<void> _confirmAndDelete(BuildContext context, EditPetController c) async {
-    final yes = await showDialog<bool>(
+    final confirm = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text('Remove pet?'),
-        content: const Text(
-          'This will remove the pet from your profile and database. This action cannot be undone.',
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+        title: const Text(
+          "Remove Pet",
+          style: TextStyle(
+            fontWeight: FontWeight.bold,
+            fontSize: 20,
+            color: Color(0xFF0C1B4D),
+          ),
         ),
+        content: const Text(
+          "Are you sure you want to remove this pet? This action cannot be undone.",
+          style: TextStyle(fontSize: 16, height: 1.4),
+        ),
+        actionsAlignment: MainAxisAlignment.spaceBetween,
         actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
           TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: const Text(
+              "Cancel",
+              style: TextStyle(color: Colors.grey, fontWeight: FontWeight.w500),
+            ),
+          ),
+          ElevatedButton(
             onPressed: () => Navigator.pop(ctx, true),
-            child: const Text('Remove', style: TextStyle(color: Colors.red)),
+            style: ElevatedButton.styleFrom(
+              backgroundColor: const Color(0xFF0C1B4D),
+              foregroundColor: Colors.white,
+              padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 10),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(8),
+              ),
+            ),
+            child: const Text(
+              "Yes, Remove",
+              style: TextStyle(fontWeight: FontWeight.w600),
+            ),
           ),
         ],
       ),
     );
 
-    if (yes != true) return;
+    if (confirm != true) return;
 
+    // 🔹 إظهار لودينغ مؤقت أثناء الحذف
     showDialog(
       context: context,
       barrierDismissible: false,
@@ -441,6 +469,7 @@ class _EditPetView extends StatelessWidget {
     );
 
     try {
+      // حذف الصورة من Storage إذا كانت موجودة
       final raw = c.pet.imageUrl?.trim();
       if (raw != null && raw.isNotEmpty) {
         try {
@@ -452,6 +481,7 @@ class _EditPetView extends StatelessWidget {
         } catch (_) {}
       }
 
+      // حذف pet من user/pets
       final uid = c.currentUserId;
       if (uid != null && uid.isNotEmpty) {
         try {
@@ -464,21 +494,53 @@ class _EditPetView extends StatelessWidget {
         } catch (_) {}
       }
 
+      // حذف pet من مجموعة pets العامة
       await FirebaseFirestore.instance.collection('pets').doc(c.pet.id).delete();
 
+      // إغلاق اللودينغ
+      if (context.mounted) Navigator.pop(context);
+
+      // 🔹 عرض Snackbar نجاح أنيق
       if (context.mounted) {
-        Navigator.pop(context);
-        Navigator.pop(context, true);
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Row(
+              children: const [
+                Icon(Icons.check_circle, color: Colors.white),
+                SizedBox(width: 12),
+                Expanded(
+                  child: Text(
+                    'Pet removed successfully!',
+                    style: TextStyle(color: Colors.white, fontSize: 16),
+                  ),
+                ),
+              ],
+            ),
+            backgroundColor: Colors.green,
+            behavior: SnackBarBehavior.floating,
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(8),
+            ),
+            duration: const Duration(seconds: 2),
+          ),
+        );
       }
+
+      // إغلاق الصفحة والرجوع
+      if (context.mounted) Navigator.pop(context, true);
     } catch (e) {
       if (context.mounted) Navigator.pop(context);
       if (context.mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Failed to remove pet: $e')),
+          SnackBar(
+            content: Text('Failed to remove pet: $e'),
+            backgroundColor: Colors.red,
+          ),
         );
       }
     }
   }
+
 }
 
 // --------------- Widgets ---------------
