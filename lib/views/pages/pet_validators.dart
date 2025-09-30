@@ -10,9 +10,9 @@ class PetValidators {
     final text = v?.trim() ?? '';
     if (text.isEmpty) return null;
     if (text.length > 50) return 'Max 50 characters';
-    final regex = RegExp(r'^[A-Za-z\u0600-\u06FF\s]+$');
+    final regex = RegExp(r'^[A-Za-z\u0600-\u06FF\s\-]+$');
     if (!regex.hasMatch(text)) {
-      return 'Only letters allowed';
+      return 'Only letters, spaces, and hyphens allowed';
     }
 
     return null;
