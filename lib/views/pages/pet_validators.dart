@@ -7,15 +7,22 @@ class PetValidators {
   }
 
   static String? validateBreed(String? v) {
-    if (v != null && v.trim().length > 50) return 'Max 50 characters';
+    final text = v?.trim() ?? '';
+    if (text.isEmpty) return null;
+    if (text.length > 50) return 'Max 50 characters';
+    final regex = RegExp(r'^[A-Za-z\u0600-\u06FF\s]+$');
+    if (!regex.hasMatch(text)) {
+      return 'Only letters allowed';
+    }
+
     return null;
   }
 
   static String? validateAgeMonths(String? v) {
     if (v == null || v.trim().isEmpty) return 'Age is required';
-    final i = int.tryParse(v.trim());
+    final i = double.tryParse(v.trim());
     if (i == null) return 'Enter a valid number';
-    if (i < 0) return 'Cannot be negative';
+    if (i <= 0) return 'Cannot be negative';
     if (i > 360) return 'Max 360 months (30 years)';
     return null;
   }

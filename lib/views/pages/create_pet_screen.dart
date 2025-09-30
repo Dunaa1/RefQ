@@ -30,7 +30,8 @@ class _CreatePetView extends StatelessWidget {
       final id = await context.read<PetFormController>().save();
       if (id != null && context.mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Pet profile created')),
+          const SnackBar(content: Text('Pet profile created'),
+            backgroundColor: Colors.green,),
         );
         Navigator.of(context).pop(true);
       } else if (c.errors.isNotEmpty && context.mounted) {
