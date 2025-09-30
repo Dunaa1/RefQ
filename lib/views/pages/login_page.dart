@@ -117,7 +117,7 @@ class _LoginPageState extends State<LoginPage>
     final password = _passwordController.text.trim();
 
     if (email.isEmpty || password.isEmpty) {
-      showCustomSnackBar(context, "Please fill in all fields", isError: true);
+      showCustomSnackBar(context, "Please fill all fields", isError: true);
       return;
     }
 
@@ -134,7 +134,7 @@ class _LoginPageState extends State<LoginPage>
 
       if (docSnapshot.exists) {
         final userData = docSnapshot.data();
-        print("Logged in as: ${userData?['name'] ?? 'No name set'}");
+        print("Logged in as: ${userData?['name'] ?? 'No name'}");
       } else {
         print("No Firestore document found for this user.");
       }
@@ -146,17 +146,34 @@ class _LoginPageState extends State<LoginPage>
       );
 
       showCustomSnackBar(context, "Login successful!", isSuccess: true);
+
     } on FirebaseAuthException catch (e) {
-      showCustomSnackBar(context, "Failed: ${e.message}", isError: true);
+      String message;
+      switch (e.code) {
+        case 'invalid-email':
+          message = "Invalid email address";
+          break;
+        case 'user-not-found':
+          message = "No account found with this email";
+          break;
+        case 'wrong-password':
+          message = "Incorrect password";
+          break;
+        case 'user-disabled':
+          message = "This account is disabled";
+          break;
+        case 'too-many-requests':
+          message = "Too many attempts. Try later";
+          break;
+        default:
+          message = "Login failed. Try again";
+      }
+      showCustomSnackBar(context, message, isError: true);
     } catch (e, stackTrace) {
       print("Unexpected error: $e");
       print("Stack trace: $stackTrace");
 
-      showCustomSnackBar(
-        context,
-        "Unexpected error occurred. Please try again.",
-        isError: true,
-      );
+      showCustomSnackBar(context, "Something went wrong. Try again", isError: true);
     } finally {
       setState(() => isLoading = false);
     }
@@ -173,7 +190,7 @@ class _LoginPageState extends State<LoginPage>
 
     try {
       await FirebaseAuth.instance.sendPasswordResetEmail(email: email);
-      showCustomSnackBar(context, "Password reset link sent to your email",
+      showCustomSnackBar(context, "Password reset link sent to your registered email",
           isSuccess: true);
     } on FirebaseAuthException catch (e) {
       showCustomSnackBar(context, "Error: ${e.message}", isError: true);
