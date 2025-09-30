@@ -16,7 +16,7 @@ class LocationPage extends StatelessWidget {
       ),
       body: Center(
         child: Text(
-          "Location Page (User: $userId) – coming soon!",
+          "Location Page – coming soon!",
           style: const TextStyle(fontSize: 18),
         ),
       ),

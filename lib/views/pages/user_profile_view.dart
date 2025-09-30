@@ -156,12 +156,20 @@ class _ProfilePageState extends State<ProfilePage> {
                               backgroundColor: const Color(0xFF0C1B4D),
                               foregroundColor: Colors.white,
                               shape: RoundedRectangleBorder(
-                                  borderRadius: BorderRadius.circular(10)),
-                              padding: const EdgeInsets.symmetric(
-                                  horizontal: 14, vertical: 10),
+                                borderRadius: BorderRadius.circular(10),
+                              ),
+                              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
                             ),
-                            child: const Text('Add Pet'),
-                          ),
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min, // keeps button compact
+                              children: const [
+                                Text('Add Pet'),
+                                SizedBox(width: 6), // spacing between text & icon
+                                Icon(Icons.add, size: 18, color: Colors.white),
+                              ],
+                            ),
+                          )
+
                         ],
                       ),
                       const SizedBox(height: 12),
