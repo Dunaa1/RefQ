@@ -152,16 +152,19 @@ class EditPetController extends ChangeNotifier {
 
   void updateWeight(String value) {
     weightController.text = value;
-    final w = double.tryParse(value);
     if (value.trim().isEmpty) {
-      errors['weight'] = 'Weight is required';
-    } else if (w == null || w <= 0) {
-      errors['weight'] = 'Enter a valid number';
+      errors['weight'] = null; // optional
     } else {
-      errors['weight'] = null;
+      final w = double.tryParse(value);
+      if (w == null || w < 0) {
+        errors['weight'] = 'Enter a valid number';
+      } else {
+        errors['weight'] = null;
+      }
     }
     notifyListeners();
   }
+
 
   void updateBreed(String value) {
     // Regex: must start with a letter, then can have letters, dashes, or spaces
@@ -217,7 +220,7 @@ class EditPetController extends ChangeNotifier {
       species: selectedSpecies?.trim() ?? '',
       gender: selectedGender?.trim() ?? '',
       age: double.tryParse(ageController.text.trim()) ?? pet.age,
-      weight: double.tryParse(weightController.text.trim()) ?? pet.weight,
+      weight: double.tryParse(weightController.text.trim()) ?? 0,
       medicalInfo: medicalController.text.trim(),
       imageUrl: imageUrl?.trim(),
     );

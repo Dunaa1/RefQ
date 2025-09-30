@@ -1,3 +1,4 @@
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'welcome_page.dart'; // Make sure to import your WelcomePage
 
@@ -32,10 +33,18 @@ class CustomTopBar extends StatelessWidget {
             children: [
               // Left side - Logout icon
               IconButton(
-                onPressed: () {
-                  Navigator.of(context).pushReplacement(
-                    MaterialPageRoute(builder: (context) => WelcomePage()),
-                  );
+                onPressed: () async {
+                  try {
+                    await FirebaseAuth.instance.signOut(); // ✅ Sign out
+                    Navigator.of(context).pushReplacement(
+                      MaterialPageRoute(builder: (context) => const WelcomePage()),
+                    );
+                  } catch (e) {
+                    // Optional: show an error if logout fails
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      SnackBar(content: Text('Logout failed: $e')),
+                    );
+                  }
                 },
                 icon: const Icon(
                   Icons.logout,
@@ -43,7 +52,6 @@ class CustomTopBar extends StatelessWidget {
                   size: 28,
                 ),
               ),
-
               // Center - Title (dynamic)
               Text(
                 title,
