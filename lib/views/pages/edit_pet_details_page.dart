@@ -409,9 +409,22 @@ class _EditPetView extends StatelessWidget {
 
                                 if (!c.isValid) {
                                   ScaffoldMessenger.of(context).showSnackBar(
-                                    const SnackBar(
-                                        content: Text('Please enter valid input')),
+                                    SnackBar(
+                                      behavior: SnackBarBehavior.floating,
+                                      backgroundColor: Colors.red,
+                                      content: Row(
+                                        children: const [
+                                          Icon(Icons.error_outline, color: Colors.white),
+                                          SizedBox(width: 8),
+                                          Text(
+                                            'Please enter valid input',
+                                            style: TextStyle(color: Colors.white),
+                                          ),
+                                        ],
+                                      ),
+                                    ),
                                   );
+
                                   return;
                                 }
                                 await c.save();

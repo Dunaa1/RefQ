@@ -35,6 +35,10 @@ class _CreatePetViewState extends State<_CreatePetView> {
   late final TextEditingController ageController;
   late final TextEditingController weightController;
 
+  // Cache the species list
+  List<String>? _speciesList;
+  bool _isLoadingSpecies = true;
+
   @override
   void initState() {
     super.initState();
@@ -42,6 +46,33 @@ class _CreatePetViewState extends State<_CreatePetView> {
     nameController = TextEditingController(text: c.name);
     ageController = TextEditingController(text: c.ageMonths);
     weightController = TextEditingController(text: c.weight);
+
+    // Load species once
+    _loadSpecies();
+  }
+
+  Future<void> _loadSpecies() async {
+    try {
+      final snapshot = await FirebaseFirestore.instance.collection('type').get();
+      final species = snapshot.docs
+          .map((doc) => (doc.data()['species']?.toString() ?? ''))
+          .where((s) => s.isNotEmpty)
+          .toList();
+
+      if (mounted) {
+        setState(() {
+          _speciesList = species;
+          _isLoadingSpecies = false;
+        });
+      }
+    } catch (e) {
+      if (mounted) {
+        setState(() {
+          _speciesList = [];
+          _isLoadingSpecies = false;
+        });
+      }
+    }
   }
 
   @override
@@ -57,11 +88,22 @@ class _CreatePetViewState extends State<_CreatePetView> {
     if (!ok) {
       if (context.mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('Please fix the highlighted fields'),
+          SnackBar(
+            behavior: SnackBarBehavior.floating,
             backgroundColor: Colors.red,
+            content: Row(
+              children: const [
+                Icon(Icons.error_outline, color: Colors.white),
+                SizedBox(width: 8),
+                Text(
+                  'Please fix the highlighted fields',
+                  style: TextStyle(color: Colors.white),
+                ),
+              ],
+            ),
           ),
         );
+
       }
       return;
     }
@@ -69,11 +111,22 @@ class _CreatePetViewState extends State<_CreatePetView> {
     final id = await context.read<PetFormController>().save();
     if (id != null && context.mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Pet profile created'),
+        SnackBar(
+          behavior: SnackBarBehavior.floating,
           backgroundColor: Colors.green,
+          content: Row(
+            children: const [
+              Icon(Icons.check_circle_outline, color: Colors.white),
+              SizedBox(width: 8),
+              Text(
+                'Pet Profile Created',
+                style: TextStyle(color: Colors.white),
+              ),
+            ],
+          ),
         ),
       );
+
       Navigator.of(context).pop(true);
     } else if (c.errors.isNotEmpty && context.mounted) {
       final msg = c.errors.values.first;
@@ -181,66 +234,34 @@ class _CreatePetViewState extends State<_CreatePetView> {
                                   child: _Field(
                                     label: 'Species *',
                                     error: c.errors['species'],
-                                    child: StreamBuilder<QuerySnapshot>(
-                                      stream: FirebaseFirestore.instance
-                                          .collection('type')
-                                          .snapshots(),
-                                      builder: (context, snapshot) {
-                                        if (snapshot.connectionState ==
-                                            ConnectionState.waiting) {
-                                          return const Center(
-                                              child:
-                                              CircularProgressIndicator());
-                                        }
-                                        if (snapshot.hasError) {
-                                          return const Text(
-                                              'Error loading species');
-                                        }
-                                        if (!snapshot.hasData ||
-                                            snapshot.data!.docs.isEmpty) {
-                                          return const Text(
-                                              'No species found');
-                                        }
-
-                                        final speciesList = snapshot
-                                            .data!.docs
-                                            .map((doc) {
-                                          final data = doc.data()
-                                          as Map<String, dynamic>;
-                                          return data['species']
-                                              ?.toString() ??
-                                              '';
-                                        })
-                                            .where((s) => s.isNotEmpty)
-                                            .toList();
-
-                                        return DropdownButtonFormField<
-                                            String>(
-                                          isExpanded: true,
-                                          value: (c.species != null &&
-                                              c.species!.isNotEmpty)
-                                              ? c.species
-                                              : null,
-                                          onChanged: (value) =>
-                                              c.updateSpecies(value ?? ''),
-                                          decoration: const InputDecoration(
-                                            hintText: 'Select species',
-                                            border: OutlineInputBorder(),
-                                          ),
-                                          items: speciesList
-                                              .map((species) {
-                                            return DropdownMenuItem<String>(
-                                              value: species,
-                                              child: Text(species),
-                                            );
-                                          }).toList(),
-                                          validator: (v) {
-                                            if (v == null || v.isEmpty) {
-                                              return 'Species is required';
-                                            }
-                                            return null;
-                                          },
+                                    child: _isLoadingSpecies
+                                        ? const Center(
+                                      child: Padding(
+                                        padding: EdgeInsets.all(16.0),
+                                        child: CircularProgressIndicator(),
+                                      ),
+                                    )
+                                        : DropdownButtonFormField<String>(
+                                      isExpanded: true,
+                                      value: (c.species != null && c.species!.isNotEmpty)
+                                          ? c.species
+                                          : null,
+                                      onChanged: (value) => c.updateSpecies(value ?? ''),
+                                      decoration: const InputDecoration(
+                                        hintText: 'Select species',
+                                        border: OutlineInputBorder(),
+                                      ),
+                                      items: (_speciesList ?? []).map((species) {
+                                        return DropdownMenuItem<String>(
+                                          value: species,
+                                          child: Text(species),
                                         );
+                                      }).toList(),
+                                      validator: (v) {
+                                        if (v == null || v.isEmpty) {
+                                          return 'Species is required';
+                                        }
+                                        return null;
                                       },
                                     ),
                                   ),
@@ -253,13 +274,9 @@ class _CreatePetViewState extends State<_CreatePetView> {
                                     child: TextFormField(
                                       initialValue: c.breed,
                                       onChanged: c.updateBreed,
-                                      textInputAction:
-                                      TextInputAction.next,
-                                      decoration: const InputDecoration(
-                                          hintText: ''),
-                                      validator:
-                                      PetValidators.validateBreed,
-
+                                      textInputAction: TextInputAction.next,
+                                      decoration: const InputDecoration(hintText: ''),
+                                      validator: PetValidators.validateBreed,
                                       inputFormatters: [
                                         FilteringTextInputFormatter.allow(RegExp(r'[A-Za-z0-9\s-]')),
                                       ],
