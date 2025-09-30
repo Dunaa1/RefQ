@@ -153,7 +153,7 @@ class EditPetController extends ChangeNotifier {
   void updateWeight(String value) {
     weightController.text = value;
     if (value.trim().isEmpty) {
-      errors['weight'] = null; // optional
+      errors['weight'] = null; // Weight is optional
     } else {
       final w = double.tryParse(value);
       if (w == null || w < 0) {
@@ -164,7 +164,6 @@ class EditPetController extends ChangeNotifier {
     }
     notifyListeners();
   }
-
 
   void updateBreed(String value) {
     // Regex: must start with a letter, then can have letters, dashes, or spaces
@@ -192,8 +191,7 @@ class EditPetController extends ChangeNotifier {
         nameController.text.trim().isNotEmpty &&
         selectedSpecies != null &&
         selectedGender != null &&
-        ageController.text.trim().isNotEmpty &&
-        weightController.text.trim().isNotEmpty;
+        ageController.text.trim().isNotEmpty;
   }
 
   // ---------------- Save Method ----------------
@@ -220,7 +218,9 @@ class EditPetController extends ChangeNotifier {
       species: selectedSpecies?.trim() ?? '',
       gender: selectedGender?.trim() ?? '',
       age: double.tryParse(ageController.text.trim()) ?? pet.age,
-      weight: double.tryParse(weightController.text.trim()) ?? 0,
+      weight: weightController.text.trim().isEmpty
+          ? 0
+          : (double.tryParse(weightController.text.trim()) ?? 0),
       medicalInfo: medicalController.text.trim(),
       imageUrl: imageUrl?.trim(),
     );
@@ -279,7 +279,7 @@ class _EditPetView extends StatelessWidget {
             AnimatedPositioned(
               duration: const Duration(milliseconds: 300),
               curve: Curves.easeInOut,
-              top: c.isEditing ? 50 : screenHeight * 0.21,
+              top: c.isEditing ? 50 : screenHeight * 0.12,
               left: 0,
               right: 0,
               child: Center(
@@ -298,14 +298,14 @@ class _EditPetView extends StatelessWidget {
                       ),
                       if (c.isEditing)
                         Positioned(
-                          bottom: -6,
-                          right: -6,
+                          bottom: 8,
+                          right: 8,
                           child: Material(
                             elevation: 6,
-                            shape: const CircleBorder(),
+                            borderRadius: BorderRadius.circular(8),
                             color: kBlue,
                             child: InkWell(
-                              customBorder: const CircleBorder(),
+                              borderRadius: BorderRadius.circular(8),
                               onTap: () async {
                                 final source =
                                 await showModalBottomSheet<ImageSource?>(
@@ -520,6 +520,7 @@ class _EditPetView extends StatelessWidget {
                                       decimal: true),
                                   decoration: InputDecoration(
                                     labelText: 'Weight (kg)',
+                                    hintText: 'Optional',
                                     errorText: c.errors['weight'],
                                   ),
                                   onChanged: c.updateWeight,
@@ -548,7 +549,7 @@ class _EditPetView extends StatelessWidget {
                                     title: 'Gender', value: c.pet.gender),
                                 _InfoPill(
                                     title: 'Weight',
-                                    value: '${c.pet.weight}kg'),
+                                    value: c.pet.weight == 0 ? '—' : '${c.pet.weight}kg'),
                                 _InfoPill(
                                     title: 'Species', value: c.pet.species),
                                 _InfoPill(
@@ -760,11 +761,12 @@ class _PetPhotoBox extends StatelessWidget {
       width: size,
       height: size,
       decoration: BoxDecoration(
-        shape: BoxShape.circle,
+        borderRadius: BorderRadius.circular(20),
         border: Border.all(color: Colors.white, width: 8),
         boxShadow: const [BoxShadow(color: Colors.black26, blurRadius: 10)],
       ),
-      child: ClipOval(
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(12),
         child: localImage != null
             ? Image.file(localImage!, fit: BoxFit.cover)
             : (imageUrl != null && imageUrl!.isNotEmpty

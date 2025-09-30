@@ -205,9 +205,10 @@ class PetDetailsPage extends StatelessWidget {
   }
 
   static String _numOrDash(num? v, {String? suffix}) {
-    if (v == null) return '-';
+    if (v == null || v == 0) return '-';
     return suffix == null ? '$v' : '$v$suffix';
   }
+
 }
 
 // ---------- Info Pill ----------
