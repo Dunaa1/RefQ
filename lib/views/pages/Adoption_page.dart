@@ -84,68 +84,147 @@ class _AdoptionPageState extends State<AdoptionPage> {
         currentPage: NavBarPage.none,
       ),
 
+      // داخل build في AdoptionPage
       body: SafeArea(
         top: false,
         child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-          child: Column(
-            children: [
-              Row(
-                children: [
-                  GestureDetector(
-                    onTap: _openFilterSheet,
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                      decoration: BoxDecoration(
-                        color: kBabyBlue,
-                        borderRadius: BorderRadius.circular(999),
-                      ),
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          const Icon(Icons.filter_list, size: 18, color: kNavy),
-                          const SizedBox(width: 6),
-                          Text(
-                            _currentFiltersLabel,
-                            style: const TextStyle(
-                              fontWeight: FontWeight.w600,
-                              color: kNavy,
+          child: StreamBuilder<List<Pet>>(
+            stream: _petsStream,
+            builder: (context, snap) {
+              if (snap.connectionState == ConnectionState.waiting) {
+                return const Center(child: CircularProgressIndicator());
+              }
+              if (snap.hasError) {
+                return Center(child: Text('Error: ${snap.error}'));
+              }
+
+              final all = snap.data ?? [];
+              if (all.isEmpty) {
+                // حتى هنا نعرض صف الفلتر + عداد 0 لو حبيت
+                return Column(
+                  children: [
+                    Row(
+                      children: [
+                        GestureDetector(
+                          onTap: _openFilterSheet,
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                            decoration: BoxDecoration(
+                              color: kBabyBlue,
+                              borderRadius: BorderRadius.circular(999),
+                            ),
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                const Icon(Icons.filter_list, size: 18, color: kNavy),
+                                const SizedBox(width: 6),
+                                Text(
+                                  _currentFiltersLabel,
+                                  style: const TextStyle(
+                                    fontWeight: FontWeight.w600,
+                                    color: kNavy,
+                                  ),
+                                ),
+                              ],
                             ),
                           ),
-                        ],
-                      ),
+                        ),
+                        const Spacer(),
+                        const CountPill(count: 0),
+                      ],
                     ),
+                    const SizedBox(height: 12),
+                    const Expanded(
+                      child: Center(child: Text('No pets for adoption yet.')),
+                    ),
+                  ],
+                );
+              }
+
+              final pets = _applyFilters(all);       // ← هنا الفلترة
+              final count = pets.length;             // ← وهنا العداد
+
+              if (pets.isEmpty) {
+                return Column(
+                  children: [
+                    Row(
+                      children: [
+                        GestureDetector(
+                          onTap: _openFilterSheet,
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                            decoration: BoxDecoration(
+                              color: kBabyBlue,
+                              borderRadius: BorderRadius.circular(999),
+                            ),
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                const Icon(Icons.filter_list, size: 18, color: kNavy),
+                                const SizedBox(width: 6),
+                                Text(
+                                  _currentFiltersLabel,
+                                  style: const TextStyle(
+                                    fontWeight: FontWeight.w600,
+                                    color: kNavy,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                        const Spacer(),
+                        CountPill(count: count), // = 0 هنا
+                      ],
+                    ),
+                    const SizedBox(height: 12),
+                    const Expanded(
+                      child: Center(child: Text('No results match filters')),
+                    ),
+                  ],
+                );
+              }
+
+              const palette = [kPurple, kOrange, kBabyBlue, kGreen];
+
+              return Column(
+                children: [
+                  Row(
+                    children: [
+                      GestureDetector(
+                        onTap: _openFilterSheet,
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                          decoration: BoxDecoration(
+                            color: kBabyBlue,
+                            borderRadius: BorderRadius.circular(999),
+                          ),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              const Icon(Icons.filter_list, size: 18, color: kNavy),
+                              const SizedBox(width: 6),
+                              Text(
+                                _currentFiltersLabel,
+                                style: const TextStyle(
+                                  fontWeight: FontWeight.w600,
+                                  color: kNavy,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                      const Spacer(),
+                      CountPill(count: count), // ← الآن يتحدث فورًا بعد أي setState
+                    ],
                   ),
-                  const Spacer(),
-                  CountPill(
-                    countStream: _petsStream.map((all) => _applyFilters(all).length),
-                  ),
-                ],
-              ),
 
-              const SizedBox(height: 12),
+                  const SizedBox(height: 12),
 
-              Expanded(
-                child: StreamBuilder<List<Pet>>(
-                  stream: _petsStream,
-                  builder: (context, snap) {
-                    if (snap.connectionState == ConnectionState.waiting) {
-                      return const Center(child: CircularProgressIndicator());
-                    }
-                    if (snap.hasError) {
-                      return Center(child: Text('Error: ${snap.error}'));
-                    }
-                    final all = snap.data ?? [];
-                    if (all.isEmpty) {
-                      return const Center(child: Text('No pets for adoption yet.'));
-                    }
-
-                    final pets = _applyFilters(all);
-                    if (pets.isEmpty) {
-                      return const Center(child: Text('No results match filters'));
-                    }
-
-                    return GridView.builder(
+                  Expanded(
+                    child: GridView.builder(
                       gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
                         crossAxisCount: 2,
                         mainAxisSpacing: 14,
@@ -166,14 +245,15 @@ class _AdoptionPageState extends State<AdoptionPage> {
                           ),
                         );
                       },
-                    );
-                  },
-                ),
-              ),
-            ],
+                    ),
+                  ),
+                ],
+              );
+            },
           ),
         ),
       ),
+
 
       floatingActionButtonLocation: FloatingActionButtonLocation.endFloat,
       floatingActionButton: Padding(

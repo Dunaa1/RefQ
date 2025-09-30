@@ -16,7 +16,7 @@ class WalletPage extends StatelessWidget {
       ),
       body: Center(
         child: Text(
-          "Wallet Page (User: $userId) – coming soon!",
+          "Wallet Page – coming soon!",
           style: const TextStyle(fontSize: 18),
         ),
       ),

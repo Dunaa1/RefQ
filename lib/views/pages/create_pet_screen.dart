@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
+
 import 'package:refq_app/views/pages/pet_validators.dart';
 import 'package:refq_app/data/theme_colors.dart';
 import 'package:refq_app/views/pages/pets_repository.dart';
@@ -27,9 +28,11 @@ class _CreatePetView extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = context.watch<PetFormController>();
 
+    final formKey = GlobalKey<FormState>();
+
     void savePet() async {
-      final form = Form.of(context);
-      if (form == null || !form.validate()) {
+      final ok = formKey.currentState?.validate() ?? false;
+      if (!ok) {
         if (context.mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
             const SnackBar(
@@ -125,6 +128,7 @@ class _CreatePetView extends StatelessWidget {
                         ),
                       ),
                       child: Form(
+                        key: formKey,
                         autovalidateMode: AutovalidateMode.onUserInteraction,
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
@@ -202,9 +206,9 @@ class _CreatePetView extends StatelessWidget {
                                       textInputAction: TextInputAction.next,
                                       decoration: const InputDecoration(hintText: ''),
                                       validator: PetValidators.validateBreed,
-                                      inputFormatters:  [
+                                      inputFormatters: [
                                         FilteringTextInputFormatter.allow(
-                                          RegExp(r"[A-Za-z\u0600-\u06FF\s\-]"),
+                                          RegExp(r'^[A-Za-z][A-Za-z\s-]*$'),
                                         ),
                                       ],
                                     ),
@@ -246,12 +250,12 @@ class _CreatePetView extends StatelessWidget {
                                       initialValue: c.ageMonths,
                                       onChanged: c.updateAgeMonths,
                                       keyboardType: const TextInputType.numberWithOptions(decimal: true),
-                                      inputFormatters:[
+                                      inputFormatters: [
                                         FilteringTextInputFormatter.allow(
-                                          RegExp(r'^\d*\.?\d{0,1}$'),
+                                          RegExp(r'^\d*\.?\d*$'),
                                         ),
                                       ],
-                                      decoration: const InputDecoration(hintText: 'e.g., 0.5, 3, 12.5'),
+                                      decoration: const InputDecoration(hintText: 'e.g., 0.5, 3, 12.75'),
                                       validator: PetValidators.validateAgeMonths,
                                     ),
                                   ),
@@ -259,8 +263,7 @@ class _CreatePetView extends StatelessWidget {
                                 const SizedBox(width: 12),
                                 Expanded(
                                   child: _Field(
-                                    label: 'Weight (kg) *',
-                                    error: c.errors['weight'],
+                                    label: 'Weight (kg)',
                                     child: TextFormField(
                                       initialValue: c.weight,
                                       onChanged: c.updateWeight,
@@ -318,7 +321,7 @@ class _CreatePetView extends StatelessWidget {
                                     padding: const EdgeInsets.all(12),
                                     elevation: 0,
                                   ),
-                                  onPressed: (!c.isSaving && c.isValid) ? savePet : null,
+                                  onPressed: !c.isSaving ? savePet : null,
                                   child: c.isSaving
                                       ? const SizedBox(
                                     width: 22,
@@ -367,7 +370,11 @@ class _Field extends StatelessWidget {
         children: [
           Text(
             label,
-            style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w500, color: Colors.black),
+            style: const TextStyle(
+              fontSize: 14,
+              fontWeight: FontWeight.w500,
+              color: Colors.black,
+            ),
           ),
           const SizedBox(height: 8),
           child,
