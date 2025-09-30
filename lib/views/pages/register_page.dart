@@ -25,6 +25,7 @@ class _RegisterPageState extends State<RegisterPage>
   bool isLoading = false;
   bool _isVolunteer = false;
   bool _isPetSitter = false;
+  bool _isPasswordVisible = false;
 
   late AnimationController _controller;
   late Animation<double> _float1;
@@ -360,13 +361,26 @@ class _RegisterPageState extends State<RegisterPage>
                                     ),
                                     const SizedBox(height: 20),
 
-                                    // Password field
+                                    // Password field with visibility toggle
                                     _buildTextField(
                                       label: "Password",
                                       controller: _passwordController,
                                       hint: "Enter your password",
-                                      obscure: true,
+                                      obscure: !_isPasswordVisible,
                                       validator: validatePassword,
+                                      suffixIcon: IconButton(
+                                        icon: Icon(
+                                          _isPasswordVisible
+                                              ? Icons.visibility
+                                              : Icons.visibility_off,
+                                          color: const Color(0xFF064273).withOpacity(0.6),
+                                        ),
+                                        onPressed: () {
+                                          setState(() {
+                                            _isPasswordVisible = !_isPasswordVisible;
+                                          });
+                                        },
+                                      ),
                                     ),
                                     const SizedBox(height: 24),
 
@@ -393,7 +407,7 @@ class _RegisterPageState extends State<RegisterPage>
                                         });
                                       },
                                     ),
-                                    _buildRoleCheckbox( //hh
+                                    _buildRoleCheckbox(
                                       title: "Pet Sitter",
                                       description: "I want to board pets",
                                       value: _isPetSitter,
@@ -528,6 +542,7 @@ class _RegisterPageState extends State<RegisterPage>
     String? Function(String?)? validator,
     TextInputType keyboardType = TextInputType.text,
     bool obscure = false,
+    Widget? suffixIcon,
   }) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -579,6 +594,7 @@ class _RegisterPageState extends State<RegisterPage>
                 horizontal: 16,
                 vertical: 12,
               ),
+              suffixIcon: suffixIcon,
             ),
           ),
         ),

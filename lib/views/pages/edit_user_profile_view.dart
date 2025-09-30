@@ -41,17 +41,71 @@ class _EditProfilePageState extends State<EditProfilePage> {
     super.dispose();
   }
 
+  // ✅ تم التعديل هنا لإضافة الكاميرا والمعرض والإزالة
   Future<void> _pickImage() async {
-    final picked = await _picker.pickImage(
-      source: ImageSource.gallery,
-      imageQuality: 75,
+    showModalBottomSheet(
+      context: context,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
+      ),
+      builder: (context) {
+        return SafeArea(
+          child: Wrap(
+            children: [
+              ListTile(
+                leading: const Icon(Icons.camera_alt, color: Color(0xFF0C1B4D)),
+                title: const Text('Take Photo'),
+                onTap: () async {
+                  Navigator.pop(context);
+                  final picked = await _picker.pickImage(
+                    source: ImageSource.camera,
+                    imageQuality: 75,
+                  );
+                  if (picked != null) {
+                    setState(() {
+                      _pickedImageFile = File(picked.path);
+                      _removeProfileImage = false;
+                    });
+                  }
+                },
+              ),
+              ListTile(
+                leading:
+                const Icon(Icons.photo_library, color: Color(0xFF0C1B4D)),
+                title: const Text('Choose from Gallery'),
+                onTap: () async {
+                  Navigator.pop(context);
+                  final picked = await _picker.pickImage(
+                    source: ImageSource.gallery,
+                    imageQuality: 75,
+                  );
+                  if (picked != null) {
+                    setState(() {
+                      _pickedImageFile = File(picked.path);
+                      _removeProfileImage = false;
+                    });
+                  }
+                },
+              ),
+              ListTile(
+                leading: const Icon(Icons.delete, color: Colors.red),
+                title: const Text('Remove Current Photo'),
+                onTap: () {
+                  Navigator.pop(context);
+                  _removeImage();
+                },
+              ),
+              const Divider(),
+              ListTile(
+                leading: const Icon(Icons.close, color: Colors.grey),
+                title: const Text('Cancel'),
+                onTap: () => Navigator.pop(context),
+              ),
+            ],
+          ),
+        );
+      },
     );
-    if (picked != null) {
-      setState(() {
-        _pickedImageFile = File(picked.path);
-        _removeProfileImage = false;
-      });
-    }
   }
 
   void _removeImage() {
@@ -148,7 +202,8 @@ class _EditProfilePageState extends State<EditProfilePage> {
           Expanded(
             child: controller.isLoading || user == null
                 ? const Center(
-              child: CircularProgressIndicator(color: Color(0xFF0C1B4D)),
+              child:
+              CircularProgressIndicator(color: Color(0xFF0C1B4D)),
             )
                 : SingleChildScrollView(
               padding: const EdgeInsets.symmetric(
@@ -171,8 +226,8 @@ class _EditProfilePageState extends State<EditProfilePage> {
           Padding(
             padding: const EdgeInsets.only(top: 16, left: 8),
             child: IconButton(
-              icon:
-              const Icon(Icons.arrow_back, color: Color(0xFF0C1B4D), size: 28),
+              icon: const Icon(Icons.arrow_back,
+                  color: Color(0xFF0C1B4D), size: 28),
               onPressed: () => Navigator.pop(context),
             ),
           ),
@@ -193,18 +248,9 @@ class _EditProfilePageState extends State<EditProfilePage> {
                   ),
                   child: _buildProfileImage(),
                 ),
-                Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    IconButton(
-                      onPressed: _removeImage,
-                      icon: const Icon(Icons.close, color: Colors.red),
-                    ),
-                    IconButton(
-                      onPressed: _pickImage,
-                      icon: const Icon(Icons.camera_alt, color: Colors.white),
-                    ),
-                  ],
+                IconButton(
+                  onPressed: _pickImage,
+                  icon: const Icon(Icons.camera_alt, color: Colors.white),
                 ),
               ],
             ),

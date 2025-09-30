@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 
+import 'package:refq_app/views/pages/pet_validators.dart';
 import 'package:refq_app/data/theme_colors.dart';
 import 'package:refq_app/views/pages/pets_repository.dart';
 import 'package:refq_app/views/pages/pet_form_controller.dart';
@@ -26,16 +28,39 @@ class _CreatePetView extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = context.watch<PetFormController>();
 
+    final formKey = GlobalKey<FormState>();
+
     void savePet() async {
+      final ok = formKey.currentState?.validate() ?? false;
+      if (!ok) {
+        if (context.mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(
+              content: Text('Please fix the highlighted fields'),
+              backgroundColor: Colors.red,
+            ),
+          );
+        }
+        return;
+      }
+
       final id = await context.read<PetFormController>().save();
       if (id != null && context.mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Pet profile created')),
+          const SnackBar(
+            content: Text('Pet profile created'),
+            backgroundColor: Colors.green,
+          ),
         );
         Navigator.of(context).pop(true);
       } else if (c.errors.isNotEmpty && context.mounted) {
         final msg = c.errors.values.first;
-        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(msg)));
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(msg),
+            backgroundColor: Colors.red,
+          ),
+        );
       }
     }
 
@@ -94,208 +119,224 @@ class _CreatePetView extends StatelessWidget {
                           border: inputBorder,
                           enabledBorder: inputBorder,
                           focusedBorder: inputBorder.copyWith(
-                            borderSide:
-                            const BorderSide(color: ThemeColors.primaryBlue),
+                            borderSide: const BorderSide(color: ThemeColors.primaryBlue),
                           ),
                           contentPadding: const EdgeInsets.symmetric(
-                              horizontal: 16, vertical: 14),
+                            horizontal: 16,
+                            vertical: 14,
+                          ),
                         ),
                       ),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          _Field(
-                            label: 'Pet Name *',
-                            error: c.errors['name'],
-                            child: TextFormField(
-                              initialValue: c.name,
-                              onChanged: c.updateName,
-                              textInputAction: TextInputAction.next,
-                              decoration: const InputDecoration(hintText: ''),
+                      child: Form(
+                        key: formKey,
+                        autovalidateMode: AutovalidateMode.onUserInteraction,
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            _Field(
+                              label: 'Pet Name *',
+                              error: c.errors['name'],
+                              child: TextFormField(
+                                initialValue: c.name,
+                                onChanged: c.updateName,
+                                textInputAction: TextInputAction.next,
+                                decoration: const InputDecoration(hintText: ''),
+                                validator: PetValidators.validateName,
+                              ),
                             ),
-                          ),
 
-                          Row(
-                            children: [
-                              Expanded(
-                                child: _Field(
-                                  label: 'Species *',
-                                  error: c.errors['species'],
-                                  child: StreamBuilder<QuerySnapshot>(
-                                    stream: FirebaseFirestore.instance.collection('type').snapshots(),
-                                    builder: (context, snapshot) {
-                                      if (snapshot.connectionState == ConnectionState.waiting) {
-                                        return const Center(child: CircularProgressIndicator());
-                                      }
-                                      if (snapshot.hasError) {
-                                        return const Text('Error loading species');
-                                      }
-                                      if (!snapshot.hasData || snapshot.data!.docs.isEmpty) {
-                                        return const Text('No species found');
-                                      }
+                            Row(
+                              children: [
+                                Expanded(
+                                  child: _Field(
+                                    label: 'Species *',
+                                    error: c.errors['species'],
+                                    child: StreamBuilder<QuerySnapshot>(
+                                      stream: FirebaseFirestore.instance.collection('type').snapshots(),
+                                      builder: (context, snapshot) {
+                                        if (snapshot.connectionState == ConnectionState.waiting) {
+                                          return const Center(child: CircularProgressIndicator());
+                                        }
+                                        if (snapshot.hasError) {
+                                          return const Text('Error loading species');
+                                        }
+                                        if (!snapshot.hasData || snapshot.data!.docs.isEmpty) {
+                                          return const Text('No species found');
+                                        }
 
-                                      final speciesList = snapshot.data!.docs.map((doc) {
-                                        final data = doc.data() as Map<String, dynamic>;
-                                        return data['species']?.toString() ?? '';
-                                      }).where((s) => s.isNotEmpty).toList();
+                                        final speciesList = snapshot.data!.docs
+                                            .map((doc) {
+                                          final data = doc.data() as Map<String, dynamic>;
+                                          return data['species']?.toString() ?? '';
+                                        })
+                                            .where((s) => s.isNotEmpty)
+                                            .toList();
 
-                                      return DropdownButtonFormField<String>(
-                                        isExpanded: true,
-                                        value: (c.species != null && c.species!.isNotEmpty)
-                                            ? c.species
-                                            : null,
-                                        onChanged: (value) => c.updateSpecies(value ?? ''),
-                                        decoration: const InputDecoration(
-                                          hintText: 'Select species',
-                                          border: OutlineInputBorder(),
+                                        return DropdownButtonFormField<String>(
+                                          isExpanded: true,
+                                          value: (c.species != null && c.species!.isNotEmpty) ? c.species : null,
+                                          onChanged: (value) => c.updateSpecies(value ?? ''),
+                                          decoration: const InputDecoration(
+                                            hintText: 'Select species',
+                                            border: OutlineInputBorder(),
+                                          ),
+                                          items: speciesList.map((species) {
+                                            return DropdownMenuItem<String>(
+                                              value: species,
+                                              child: Text(species),
+                                            );
+                                          }).toList(),
+                                          validator: (v) {
+                                            if (v == null || v.isEmpty) return 'Species is required';
+                                            return null;
+                                          },
+                                        );
+                                      },
+                                    ),
+                                  ),
+                                ),
+                                const SizedBox(width: 12),
+                                Expanded(
+                                  child: _Field(
+                                    label: 'Breed',
+                                    error: c.errors['breed'],
+                                    child: TextFormField(
+                                      initialValue: c.breed,
+                                      onChanged: c.updateBreed,
+                                      textInputAction: TextInputAction.next,
+                                      decoration: const InputDecoration(hintText: ''),
+                                      validator: PetValidators.validateBreed,
+                                      inputFormatters: [
+                                        FilteringTextInputFormatter.allow(
+                                          RegExp(r"[A-Za-z\u0600-\u06FF\s\-]"),
                                         ),
-                                        items: speciesList.map((species) {
-                                          return DropdownMenuItem<String>(
-                                            value: species,
-                                            child: Text(species),
-                                          );
-                                        }).toList(),
-                                      );
-                                    },
+                                      ],
+                                    ),
                                   ),
                                 ),
-                              ),
-                              const SizedBox(width: 12),
-                              Expanded(
-                                child: _Field(
-                                  label: 'Breed',
-                                  error: c.errors['breed'],
-                                  child: TextFormField(
-                                    initialValue: c.breed,
-                                    onChanged: c.updateBreed,
-                                    textInputAction: TextInputAction.next,
-                                    decoration: const InputDecoration(hintText: ''),
-                                  ),
-                                ),
-                              ),
-                            ],
-                          ),
-
-
-                          _Field(
-                            label: 'Gender *',
-                            error: c.errors['gender'],
-                            child: DropdownButtonFormField<String>(
-                              value: (c.gender != null && c.gender!.isNotEmpty)
-                                  ? c.gender
-                                  : null,
-                              onChanged: (value) => c.updateGender(value ?? ''),
-                              decoration: const InputDecoration(
-                                hintText: 'Select gender',
-                                border: OutlineInputBorder(),
-                              ),
-                              items: const [
-                                'Male',
-                                'Female',
-                                'Unknown'
-                              ].map((gender) {
-                                return DropdownMenuItem<String>(
-                                  value: gender,
-                                  child: Text(gender),
-                                );
-                              }).toList(),
+                              ],
                             ),
-                          ),
 
-                          Row(
-                            children: [
-                              Expanded(
-                                child: _Field(
-                                  label: 'Age (months) *',
-                                  error: c.errors['age'],
-                                  child: TextFormField(
-                                    initialValue: c.ageMonths,
-                                    onChanged: c.updateAgeMonths,
-                                    keyboardType: const TextInputType.numberWithOptions(decimal: true),
-                                    decoration: const InputDecoration(hintText: 'e.g., 2.5'),
-                                  ),
+                            _Field(
+                              label: 'Gender *',
+                              error: c.errors['gender'],
+                              child: DropdownButtonFormField<String>(
+                                value: (c.gender != null && c.gender!.isNotEmpty) ? c.gender : null,
+                                onChanged: (value) => c.updateGender(value ?? ''),
+                                decoration: const InputDecoration(
+                                  hintText: 'Select gender',
+                                  border: OutlineInputBorder(),
                                 ),
-                              ),
-                              const SizedBox(width: 12),
-                              Expanded(
-                                child: _Field(
-                                  label: 'Weight (kg) *',
-                                  error: c.errors['weight'],
-                                  child: TextFormField(
-                                    initialValue: c.weight,
-                                    onChanged: c.updateWeight,
-                                    keyboardType: const TextInputType.numberWithOptions(decimal: true),
-                                    decoration: const InputDecoration(hintText: 'e.g., 4.5'),
-                                  ),
-                                ),
-                              ),
-                            ],
-                          ),
-
-
-                          _Field(
-                            label: 'Medical Information',
-                            error: c.errors['medicalInfo'],
-                            child: TextFormField(
-                              initialValue: c.medicalInfo,
-                              onChanged: c.updateMedicalInfo,
-                              maxLines: 2,
-                              maxLength: 500,
-                              decoration: const InputDecoration(hintText: ''),
-                            ),
-                          ),
-
-                          _Field(
-                            label: 'Pet Photo',
-                            child: SizedBox(
-                              height: 80,
-                              child: PhotoPickerWidget(
-                                imageUrl: c.imageUrl,
-                                onImageUrlChanged: c.updateImageUrl,
-                                borderColor: Colors.black26,
+                                items: const ['Male', 'Female', 'Unknown'].map((gender) {
+                                  return DropdownMenuItem<String>(
+                                    value: gender,
+                                    child: Text(gender),
+                                  );
+                                }).toList(),
+                                validator: (v) {
+                                  if (v == null || v.isEmpty) return 'Gender is required';
+                                  return null;
+                                },
                               ),
                             ),
-                          ),
 
-
-                          const SizedBox(height: 8),
-                          Row(
-                            mainAxisAlignment: MainAxisAlignment.end,
-                            children: [
-                              const Text(
-                                'Add',
-                                style: TextStyle(
-                                  fontSize: 20,
-                                  fontWeight: FontWeight.w700,
-                                  color: Colors.black,
-                                ),
-                              ),
-                              const SizedBox(width: 12),
-                              ElevatedButton(
-                                style: ElevatedButton.styleFrom(
-                                  backgroundColor: ThemeColors.babyBlue,
-                                  shape: const CircleBorder(),
-                                  padding: const EdgeInsets.all(12),
-                                  elevation: 0,
-                                ),
-                                onPressed: (!c.isSaving && c.isValid)
-                                    ? savePet
-                                    : null,
-                                child: c.isSaving
-                                    ? const SizedBox(
-                                  width: 22,
-                                  height: 22,
-                                  child: CircularProgressIndicator(
-                                    strokeWidth: 2,
-                                    color: Colors.white,
+                            Row(
+                              children: [
+                                Expanded(
+                                  child: _Field(
+                                    label: 'Age (months) *',
+                                    error: c.errors['age'],
+                                    child: TextFormField(
+                                      initialValue: c.ageMonths,
+                                      onChanged: c.updateAgeMonths,
+                                      keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                                      inputFormatters: [
+                                        FilteringTextInputFormatter.allow(
+                                          RegExp(r'^\d*\.?\d*$'),
+                                        ),
+                                      ],
+                                      decoration: const InputDecoration(hintText: 'e.g., 0.5, 3, 12.75'),
+                                      validator: PetValidators.validateAgeMonths,
+                                    ),
                                   ),
-                                )
-                                    : const Icon(Icons.arrow_right_alt,
-                                    size: 28, color: Colors.white),
+                                ),
+                                const SizedBox(width: 12),
+                                Expanded(
+                                  child: _Field(
+                                    label: 'Weight (kg)',
+                                    child: TextFormField(
+                                      initialValue: c.weight,
+                                      onChanged: c.updateWeight,
+                                      keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                                      decoration: const InputDecoration(hintText: 'e.g., 4.5'),
+                                      validator: PetValidators.validateWeight,
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
+
+                            _Field(
+                              label: 'Medical Information',
+                              error: c.errors['medicalInfo'],
+                              child: TextFormField(
+                                initialValue: c.medicalInfo,
+                                onChanged: c.updateMedicalInfo,
+                                maxLines: 2,
+                                maxLength: 500,
+                                decoration: const InputDecoration(hintText: ''),
+                                validator: PetValidators.validateMedicalInfo,
                               ),
-                            ],
-                          ),
-                        ],
+                            ),
+
+                            _Field(
+                              label: 'Pet Photo',
+                              child: SizedBox(
+                                height: 80,
+                                child: PhotoPickerWidget(
+                                  imageUrl: c.imageUrl,
+                                  onImageUrlChanged: c.updateImageUrl,
+                                  borderColor: Colors.black26,
+                                ),
+                              ),
+                            ),
+
+                            const SizedBox(height: 8),
+                            Row(
+                              mainAxisAlignment: MainAxisAlignment.end,
+                              children: [
+                                const Text(
+                                  'Add',
+                                  style: TextStyle(
+                                    fontSize: 20,
+                                    fontWeight: FontWeight.w700,
+                                    color: Colors.black,
+                                  ),
+                                ),
+                                const SizedBox(width: 12),
+                                ElevatedButton(
+                                  style: ElevatedButton.styleFrom(
+                                    backgroundColor: ThemeColors.babyBlue,
+                                    shape: const CircleBorder(),
+                                    padding: const EdgeInsets.all(12),
+                                    elevation: 0,
+                                  ),
+                                  onPressed: !c.isSaving ? savePet : null,
+                                  child: c.isSaving
+                                      ? const SizedBox(
+                                    width: 22,
+                                    height: 22,
+                                    child: CircularProgressIndicator(
+                                      strokeWidth: 2,
+                                      color: Colors.white,
+                                    ),
+                                  )
+                                      : const Icon(Icons.arrow_right_alt, size: 28, color: Colors.white),
+                                ),
+                              ],
+                            ),
+                          ],
+                        ),
                       ),
                     ),
                   ),
@@ -330,9 +371,10 @@ class _Field extends StatelessWidget {
           Text(
             label,
             style: const TextStyle(
-                fontSize: 14,
-                fontWeight: FontWeight.w500,
-                color: Colors.black),
+              fontSize: 14,
+              fontWeight: FontWeight.w500,
+              color: Colors.black,
+            ),
           ),
           const SizedBox(height: 8),
           child,

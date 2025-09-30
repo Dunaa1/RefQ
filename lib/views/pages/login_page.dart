@@ -16,6 +16,7 @@ class _LoginPageState extends State<LoginPage>
   final TextEditingController _emailController = TextEditingController();
   final TextEditingController _passwordController = TextEditingController();
   bool isLoading = false;
+  bool _isPasswordVisible = false;
 
   late AnimationController _controller;
   late Animation<double> _float1;
@@ -315,7 +316,7 @@ class _LoginPageState extends State<LoginPage>
 
                                   const SizedBox(height: 20),
 
-                                  // Password field
+                                  // Password field with visibility toggle
                                   Column(
                                     crossAxisAlignment: CrossAxisAlignment.start,
                                     children: [
@@ -344,7 +345,7 @@ class _LoginPageState extends State<LoginPage>
                                         ),
                                         child: TextFormField(
                                           controller: _passwordController,
-                                          obscureText: true,
+                                          obscureText: !_isPasswordVisible,
                                           style: const TextStyle(
                                             fontSize: 16,
                                             color: Color(0xFF064273),
@@ -363,6 +364,19 @@ class _LoginPageState extends State<LoginPage>
                                             contentPadding: const EdgeInsets.symmetric(
                                               horizontal: 16,
                                               vertical: 12,
+                                            ),
+                                            suffixIcon: IconButton(
+                                              icon: Icon(
+                                                _isPasswordVisible
+                                                    ? Icons.visibility
+                                                    : Icons.visibility_off,
+                                                color: const Color(0xFF064273).withOpacity(0.6),
+                                              ),
+                                              onPressed: () {
+                                                setState(() {
+                                                  _isPasswordVisible = !_isPasswordVisible;
+                                                });
+                                              },
                                             ),
                                           ),
                                         ),
