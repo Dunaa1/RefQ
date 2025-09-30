@@ -208,7 +208,7 @@ class _CreatePetView extends StatelessWidget {
                                       validator: PetValidators.validateBreed,
                                       inputFormatters: [
                                         FilteringTextInputFormatter.allow(
-                                          RegExp(r"[A-Za-z\u0600-\u06FF\s\-]"),
+                                          RegExp(r'^[A-Za-z][A-Za-z\s-]*$'),
                                         ),
                                       ],
                                     ),
