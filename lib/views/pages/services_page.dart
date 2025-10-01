@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:refq_app/views/pages/boarding_service.dart';
 import 'custom_top_bar.dart';
 import 'custom_bottom_nav_bar.dart';
 import 'service_card.dart';
@@ -26,7 +27,6 @@ class ServicesPage extends StatelessWidget {
                     ServiceCard(
                       title: 'Adoption',
                       imageAsset: 'assets/images/bird.png',
-                      textColor: Colors.white, // ✅ White text
                       onTap: () {
                         Navigator.push(
                           context,
@@ -41,7 +41,14 @@ class ServicesPage extends StatelessWidget {
                     ServiceCard(
                       title: 'Boarding Service',
                       imageAsset: 'assets/images/cat.png',
-                      textColor: Colors.white, // ✅ White text
+                      onTap: () {
+                        Navigator.push(
+                          context,
+                           MaterialPageRoute(
+                            builder: (_) => BoardingServicePage(userId: currentUserId),
+                          ),
+                        );
+                      },
                     ),
                   ],
                 ),
