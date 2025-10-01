@@ -166,14 +166,22 @@ class EditPetController extends ChangeNotifier {
   }
 
   void updateBreed(String value) {
+    breedController.text = value;
+
+    // Breed is now optional - no error if empty
+    if (value.trim().isEmpty) {
+      errors['breed'] = null;
+      notifyListeners();
+      return;
+    }
+
     // Regex: must start with a letter, then can have letters, dashes, or spaces
     final regex = RegExp(r'^[A-Za-z][A-Za-z\s-]*$');
 
     if (regex.hasMatch(value)) {
-      breedController.text = value;
       errors['breed'] = null;
     } else {
-      errors['breed'] = 'Only letters, and spaces (not at start) are allowed';
+      errors['breed'] = 'Only letters and spaces are allowed';
     }
 
     notifyListeners();
@@ -214,7 +222,7 @@ class EditPetController extends ChangeNotifier {
 
     pet = pet.copyWith(
       name: nameController.text.trim(),
-      breed: breedController.text.trim(),
+      breed: breedController.text.trim(), // Can be empty now
       species: selectedSpecies?.trim() ?? '',
       gender: selectedGender?.trim() ?? '',
       age: double.tryParse(ageController.text.trim()) ?? pet.age,
@@ -406,6 +414,7 @@ class _EditPetView extends StatelessWidget {
                                 c.updateName(c.nameController.text);
                                 c.updateAge(c.ageController.text);
                                 c.updateWeight(c.weightController.text);
+                                c.updateBreed(c.breedController.text);
 
                                 if (!c.isValid) {
                                   ScaffoldMessenger.of(context).showSnackBar(
@@ -498,7 +507,8 @@ class _EditPetView extends StatelessWidget {
                                 TextFormField(
                                   controller: c.breedController,
                                   decoration: InputDecoration(
-                                    labelText: 'Breed',
+                                    labelText: 'Breed (Optional)',
+                                    hintText: 'Optional',
                                     errorText: c.errors['breed'],
                                   ),
                                   onChanged: c.updateBreed,
