@@ -26,6 +26,7 @@ class ServicesPage extends StatelessWidget {
                     ServiceCard(
                       title: 'Adoption',
                       imageAsset: 'assets/images/bird.png',
+                      textColor: Colors.white, // ✅ White text
                       onTap: () {
                         Navigator.push(
                           context,
@@ -37,9 +38,10 @@ class ServicesPage extends StatelessWidget {
                     ),
                     const SizedBox(height: 30),
 
-                    const ServiceCard(
+                    ServiceCard(
                       title: 'Boarding Service',
                       imageAsset: 'assets/images/cat.png',
+                      textColor: Colors.white, // ✅ White text
                     ),
                   ],
                 ),

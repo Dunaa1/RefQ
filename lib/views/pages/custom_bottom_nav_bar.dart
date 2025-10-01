@@ -17,7 +17,7 @@ class CustomBottomNavBar extends StatelessWidget {
   }) : super(key: key);
 
   Color _iconColor(NavBarPage page) {
-    return page == currentPage ? Colors.yellow : Colors.white;
+    return page == currentPage ? Colors.yellow : const Color(0xFF0C1B4D); // navy
   }
 
   @override
@@ -28,7 +28,11 @@ class CustomBottomNavBar extends StatelessWidget {
         padding: const EdgeInsets.symmetric(vertical: 10),
         decoration: const BoxDecoration(
           gradient: LinearGradient(
-            colors: [Color(0xFF0C1B4D), Color(0xFF3A4F9A)],
+            colors: [
+              Color(0xFF64ADEF), // bright sky blue
+              Color(0xFFC2EBFF), // very light blue
+              Color(0xFF64ADEF), // bright sky blue
+            ],
             begin: Alignment.topLeft,
             end: Alignment.bottomRight,
           ),

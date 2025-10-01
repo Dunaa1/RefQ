@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 
-class ServiceCard extends StatelessWidget {
+class ServiceCard extends StatefulWidget {
   final String title;
   final String imageAsset;
   final Color textColor;
@@ -11,10 +11,47 @@ class ServiceCard extends StatelessWidget {
     Key? key,
     required this.title,
     required this.imageAsset,
-    this.textColor = const Color(0xFF0C1B4D), // navy text
-    this.pawColor = const Color(0xFF64ADEF), // light blue paw
+    this.textColor = const Color(0xFF0C1B4D),
+    this.pawColor = const Color(0xFF64ADEF),
     this.onTap,
   }) : super(key: key);
+
+  @override
+  State<ServiceCard> createState() => _ServiceCardState();
+}
+
+class _ServiceCardState extends State<ServiceCard>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _controller;
+  late final Animation<double> _animation;
+
+  @override
+  void initState() {
+    super.initState();
+
+    // Horizontal wobble animation (welcome motion)
+    _controller = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 600),
+    );
+
+    _animation = Tween<double>(begin: 0, end: 15).animate(
+      CurvedAnimation(parent: _controller, curve: Curves.easeInOut),
+    );
+
+    // Play animation once: left → right → center
+    _controller.forward().then((_) => _controller.reverse());
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  void _handleTap() {
+    if (widget.onTap != null) widget.onTap!();
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -22,19 +59,20 @@ class ServiceCard extends StatelessWidget {
       margin: const EdgeInsets.symmetric(vertical: 20),
       child: InkWell(
         borderRadius: BorderRadius.circular(28),
-        onTap: onTap ?? () => debugPrint('$title tapped'),
+        onTap: _handleTap,
         child: Stack(
           clipBehavior: Clip.none,
           children: [
-            // Card with gradient background
+            // Card with gradient
             Container(
               height: 250,
               width: 320,
               decoration: BoxDecoration(
                 gradient: const LinearGradient(
                   colors: [
-                    Color(0xFFC2EBFF), // very light blue
-                    Color(0xFF64ADEF), // brighter blue
+                    Color(0xFF64ADEF),
+                    Color(0xFF0C1B4D),
+                    Color(0xFF64ADEF),
                   ],
                   begin: Alignment.topLeft,
                   end: Alignment.bottomRight,
@@ -50,44 +88,38 @@ class ServiceCard extends StatelessWidget {
               ),
               alignment: Alignment.center,
               child: Text(
-                title,
+                widget.title,
                 style: TextStyle(
                   fontWeight: FontWeight.w800,
                   fontSize: 22,
-                  color: textColor,
+                  color: widget.textColor,
                 ),
               ),
             ),
 
-            // Pet image at top center
-            Positioned(
-              top: -50,
-              left: 0,
-              right: 0,
-              child: Center(
-                child: SizedBox(
-                  width: 120,
-                  height: 120,
-                  child: Image.asset(
-                    imageAsset,
-                    fit: BoxFit.contain,
+            // Pet image with welcome wobble
+            AnimatedBuilder(
+              animation: _animation,
+              builder: (context, child) {
+                return Positioned(
+                  top: -50,
+                  left: 0,
+                  right: 0,
+                  child: Transform.translate(
+                    offset: Offset(_animation.value, 0),
+                    child: Center(
+                      child: SizedBox(
+                        width: 120,
+                        height: 120,
+                        child: Image.asset(
+                          widget.imageAsset,
+                          fit: BoxFit.contain,
+                        ),
+                      ),
+                    ),
                   ),
-                ),
-              ),
-            ),
-
-            // Paw icon
-            Positioned(
-              bottom: 10,
-              right: 10,
-              child: Transform.rotate(
-                angle: 0.3,
-                child: Icon(
-                  Icons.pets,
-                  color: pawColor,
-                  size: 60,
-                ),
-              ),
+                );
+              },
             ),
           ],
         ),
