@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:refq_app/views/pages/boarding_service.dart';
 import 'custom_top_bar.dart';
 import 'custom_bottom_nav_bar.dart';
 import 'service_card.dart';
@@ -37,9 +38,17 @@ class ServicesPage extends StatelessWidget {
                     ),
                     const SizedBox(height: 30),
 
-                    const ServiceCard(
+                    ServiceCard(
                       title: 'Boarding Service',
                       imageAsset: 'assets/images/cat.png',
+                      onTap: () {
+                        Navigator.push(
+                          context,
+                           MaterialPageRoute(
+                            builder: (_) => BoardingServicePage(userId: currentUserId),
+                          ),
+                        );
+                      },
                     ),
                   ],
                 ),
