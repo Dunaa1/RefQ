@@ -1,6 +1,19 @@
 import 'package:flutter/material.dart';
 import 'package:refq_app/data/theme_colors.dart';
 
+// Model for Species Pricing
+class SpeciesPricing {
+  final String species;
+  final String icon; // emoji or icon name
+  final double pricePerDay;
+
+  SpeciesPricing({
+    required this.species,
+    required this.icon,
+    required this.pricePerDay,
+  });
+}
+
 // Model for Pet Sitter
 class PetSitter {
   final String id;
@@ -11,6 +24,7 @@ class PetSitter {
   final int reviewCount;
   final bool isAvailable;
   final String specialty;
+  final List<SpeciesPricing> speciesPricing;
 
   PetSitter({
     required this.id,
@@ -21,6 +35,7 @@ class PetSitter {
     required this.reviewCount,
     required this.isAvailable,
     required this.specialty,
+    required this.speciesPricing,
   });
 }
 
@@ -53,8 +68,7 @@ class _BoardingServicePageState extends State<BoardingServicePage> {
     // Simulate API call delay
     await Future.delayed(const Duration(milliseconds: 500));
 
-    // Sample data - Replace this with your actual API call
-    // You can use widget.userId here to fetch user-specific data
+    // Sample data with species pricing
     setState(() {
       petSitters = [
         PetSitter(
@@ -66,6 +80,10 @@ class _BoardingServicePageState extends State<BoardingServicePage> {
           reviewCount: 127,
           isAvailable: true,
           specialty: 'Dogs & Cats',
+          speciesPricing: [
+            SpeciesPricing(species: 'Dog', icon: '🐕', pricePerDay: 45.0),
+            SpeciesPricing(species: 'Cat', icon: '🐈', pricePerDay: 35.0),
+          ],
         ),
         PetSitter(
           id: '2',
@@ -76,6 +94,12 @@ class _BoardingServicePageState extends State<BoardingServicePage> {
           reviewCount: 203,
           isAvailable: true,
           specialty: 'All Pets',
+          speciesPricing: [
+            SpeciesPricing(species: 'Dog', icon: '🐕', pricePerDay: 50.0),
+            SpeciesPricing(species: 'Cat', icon: '🐈', pricePerDay: 40.0),
+            SpeciesPricing(species: 'Bird', icon: '🦜', pricePerDay: 30.0),
+            SpeciesPricing(species: 'Rabbit', icon: '🐰', pricePerDay: 35.0),
+          ],
         ),
         PetSitter(
           id: '3',
@@ -86,6 +110,10 @@ class _BoardingServicePageState extends State<BoardingServicePage> {
           reviewCount: 89,
           isAvailable: false,
           specialty: 'Dogs Only',
+          speciesPricing: [
+            SpeciesPricing(species: 'Small Dog', icon: '🐕', pricePerDay: 40.0),
+            SpeciesPricing(species: 'Large Dog', icon: '🐕‍🦺', pricePerDay: 55.0),
+          ],
         ),
         PetSitter(
           id: '4',
@@ -96,6 +124,11 @@ class _BoardingServicePageState extends State<BoardingServicePage> {
           reviewCount: 156,
           isAvailable: true,
           specialty: 'Exotic Pets',
+          speciesPricing: [
+            SpeciesPricing(species: 'Reptile', icon: '🦎', pricePerDay: 60.0),
+            SpeciesPricing(species: 'Bird', icon: '🦜', pricePerDay: 45.0),
+            SpeciesPricing(species: 'Hamster', icon: '🐹', pricePerDay: 25.0),
+          ],
         ),
         PetSitter(
           id: '5',
@@ -105,7 +138,12 @@ class _BoardingServicePageState extends State<BoardingServicePage> {
           rating: 4.6,
           reviewCount: 74,
           isAvailable: true,
-          specialty: 'Small Dogs',
+          specialty: 'Small Pets',
+          speciesPricing: [
+            SpeciesPricing(species: 'Cat', icon: '🐈', pricePerDay: 38.0),
+            SpeciesPricing(species: 'Rabbit', icon: '🐰', pricePerDay: 32.0),
+            SpeciesPricing(species: 'Guinea Pig', icon: '🐹', pricePerDay: 28.0),
+          ],
         ),
       ];
       isLoading = false;
@@ -333,7 +371,7 @@ class PetSitterCard extends StatelessWidget {
   }
 }
 
-// Detail Page (Basic Implementation)
+// Detail Page
 class PetSitterDetailPage extends StatelessWidget {
   final PetSitter sitter;
   final String userId;
@@ -347,6 +385,7 @@ class PetSitterDetailPage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
+      backgroundColor: Colors.grey[50],
       appBar: AppBar(
         title: Text(sitter.name),
         backgroundColor: ThemeColors.white,
@@ -374,6 +413,7 @@ class PetSitterDetailPage extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
+                  // Name and Rating Section
                   Text(
                     sitter.name,
                     style: const TextStyle(
@@ -381,80 +421,208 @@ class PetSitterDetailPage extends StatelessWidget {
                       fontWeight: FontWeight.bold,
                     ),
                   ),
-                  const SizedBox(height: 10),
+                  const SizedBox(height: 12),
 
                   Row(
                     children: [
-                      Icon(Icons.star, color: Colors.amber[600], size: 24),
+                      Icon(Icons.star, color: Colors.amber[600], size: 22),
                       const SizedBox(width: 6),
                       Text(
-                        '${sitter.rating} (${sitter.reviewCount} reviews)',
-                        style: const TextStyle(fontSize: 18),
+                        sitter.rating.toString(),
+                        style: const TextStyle(
+                          fontSize: 18,
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
+                      Text(
+                        ' (${sitter.reviewCount} reviews)',
+                        style: TextStyle(
+                          fontSize: 16,
+                          color: Colors.grey[600],
+                        ),
                       ),
                     ],
                   ),
-                  const SizedBox(height: 10),
+                  const SizedBox(height: 12),
 
                   Row(
                     children: [
-                      const Icon(Icons.location_on, size: 24),
+                      Icon(Icons.location_on, size: 22, color: Colors.grey[700]),
                       const SizedBox(width: 6),
-                      Text(
-                        sitter.location,
-                        style: const TextStyle(fontSize: 16),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 10),
-
-                  Row(
-                    children: [
-                      const Icon(Icons.pets, size: 24),
-                      const SizedBox(width: 6),
-                      Text(
-                        'Specialty: ${sitter.specialty}',
-                        style: const TextStyle(fontSize: 16),
+                      Expanded(
+                        child: Text(
+                          sitter.location,
+                          style: TextStyle(
+                            fontSize: 16,
+                            color: Colors.grey[700],
+                          ),
+                        ),
                       ),
                     ],
                   ),
                   const SizedBox(height: 20),
 
+                  // Availability Status
                   Container(
+                    width: double.infinity,
                     padding: const EdgeInsets.all(16),
                     decoration: BoxDecoration(
-                      color: sitter.isAvailable
-                          ? Colors.green[50]
-                          : Colors.red[50],
-                      borderRadius: BorderRadius.circular(12),
+                      gradient: LinearGradient(
+                        colors: sitter.isAvailable
+                            ? [Colors.green[400]!, Colors.green[600]!]
+                            : [Colors.red[400]!, Colors.red[600]!],
+                        begin: Alignment.topLeft,
+                        end: Alignment.bottomRight,
+                      ),
+                      borderRadius: BorderRadius.circular(16),
+                      boxShadow: [
+                        BoxShadow(
+                          color: (sitter.isAvailable
+                              ? Colors.green[300]!
+                              : Colors.red[300]!)
+                              .withOpacity(0.3),
+                          blurRadius: 8,
+                          offset: const Offset(0, 4),
+                        ),
+                      ],
                     ),
                     child: Row(
                       children: [
-                        Icon(
-                          sitter.isAvailable
-                              ? Icons.check_circle
-                              : Icons.cancel,
-                          color: sitter.isAvailable
-                              ? Colors.green[700]
-                              : Colors.red[700],
+                        Container(
+                          padding: const EdgeInsets.all(8),
+                          decoration: BoxDecoration(
+                            color: Colors.white.withOpacity(0.3),
+                            borderRadius: BorderRadius.circular(10),
+                          ),
+                          child: Icon(
+                            sitter.isAvailable
+                                ? Icons.check_circle_outline
+                                : Icons.cancel_outlined,
+                            color: Colors.white,
+                            size: 28,
+                          ),
                         ),
-                        const SizedBox(width: 10),
-                        Text(
-                          sitter.isAvailable
-                              ? 'Currently Available for Boarding'
-                              : 'Currently Unavailable',
-                          style: TextStyle(
-                            fontSize: 16,
-                            fontWeight: FontWeight.w600,
-                            color: sitter.isAvailable
-                                ? Colors.green[700]
-                                : Colors.red[700],
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: Text(
+                            sitter.isAvailable
+                                ? 'Available for Boarding'
+                                : 'Currently Unavailable',
+                            style: const TextStyle(
+                              fontSize: 17,
+                              fontWeight: FontWeight.bold,
+                              color: Colors.white,
+                            ),
                           ),
                         ),
                       ],
                     ),
                   ),
-                  const SizedBox(height: 20),
+                  const SizedBox(height: 28),
 
+                  // Species & Pricing Section
+                  const Text(
+                    'Boarding Services & Pricing',
+                    style: TextStyle(
+                      fontSize: 22,
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
+                  const SizedBox(height: 4),
+                  Text(
+                    'Daily rates for each pet type',
+                    style: TextStyle(
+                      fontSize: 14,
+                      color: Colors.grey[600],
+                    ),
+                  ),
+                  const SizedBox(height: 16),
+
+                  // Species Cards Grid
+                  GridView.builder(
+                    shrinkWrap: true,
+                    physics: const NeverScrollableScrollPhysics(),
+                    gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+                      crossAxisCount: 2,
+                      crossAxisSpacing: 12,
+                      mainAxisSpacing: 12,
+                      childAspectRatio: 1.5,
+                    ),
+                    itemCount: sitter.speciesPricing.length,
+                    itemBuilder: (context, index) {
+                      final pricing = sitter.speciesPricing[index];
+                      return Container(
+                        decoration: BoxDecoration(
+                          gradient: LinearGradient(
+                            colors: [
+                              Colors.blue[50]!,
+                              Colors.blue[100]!,
+                            ],
+                            begin: Alignment.topLeft,
+                            end: Alignment.bottomRight,
+                          ),
+                          borderRadius: BorderRadius.circular(16),
+                          border: Border.all(
+                            color: Colors.blue[200]!,
+                            width: 1,
+                          ),
+                        ),
+                        child: Padding(
+                          padding: const EdgeInsets.all(14),
+                          child: Column(
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Row(
+                                children: [
+                                  Text(
+                                    pricing.icon,
+                                    style: const TextStyle(fontSize: 28),
+                                  ),
+                                  const SizedBox(width: 8),
+                                  Expanded(
+                                    child: Text(
+                                      pricing.species,
+                                      style: const TextStyle(
+                                        fontSize: 16,
+                                        fontWeight: FontWeight.bold,
+                                        color: Colors.black87,
+                                      ),
+                                      overflow: TextOverflow.ellipsis,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                              const Spacer(),
+                              Row(
+                                crossAxisAlignment: CrossAxisAlignment.end,
+                                children: [
+                                  Text(
+                                    'SAR ${pricing.pricePerDay.toStringAsFixed(0)}',
+                                    style: TextStyle(
+                                      fontSize: 20,
+                                      fontWeight: FontWeight.bold,
+                                      color: Colors.blue[800],
+                                    ),
+                                  ),
+                                  Text(
+                                    '/day',
+                                    style: TextStyle(
+                                      fontSize: 13,
+                                      color: Colors.grey[700],
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ],
+                          ),
+                        ),
+                      );
+                    },
+                  ),
+                  const SizedBox(height: 28),
+
+                  // About Section
                   const Text(
                     'About',
                     style: TextStyle(
@@ -463,14 +631,23 @@ class PetSitterDetailPage extends StatelessWidget {
                     ),
                   ),
                   const SizedBox(height: 10),
-                  Text(
-                    'Experienced pet sitter with a passion for animal care. I provide a safe, loving environment for your pets while you\'re away.',
-                    style: TextStyle(
-                      fontSize: 16,
-                      color: Colors.grey[700],
-                      height: 1.5,
+                  Container(
+                    padding: const EdgeInsets.all(16),
+                    decoration: BoxDecoration(
+                      color: Colors.white,
+                      borderRadius: BorderRadius.circular(12),
+                      border: Border.all(color: Colors.grey[200]!),
+                    ),
+                    child: Text(
+                      'Experienced pet sitter with a passion for animal care. I provide a safe, loving environment for your pets while you\'re away. Your pet\'s comfort and happiness are my top priorities.',
+                      style: TextStyle(
+                        fontSize: 16,
+                        color: Colors.grey[700],
+                        height: 1.6,
+                      ),
                     ),
                   ),
+                  const SizedBox(height: 20),
                 ],
               ),
             ),
@@ -483,32 +660,36 @@ class PetSitterDetailPage extends StatelessWidget {
           color: ThemeColors.white,
           boxShadow: [
             BoxShadow(
-              color: Colors.black.withOpacity(0.05),
+              color: Colors.black.withOpacity(0.08),
               blurRadius: 10,
               offset: const Offset(0, -5),
             ),
           ],
         ),
-        child: ElevatedButton(
-          onPressed: sitter.isAvailable
-              ? () {
-            // Handle booking with userId
-            // You can use widget.userId here
-            print('Booking for user: $userId, sitter: ${sitter.id}');
-          }
-              : null,
-          style: ElevatedButton.styleFrom(
-            backgroundColor: Colors.blue[600],
-            padding: const EdgeInsets.symmetric(vertical: 16),
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(12),
+        child: SafeArea(
+          child: ElevatedButton(
+            onPressed: sitter.isAvailable
+                ? () {
+              // Handle booking with userId
+              print('Booking for user: $userId, sitter: ${sitter.id}');
+            }
+                : null,
+            style: ElevatedButton.styleFrom(
+              backgroundColor: Colors.blue[600],
+              disabledBackgroundColor: Colors.grey[300],
+              padding: const EdgeInsets.symmetric(vertical: 16),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(12),
+              ),
+              elevation: 0,
             ),
-          ),
-          child: const Text(
-            'Book Now',
-            style: TextStyle(
-              fontSize: 18,
-              fontWeight: FontWeight.bold,
+            child: const Text(
+              'Book Now',
+              style: TextStyle(
+                fontSize: 18,
+                fontWeight: FontWeight.bold,
+                color: Colors.white,
+              ),
             ),
           ),
         ),
