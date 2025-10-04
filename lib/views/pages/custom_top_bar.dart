@@ -14,8 +14,9 @@ class CustomTopBar extends StatelessWidget {
       decoration: const BoxDecoration(
         gradient: LinearGradient(
           colors: [
-            Color(0xFF0C1B4D), // Navy
-            Color(0xFF3A4F9A), // Lighter navy
+            Color(0xFF64ADEF), // bright sky blue
+            Color(0xFFC2EBFF), // very light blue
+            Color(0xFF64ADEF), // bright sky blue
           ],
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
@@ -35,12 +36,11 @@ class CustomTopBar extends StatelessWidget {
               IconButton(
                 onPressed: () async {
                   try {
-                    await FirebaseAuth.instance.signOut(); // ✅ Sign out
+                    await FirebaseAuth.instance.signOut();
                     Navigator.of(context).pushReplacement(
                       MaterialPageRoute(builder: (context) => const WelcomePage()),
                     );
                   } catch (e) {
-                    // Optional: show an error if logout fails
                     ScaffoldMessenger.of(context).showSnackBar(
                       SnackBar(content: Text('Logout failed: $e')),
                     );
@@ -48,17 +48,18 @@ class CustomTopBar extends StatelessWidget {
                 },
                 icon: const Icon(
                   Icons.logout,
-                  color: Colors.white,
+                  color: Color(0xFF0C1B4D), // ✅ navy
                   size: 28,
                 ),
               ),
-              // Center - Title (dynamic)
+
+              // Center - Title
               Text(
                 title,
                 style: const TextStyle(
                   fontSize: 24,
                   fontWeight: FontWeight.bold,
-                  color: Colors.white,
+                  color: Color(0xFF0C1B4D), // ✅ navy title
                 ),
               ),
 
@@ -67,22 +68,18 @@ class CustomTopBar extends StatelessWidget {
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   IconButton(
-                    onPressed: () {
-                      // Handle notification tap
-                    },
+                    onPressed: () {},
                     icon: const Icon(
                       Icons.notifications,
-                      color: Colors.white,
+                      color: Color(0xFF0C1B4D), // ✅ navy
                       size: 28,
                     ),
                   ),
                   IconButton(
-                    onPressed: () {
-                      // Handle chat tap
-                    },
+                    onPressed: () {},
                     icon: const Icon(
                       Icons.chat_bubble_outline,
-                      color: Colors.white,
+                      color: Color(0xFF0C1B4D), // ✅ navy
                       size: 28,
                     ),
                   ),

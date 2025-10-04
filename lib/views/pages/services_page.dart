@@ -27,6 +27,7 @@ class ServicesPage extends StatelessWidget {
                     ServiceCard(
                       title: 'Adoption',
                       imageAsset: 'assets/images/bird.png',
+                      textColor: Colors.white, // Set text color to white
                       onTap: () {
                         Navigator.push(
                           context,
@@ -41,10 +42,11 @@ class ServicesPage extends StatelessWidget {
                     ServiceCard(
                       title: 'Boarding Service',
                       imageAsset: 'assets/images/cat.png',
+                      textColor: Colors.white, // Set text color to white
                       onTap: () {
                         Navigator.push(
                           context,
-                           MaterialPageRoute(
+                          MaterialPageRoute(
                             builder: (_) => BoardingServicePage(userId: currentUserId),
                           ),
                         );
