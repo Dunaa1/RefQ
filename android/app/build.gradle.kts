@@ -3,6 +3,8 @@ plugins {
     id("org.jetbrains.kotlin.android")
     id("com.google.gms.google-services")   // بدون تحديد نسخة هنا
     id("dev.flutter.flutter-gradle-plugin")
+
+
 }
 
 
