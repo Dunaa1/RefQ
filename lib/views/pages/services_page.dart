@@ -75,7 +75,7 @@ class _ServicesPageState extends State<ServicesPage> {
                   ScaffoldMessenger.of(context).showSnackBar(
                     const SnackBar(
                       content: Text('Pet Sitter status has been disabled'),
-                      backgroundColor: Colors.orange,
+                      backgroundColor: Color(0xFFC2EBFF),
                     ),
                   );
                 }
