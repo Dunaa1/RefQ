@@ -81,27 +81,6 @@ class PetSitterCard extends StatelessWidget {
                       ),
                       const SizedBox(height: 6),
 
-                      // Rating
-                      Row(
-                        children: [
-                          Icon(
-                            Icons.star,
-                            size: 16,
-                            color: Colors.amber[600],
-                          ),
-                          const SizedBox(width: 4),
-                          Text(
-                            sitter.rating.toString(),
-                            style: const TextStyle(
-                              fontSize: 14,
-                              fontWeight: FontWeight.w600,
-                              color: Colors.black87,
-                            ),
-                          ),
-                        ],
-                      ),
-                      const SizedBox(height: 8),
-
                       // Availability Badge
                       Container(
                         padding: const EdgeInsets.symmetric(
