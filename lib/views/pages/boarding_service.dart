@@ -35,39 +35,41 @@ class _BoardingServicePageState extends State<BoardingServicePage> {
     try {
       final FirebaseFirestore firestore = FirebaseFirestore.instance;
 
-      // Query users collection for pet sitters
-      QuerySnapshot userSnapshot = await firestore
-          .collection('users')
-          .where('is_pet_sitter', isEqualTo: true)
-          .get();
+      // 1️⃣ Get all pet sitters
+      QuerySnapshot petSitterSnapshot = await firestore.collection('petSitter').get();
 
       List<PetSitter> loadedSitters = [];
 
-      for (var userDoc in userSnapshot.docs) {
-        String userId = userDoc.id;
-        Map<String, dynamic> userData = userDoc.data() as Map<String, dynamic>;
+      // 2️⃣ For each sitter, fetch corresponding user data
+      for (var petSitterDoc in petSitterSnapshot.docs) {
+        Map<String, dynamic> petSitterData =
+        petSitterDoc.data() as Map<String, dynamic>;
 
-        // Get corresponding petSitter document
-        DocumentSnapshot petSitterDoc = await firestore
-            .collection('petSitter')
-            .doc(userId)
-            .get();
+        // Skip if user_id field is missing
+        if (!petSitterData.containsKey('user_id')) continue;
 
-        if (petSitterDoc.exists) {
-          Map<String, dynamic> petSitterData =
-          petSitterDoc.data() as Map<String, dynamic>;
+        String userId = petSitterData['user_id'];
 
-          // Create PetSitter object
-          PetSitter sitter = PetSitter.fromFirestore(
-            userId: userId,
-            userData: userData,
-            petSitterData: petSitterData,
-          );
+        // 3️⃣ Get corresponding user document
+        DocumentSnapshot userDoc =
+        await firestore.collection('users').doc(userId).get();
 
-          loadedSitters.add(sitter);
-        }
+        if (!userDoc.exists) continue;
+
+        Map<String, dynamic> userData =
+        userDoc.data() as Map<String, dynamic>;
+
+        // 4️⃣ Combine data into a PetSitter model
+        PetSitter sitter = PetSitter.fromFirestore(
+          userId: userId,
+          userData: userData,
+          petSitterData: petSitterData,
+        );
+
+        loadedSitters.add(sitter);
       }
 
+      // 5️⃣ Update state
       setState(() {
         petSitters = loadedSitters;
         isLoading = false;
@@ -80,6 +82,7 @@ class _BoardingServicePageState extends State<BoardingServicePage> {
       print('Error loading pet sitters: $e');
     }
   }
+
 
   @override
   Widget build(BuildContext context) {

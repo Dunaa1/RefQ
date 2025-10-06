@@ -57,21 +57,6 @@ class PetSitterDetailPage extends StatelessWidget {
 
                   Row(
                     children: [
-                      Icon(Icons.star, color: Colors.amber[600], size: 22),
-                      const SizedBox(width: 6),
-                      Text(
-                        sitter.rating.toString(),
-                        style: const TextStyle(
-                          fontSize: 18,
-                          fontWeight: FontWeight.bold,
-                        ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 12),
-
-                  Row(
-                    children: [
                       Icon(Icons.location_on, size: 22, color: Colors.grey[700]),
                       const SizedBox(width: 6),
                       Expanded(
