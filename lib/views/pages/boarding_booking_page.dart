@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:refq_app/data/notifications_helper.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:intl/intl.dart';
 import 'package:refq_app/views/pages/pet_sitter_models.dart';
@@ -189,6 +190,7 @@ class _BoardingBookingPageState extends State<BoardingBookingPage> {
       });
 
 
+
       // ✅ 2. Add in-app notification
       await FirebaseFirestore.instance.collection('notifications').add({
         'receiverId': widget.sitter.id,
@@ -209,10 +211,12 @@ class _BoardingBookingPageState extends State<BoardingBookingPage> {
         final sitterToken = sitterDoc['fcmToken'];
         await sendPushNotification(
           sitterToken,
-          'New Boarding Request',
-          'You received a new boarding request!',
+          title: 'New Boarding Request',
+          body: 'You received a new boarding request!',
+          bookingId: bookingRef.id, // 🆕 هذا مهم
         );
       }
+
 
       if (mounted) {
         Navigator.pop(context);
@@ -235,24 +239,8 @@ class _BoardingBookingPageState extends State<BoardingBookingPage> {
       });
     }
   }
-  Future<void> sendPushNotification(String token, String title, String body) async {
-    try {
-      await FirebaseFirestore.instance.collection('push_test').add({
-        'to': token,
-        'notification': {
-          'title': title,
-          'body': body,
-        },
-        'data': {
-          'click_action': 'FLUTTER_NOTIFICATION_CLICK',
-          'status': 'done',
-        },
-        'timestamp': FieldValue.serverTimestamp(),
-      });
-    } catch (e) {
-      debugPrint('Error sending push notification: $e');
-    }
-  }
+
+
 
 
   @override
