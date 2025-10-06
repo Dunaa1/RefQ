@@ -1,7 +1,7 @@
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'welcome_page.dart'; // Make sure to import your WelcomePage
-
+import 'package:refq_app/views/pages/notification_center.dart';
 class CustomTopBar extends StatelessWidget {
   final String title;
 
@@ -68,13 +68,19 @@ class CustomTopBar extends StatelessWidget {
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   IconButton(
-                    onPressed: () {},
+                    onPressed: () {
+                      Navigator.push(
+                        context,
+                        MaterialPageRoute(builder: (_) => const NotificationsPage()),
+                      );
+                    },
                     icon: const Icon(
                       Icons.notifications,
-                      color: Color(0xFF0C1B4D), // ✅ navy
+                      color: Color(0xFF0C1B4D),
                       size: 28,
                     ),
                   ),
+
                   IconButton(
                     onPressed: () {},
                     icon: const Icon(
