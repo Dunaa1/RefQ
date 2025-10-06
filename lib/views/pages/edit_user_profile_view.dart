@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:provider/provider.dart';
+import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:refq_app/views/pages/user_profile_controller.dart';
 import 'package:refq_app/views/pages/custom_top_bar.dart';
 import 'package:refq_app/views/pages/user_profile_model.dart';
@@ -16,6 +17,8 @@ class EditProfilePage extends StatefulWidget {
 
 class _EditProfilePageState extends State<EditProfilePage> {
   late TextEditingController _nameController;
+  final TextEditingController _districtController = TextEditingController();
+  final TextEditingController _searchController = TextEditingController();
   final GlobalKey<FormState> _formKey = GlobalKey<FormState>();
 
   File? _pickedImageFile;
@@ -23,25 +26,267 @@ class _EditProfilePageState extends State<EditProfilePage> {
   bool _isSaving = false;
   bool _isVolunteer = false;
   bool _isPetSitter = false;
+  bool _isAvailable = false;
   final ImagePicker _picker = ImagePicker();
+
+  // Pet Sitter specific fields
+  List<String> speciesList = [];
+  List<String> selectedSpeciesNames = [];
+  Map<String, TextEditingController> speciesPriceControllers = {};
+  Map<String, String> priceErrors = {};
+  Map<String, String> fieldErrors = {};
+  bool isLoadingSpecies = false;
+  String? petSitterDocId;
+
+  List<String> neighborhoods = [
+    'Al Rabee', 'Al Nada', 'Al Sahafa', 'Al Nargis', 'Al Arid', 'Al Nafl',
+    'Al Aqiq', 'Al Wadi', 'Al Ghadeer', 'Al Yasmeen', 'Al Falah', 'Banban',
+    'Al Qurwan', 'Hittin', 'Al Muqla', 'Al Rawda', 'Al Rimal', 'Al Munisia',
+    'Qurtubah', 'Al Janadriyah', 'Al Qadisiyah', 'Al Yarmouk', 'Gurnata',
+    'Ashbilyah', 'Al Hamra', 'Al Naseem', 'Al Nazim', 'Al Shamisi', 'Al Foota',
+    'Al Aleesha', 'Al Malz', 'Al Wizarat', 'Al Suleimaniyah', 'Al Muqbar',
+    'Al Mazahmiya', 'Al Sahlah', 'Al Khalij', 'Al Mansourah', 'Al Azizia',
+    'Al Olaya', 'Al Mukayliah', 'Al Safa', 'Al Munera', 'Al Khobar', 'Al Manar',
+    'Al Dawadmi', 'Al Saidah', 'Al Ha\'ir', 'Al Mojammaa', 'Al Salam', 'Al Arid',
+    'Al Wahda', 'Al Huda', 'Al Ghazalah', 'Al Batha', 'Al Shifa', 'Al Khayalah',
+    'Al Faisaliah', 'Al Hijaz', 'Al Tilal', 'Al Jazeera', 'Al Mutamar', 'Al Zahra',
+    'Al Koraymat', 'Al Balad', 'Al Muhandiseen', 'Al Muayad', 'Al Salaheya',
+    'Al Ajman', 'Al Quwa\'ah', 'Al Sayida', 'Al \'Aali', 'Al Majd', 'Al \'Adiyat',
+    'Al Shuaibah', 'Al \'Ishah', 'Al \'Alam', 'Al Dhahran', 'Al Shamiah', 'Al Jubaylah',
+    'Al Shuqbah', 'Al Dhaher', 'Al Jawf', 'Al Khurayjat', 'Al Tadawil', 'Al \'Anbariyah',
+    'Al Ahsa', 'Al Madaniyah', 'Al Muhammadiah', 'Al Sharaf', 'Al Hadiqah', 'Al Wadiyah',
+    'Al Qasim', 'Al Riyadh Al Jadidah', 'Al Tahama', 'Al Nahdah', 'Al Qaryah',
+    'Al Saadah', 'Al Sham', 'Al Rahmaniah', 'Al Saadiyah', 'Al Bawadi', 'Al \'Oud',
+    'Al Khawajah', 'Al Batinah', 'Al Jara\'ah', 'Al Massah', 'Al Jalah', 'Al Wajh',
+    'Al Bayadah', 'Al Suhaylah', 'Al Rubay\'ah', 'Al \'Izah', 'Al Dhaybi', 'Al Khalidiah',
+    'Al \'Aliyah', 'Al \'Afa', 'Al Murayjah', 'Al Sahab', 'Al Manshiyah', 'Al Mubarakah',
+    'Al Matar', 'Al Sabr', 'Al \'Afwa', 'Al Mudhailbah', 'Al Ras', 'Al Sayyidah',
+    'Al Math\'iyah', 'Al Hurayth', 'Al Rahmaniya', 'Al Fayha', 'Al Silah', 'Al Mabatah', 'Al Rayan'
+  ];
+
+  List<String> filteredNeighborhoods = [];
 
   @override
   void initState() {
     super.initState();
+    _sortNeighborhoods();
+    filteredNeighborhoods = neighborhoods;
     final user = context.read<UserProfileController>().currentUser;
     _nameController = TextEditingController(text: user?.name ?? "");
     _pickedImageFile = null;
     _isVolunteer = user?.isVolunteer ?? false;
     _isPetSitter = user?.isPetSitter ?? false;
+    _fetchSpeciesData();
+    if (_isPetSitter) {
+      _loadPetSitterData();
+    }
   }
 
   @override
   void dispose() {
     _nameController.dispose();
+    _districtController.dispose();
+    _searchController.dispose();
+    speciesPriceControllers.values.forEach((controller) => controller.dispose());
     super.dispose();
   }
 
-  // ✅ تم التعديل هنا لإضافة الكاميرا والمعرض والإزالة
+  void _sortNeighborhoods() {
+    neighborhoods.sort((a, b) {
+      String aChar = a.length >= 3 ? a[2].toLowerCase() : a.toLowerCase();
+      String bChar = b.length >= 3 ? b[2].toLowerCase() : b.toLowerCase();
+      return aChar.compareTo(bChar);
+    });
+  }
+
+  Future<void> _fetchSpeciesData() async {
+    setState(() {
+      isLoadingSpecies = true;
+    });
+
+    try {
+      QuerySnapshot snapshot = await FirebaseFirestore.instance.collection('type').get();
+      List<String> fetchedSpecies = [];
+      for (var document in snapshot.docs) {
+        var data = document.data() as Map<String, dynamic>?;
+        if (data != null && data['species'] != null) {
+          String species = data['species'].toString();
+          if (species.isNotEmpty && !fetchedSpecies.contains(species)) {
+            fetchedSpecies.add(species);
+          }
+        }
+      }
+
+      setState(() {
+        speciesList = fetchedSpecies;
+      });
+    } catch (e) {
+      print('Error fetching species data: $e');
+    } finally {
+      setState(() {
+        isLoadingSpecies = false;
+      });
+    }
+  }
+
+  Future<void> _loadPetSitterData() async {
+    final controller = context.read<UserProfileController>();
+    final userId = controller.currentUser?.id;
+    if (userId == null) return;
+
+    try {
+      QuerySnapshot snapshot = await FirebaseFirestore.instance
+          .collection('petSitter')
+          .where('user_id', isEqualTo: userId)
+          .limit(1)
+          .get();
+
+      if (snapshot.docs.isNotEmpty) {
+        var doc = snapshot.docs.first;
+        petSitterDocId = doc.id;
+        var data = doc.data() as Map<String, dynamic>;
+
+        setState(() {
+          _districtController.text = data['district_of_residence'] ?? '';
+          _isAvailable = data['availability'] ?? false;
+
+          if (data['species_names'] != null) {
+            selectedSpeciesNames = List<String>.from(data['species_names']);
+          }
+
+          if (data['price_of_pet_day'] != null) {
+            Map<String, dynamic> prices = Map<String, dynamic>.from(data['price_of_pet_day']);
+            prices.forEach((species, price) {
+              speciesPriceControllers[species] = TextEditingController(text: price.toString());
+            });
+          }
+        });
+      }
+    } catch (e) {
+      print('Error loading pet sitter data: $e');
+    }
+  }
+
+  void _showNeighborhoodSelector(BuildContext context) {
+    TextEditingController localSearchController = TextEditingController();
+    List<String> localFilteredNeighborhoods = List.from(neighborhoods);
+
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+      ),
+      builder: (BuildContext context) {
+        return StatefulBuilder(
+          builder: (BuildContext context, StateSetter setModalState) {
+            return DraggableScrollableSheet(
+              initialChildSize: 0.9,
+              minChildSize: 0.5,
+              maxChildSize: 0.9,
+              expand: false,
+              builder: (context, scrollController) {
+                return Column(
+                  children: [
+                    Container(
+                      padding: EdgeInsets.all(16),
+                      decoration: BoxDecoration(
+                        color: Color(0xFFC2EBFF),
+                        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+                      ),
+                      child: Column(
+                        children: [
+                          Row(
+                            children: [
+                              IconButton(
+                                icon: Icon(Icons.close),
+                                onPressed: () => Navigator.pop(context),
+                              ),
+                              Expanded(
+                                child: Text(
+                                  'Select Neighborhood',
+                                  style: TextStyle(
+                                    fontSize: 18,
+                                    fontWeight: FontWeight.bold,
+                                  ),
+                                  textAlign: TextAlign.center,
+                                ),
+                              ),
+                              SizedBox(width: 48),
+                            ],
+                          ),
+                          SizedBox(height: 10),
+                          TextField(
+                            controller: localSearchController,
+                            decoration: InputDecoration(
+                              hintText: 'Search neighborhood',
+                              prefixIcon: Icon(Icons.search),
+                              filled: true,
+                              fillColor: Colors.white,
+                              border: OutlineInputBorder(
+                                borderRadius: BorderRadius.circular(10),
+                                borderSide: BorderSide.none,
+                              ),
+                            ),
+                            onChanged: (value) {
+                              setModalState(() {
+                                String query = value.toLowerCase().replaceAll(' ', '');
+                                if (query.isEmpty) {
+                                  localFilteredNeighborhoods = neighborhoods;
+                                } else {
+                                  localFilteredNeighborhoods = neighborhoods
+                                      .where((neighborhood) =>
+                                      neighborhood.toLowerCase().replaceAll(' ', '').contains(query))
+                                      .toList();
+                                }
+                              });
+                            },
+                          ),
+                        ],
+                      ),
+                    ),
+                    Expanded(
+                      child: ListView.builder(
+                        controller: scrollController,
+                        itemCount: localFilteredNeighborhoods.length,
+                        itemBuilder: (context, index) {
+                          final neighborhood = localFilteredNeighborhoods[index];
+                          final isSelected = _districtController.text == neighborhood;
+                          return Container(
+                            color: Colors.white,
+                            child: ListTile(
+                              title: Text(
+                                neighborhood,
+                                style: TextStyle(
+                                  color: isSelected ? Color(0xFF000080) : Colors.black,
+                                  fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
+                                ),
+                              ),
+                              trailing: isSelected
+                                  ? Icon(Icons.check, color: Color(0xFF000080))
+                                  : Icon(Icons.chevron_right, color: Colors.grey),
+                              onTap: () {
+                                setState(() {
+                                  _districtController.text = neighborhood;
+                                  fieldErrors['Neighborhood'] = '';
+                                });
+                                Navigator.pop(context);
+                              },
+                            ),
+                          );
+                        },
+                      ),
+                    ),
+                  ],
+                );
+              },
+            );
+          },
+        );
+      },
+    );
+  }
+
   Future<void> _pickImage() async {
     showModalBottomSheet(
       context: context,
@@ -70,8 +315,7 @@ class _EditProfilePageState extends State<EditProfilePage> {
                 },
               ),
               ListTile(
-                leading:
-                const Icon(Icons.photo_library, color: Color(0xFF0C1B4D)),
+                leading: const Icon(Icons.photo_library, color: Color(0xFF0C1B4D)),
                 title: const Text('Choose from Gallery'),
                 onTap: () async {
                   Navigator.pop(context);
@@ -115,8 +359,233 @@ class _EditProfilePageState extends State<EditProfilePage> {
     });
   }
 
+  void _showDisablePetSitterDialog() {
+    showDialog(
+      context: context,
+      barrierDismissible: false,
+      builder: (BuildContext context) {
+        return Dialog(
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(20),
+          ),
+          child: Container(
+            padding: const EdgeInsets.all(24),
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(20),
+              color: Colors.white,
+            ),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                // Warning Icon
+                Container(
+                  padding: const EdgeInsets.all(16),
+                  decoration: BoxDecoration(
+                    color: Color(0xFF429FF2).withOpacity(0.1),
+                    shape: BoxShape.circle,
+                  ),
+                  child: Icon(
+                    Icons.warning_amber_rounded,
+                    color: Color(0xFF429FF2),
+                    size: 48,
+                  ),
+                ),
+
+                const SizedBox(height: 20),
+
+                // Title
+                const Text(
+                  'Important Notice',
+                  style: TextStyle(
+                    fontSize: 22,
+                    fontWeight: FontWeight.bold,
+                    color: Color(0xFF0C1B4D),
+                  ),
+                  textAlign: TextAlign.center,
+                ),
+
+                const SizedBox(height: 16),
+
+                // Message
+                const Text(
+                  'If you choose to disable or turn off your PetSitter status, please be aware that your information will be permanently deleted.\n\nHowever, you have another option: instead of disabling your status, you can simply switch to "unavailable."',
+                  style: TextStyle(
+                    fontSize: 15,
+                    color: Colors.black87,
+                    height: 1.5,
+                  ),
+                  textAlign: TextAlign.center,
+                ),
+
+                const SizedBox(height: 24),
+
+                // Buttons
+                Column(
+                  children: [
+                    // Delete Button
+                    SizedBox(
+                      width: double.infinity,
+                      height: 50,
+                      child: ElevatedButton(
+                        onPressed: () async {
+                          Navigator.pop(context);
+                          // Delete the pet sitter information
+                          setState(() {
+                            _isPetSitter = false;
+                          });
+
+                          // Show confirmation
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            SnackBar(
+                              content: Text('Pet Sitter information will be deleted when you save changes'),
+                              backgroundColor: Colors.red.shade700,
+                            ),
+                          );
+                        },
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: Colors.red.shade600,
+                          foregroundColor: Colors.white,
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(12),
+                          ),
+                          elevation: 2,
+                        ),
+                        child: const Text(
+                          'Delete Your Information',
+                          style: TextStyle(
+                            fontSize: 16,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                      ),
+                    ),
+
+                    const SizedBox(height: 12),
+
+                    // Switch to Unavailable Button
+                    SizedBox(
+                      width: double.infinity,
+                      height: 50,
+                      child: ElevatedButton(
+                        onPressed: () {
+                          Navigator.pop(context);
+                          setState(() {
+                            _isAvailable = false;
+                          });
+
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            SnackBar(
+                              content: Text('Your status has been set to unavailable'),
+                              backgroundColor: Colors.green.shade700,
+                            ),
+                          );
+                        },
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: const Color(0xFF0C1B4D),
+                          foregroundColor: Colors.white,
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(12),
+                          ),
+                          elevation: 2,
+                        ),
+                        child: const Text(
+                          'Switch to Unavailable Status',
+                          textAlign: TextAlign.center,
+                          style: TextStyle(
+                            fontSize: 16,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                      ),
+                    ),
+
+                    const SizedBox(height: 12),
+
+                    // Cancel Button
+                    SizedBox(
+                      width: double.infinity,
+                      height: 50,
+                      child: TextButton(
+                        onPressed: () {
+                          Navigator.pop(context);
+                        },
+                        style: TextButton.styleFrom(
+                          foregroundColor: Colors.grey.shade700,
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(12),
+                            side: BorderSide(color: Colors.grey.shade300),
+                          ),
+                        ),
+                        child: const Text(
+                          'Cancel',
+                          style: TextStyle(
+                            fontSize: 16,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+        );
+      },
+    );
+  }
+
+  bool _validatePrice(String price) {
+    final regex = RegExp(r'^\d+(\.\d+)?$');
+    return regex.hasMatch(price) && price.isNotEmpty;
+  }
+
+  bool _validatePetSitterFields() {
+    if (!_isPetSitter) return true;
+
+    bool valid = true;
+
+    if (_districtController.text.trim().isEmpty) {
+      setState(() {
+        fieldErrors['Neighborhood'] = 'Neighborhood is required.';
+      });
+      valid = false;
+    }
+
+    if (selectedSpeciesNames.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Please select at least one species')),
+      );
+      valid = false;
+    }
+
+    for (var species in selectedSpeciesNames) {
+      String priceText = speciesPriceControllers[species]?.text ?? '';
+      if (!_validatePrice(priceText)) {
+        setState(() {
+          priceErrors[species] = 'Please enter a valid price (numbers only).';
+        });
+        valid = false;
+      }
+    }
+
+    return valid;
+  }
+
+  Map<String, dynamic> _getSpeciesPrices() {
+    Map<String, dynamic> prices = {};
+    selectedSpeciesNames.forEach((species) {
+      String priceText = speciesPriceControllers[species]?.text ?? '0';
+      priceText = priceText.replaceAll(RegExp(r'[^0-9.]'), '');
+      prices[species] = priceText.isEmpty ? '0' : priceText;
+    });
+    return prices;
+  }
+
   Future<void> _saveChanges() async {
-    if (!_formKey.currentState!.validate()) return; // ✅ تحقق من الاسم
+    if (!_formKey.currentState!.validate()) return;
+
+    if (!_validatePetSitterFields()) return;
 
     final controller = context.read<UserProfileController>();
     final userId = controller.currentUser?.id;
@@ -128,8 +597,7 @@ class _EditProfilePageState extends State<EditProfilePage> {
       String? photoUrl = controller.currentUser?.photoUrl;
 
       if (_pickedImageFile != null) {
-        photoUrl =
-        await controller.uploadProfilePicture(userId, _pickedImageFile!);
+        photoUrl = await controller.uploadProfilePicture(userId, _pickedImageFile!);
       }
 
       if (_removeProfileImage) {
@@ -142,6 +610,37 @@ class _EditProfilePageState extends State<EditProfilePage> {
         "is_volunteer": _isVolunteer,
         "is_pet_sitter": _isPetSitter,
       });
+
+      // Save or update pet sitter info
+      if (_isPetSitter) {
+        Map<String, dynamic> petSitterData = {
+          'species_names': selectedSpeciesNames,
+          'availability': _isAvailable,
+          'district_of_residence': _districtController.text.trim(),
+          'price_of_pet_day': _getSpeciesPrices(),
+          'user_id': userId,
+        };
+
+        if (petSitterDocId != null) {
+          // Update existing document
+          await FirebaseFirestore.instance
+              .collection('petSitter')
+              .doc(petSitterDocId)
+              .update(petSitterData);
+        } else {
+          // Create new document
+          await FirebaseFirestore.instance
+              .collection('petSitter')
+              .add(petSitterData);
+        }
+      } else if (!_isPetSitter && petSitterDocId != null) {
+        // Delete pet sitter data if toggle is disabled
+        await FirebaseFirestore.instance
+            .collection('petSitter')
+            .doc(petSitterDocId)
+            .delete();
+        petSitterDocId = null;
+      }
 
       if (mounted) Navigator.pop(context, true);
     } catch (e) {
@@ -202,8 +701,7 @@ class _EditProfilePageState extends State<EditProfilePage> {
           Expanded(
             child: controller.isLoading || user == null
                 ? const Center(
-              child:
-              CircularProgressIndicator(color: Color(0xFF0C1B4D)),
+              child: CircularProgressIndicator(color: Color(0xFF0C1B4D)),
             )
                 : SingleChildScrollView(
               padding: const EdgeInsets.symmetric(
@@ -222,7 +720,6 @@ class _EditProfilePageState extends State<EditProfilePage> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          // 🔹 سهم الرجوع
           Padding(
             padding: const EdgeInsets.only(top: 16, left: 8),
             child: IconButton(
@@ -234,7 +731,6 @@ class _EditProfilePageState extends State<EditProfilePage> {
 
           const SizedBox(height: 16),
 
-          // 🔹 الصورة الرمزية
           Center(
             child: Stack(
               alignment: Alignment.bottomRight,
@@ -258,7 +754,6 @@ class _EditProfilePageState extends State<EditProfilePage> {
 
           const SizedBox(height: 32),
 
-          // 🔹 حقل الاسم مع Validator
           TextFormField(
             controller: _nameController,
             decoration: const InputDecoration(
@@ -303,11 +798,165 @@ class _EditProfilePageState extends State<EditProfilePage> {
               const Text('Pet Sitter', style: TextStyle(fontSize: 16)),
               Switch(
                 value: _isPetSitter,
-                onChanged: (val) => setState(() => _isPetSitter = val),
+                onChanged: (val) {
+                  // If trying to disable and has existing data, show warning dialog
+                  if (!val && _isPetSitter && petSitterDocId != null) {
+                    _showDisablePetSitterDialog();
+                  } else {
+                    setState(() {
+                      _isPetSitter = val;
+                      if (val && petSitterDocId == null) {
+                        _loadPetSitterData();
+                      }
+                    });
+                  }
+                },
                 activeColor: const Color(0xFF429FF2),
               ),
             ],
           ),
+
+          // Pet Sitter Form (appears when toggle is enabled)
+          if (_isPetSitter) ...[
+            const SizedBox(height: 32),
+            const Divider(thickness: 2),
+            const SizedBox(height: 24),
+
+            const Text(
+              "Pet Sitter Information",
+              style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold),
+            ),
+            const SizedBox(height: 20),
+
+            _buildWhiteContainer(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    "Select Species *",
+                    style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
+                  ),
+                  const SizedBox(height: 10),
+                  if (isLoadingSpecies)
+                    const CircularProgressIndicator()
+                  else
+                    ...speciesList.map((species) {
+                      return CheckboxListTile(
+                        title: Text(species),
+                        value: selectedSpeciesNames.contains(species),
+                        onChanged: (bool? value) {
+                          setState(() {
+                            if (value == true) {
+                              selectedSpeciesNames.add(species);
+                              speciesPriceControllers[species] = TextEditingController();
+                            } else {
+                              selectedSpeciesNames.remove(species);
+                              speciesPriceControllers[species]?.dispose();
+                              speciesPriceControllers.remove(species);
+                            }
+                          });
+                        },
+                      );
+                    }).toList(),
+                ],
+              ),
+            ),
+
+            const SizedBox(height: 20),
+
+            if (selectedSpeciesNames.isNotEmpty)
+              _buildWhiteContainer(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      "Price per Day for Each Species *",
+                      style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
+                    ),
+                    const SizedBox(height: 10),
+                    ...selectedSpeciesNames.map((species) {
+                      return Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text("Price for $species:", style: const TextStyle(fontSize: 14)),
+                          TextField(
+                            controller: speciesPriceControllers[species],
+                            decoration: InputDecoration(
+                              labelText: 'Enter price for $species',
+                              filled: true,
+                              fillColor: Colors.white,
+                              errorText: priceErrors[species],
+                              border: OutlineInputBorder(),
+                            ),
+                            keyboardType: TextInputType.numberWithOptions(decimal: true),
+                          ),
+                          const SizedBox(height: 10),
+                        ],
+                      );
+                    }).toList(),
+                  ],
+                ),
+              ),
+
+            const SizedBox(height: 20),
+
+            _buildWhiteContainer(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    "Select Your Neighborhood *",
+                    style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
+                  ),
+                  const SizedBox(height: 10),
+                  InkWell(
+                    onTap: () => _showNeighborhoodSelector(context),
+                    child: InputDecorator(
+                      decoration: InputDecoration(
+                        border: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(10),
+                        ),
+                        filled: true,
+                        fillColor: Colors.white,
+                        suffixIcon: Icon(Icons.arrow_drop_down),
+                      ),
+                      child: Text(
+                        _districtController.text.isEmpty
+                            ? 'Select neighborhood'
+                            : _districtController.text,
+                        style: TextStyle(
+                          color: _districtController.text.isEmpty
+                              ? Colors.grey
+                              : Colors.black,
+                        ),
+                      ),
+                    ),
+                  ),
+                  if (fieldErrors['Neighborhood'] != null)
+                    Padding(
+                      padding: const EdgeInsets.only(top: 8.0),
+                      child: Text(
+                        fieldErrors['Neighborhood'] ?? '',
+                        style: TextStyle(color: Colors.red),
+                      ),
+                    ),
+                ],
+              ),
+            ),
+
+            const SizedBox(height: 20),
+
+            SwitchListTile(
+              title: Text("Available for Boarding"),
+              value: _isAvailable,
+              onChanged: (value) {
+                setState(() {
+                  _isAvailable = value;
+                });
+              },
+              activeColor: Color(0xFF429FF2),
+            ),
+          ],
 
           const SizedBox(height: 32),
 
@@ -328,13 +977,28 @@ class _EditProfilePageState extends State<EditProfilePage> {
                     ? const CircularProgressIndicator(color: Colors.white)
                     : const Text(
                   'Save',
-                  style: TextStyle(
-                      fontSize: 16, fontWeight: FontWeight.w500),
+                  style: TextStyle(fontSize: 16, fontWeight: FontWeight.w500),
                 ),
               ),
             ),
           ),
+          const SizedBox(height: 40),
         ],
+      ),
+    );
+  }
+
+  Widget _buildWhiteContainer({required Widget child}) {
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(15),
+      child: Container(
+        decoration: BoxDecoration(
+          color: Colors.grey[50],
+          borderRadius: BorderRadius.circular(15),
+          border: Border.all(color: Colors.grey[300]!),
+        ),
+        padding: const EdgeInsets.all(16.0),
+        child: child,
       ),
     );
   }
