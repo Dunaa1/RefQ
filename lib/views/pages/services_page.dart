@@ -1,14 +1,105 @@
 import 'package:flutter/material.dart';
-import 'package:refq_app/views/pages/boarding_service.dart';
+import 'package:cloud_firestore/cloud_firestore.dart';
+import 'boarding_service.dart';
+import 'adoption_page.dart';
 import 'custom_top_bar.dart';
 import 'custom_bottom_nav_bar.dart';
+import 'pet_sitter_info_page.dart';
 import 'service_card.dart';
-import 'adoption_page.dart';
 
-class ServicesPage extends StatelessWidget {
+class ServicesPage extends StatefulWidget {
   final String currentUserId;
 
   const ServicesPage({Key? key, required this.currentUserId}) : super(key: key);
+
+  @override
+  State<ServicesPage> createState() => _ServicesPageState();
+}
+
+class _ServicesPageState extends State<ServicesPage> {
+  bool isPetSitter = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _checkIfPetSitter();
+  }
+
+  // Check if the current user is a pet sitter and if their pet sitter document is empty
+  Future<void> _checkIfPetSitter() async {
+    // Fetch the user data from the 'users' collection
+    final userDoc = await FirebaseFirestore.instance.collection('users').doc(widget.currentUserId).get();
+    final userData = userDoc.data();
+
+    // Check if the user is a pet sitter
+    if (userData != null && userData['is_pet_sitter'] == true) {
+      // If the user is a pet sitter, check if they have a document in the petSitter collection
+      final petSitterQuery = await FirebaseFirestore.instance
+          .collection('petSitter')
+          .where('user_id', isEqualTo: widget.currentUserId) // Check for user_id in petSitter collection
+          .get();
+
+      // If no document exists with the current user's user_id, show the dialog
+      if (petSitterQuery.docs.isEmpty) {
+        setState(() {
+          isPetSitter = true;
+        });
+        _showPetSitterDialog();
+      }
+    }
+  }
+
+  // Show the pop-up dialog for pet sitters
+  void _showPetSitterDialog() {
+    showDialog(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text("Complete Your Pet Sitter Info"),
+        content: const Text("Please complete your pet sitter information."),
+        actions: [
+          TextButton(
+            onPressed: () {
+              Navigator.pop(context); // Close the dialog if the user clicks "Skip"
+            },
+            child: const Text("Skip"),
+          ),
+          // Custom gradient button
+          TextButton(
+            onPressed: () {
+              Navigator.pop(context); // Close the dialog
+              Navigator.push(
+                context,
+                MaterialPageRoute(
+                  builder: (_) => PetSitterInfoPage(userId: widget.currentUserId),
+                ),
+              );
+            },
+            child: Ink(
+              decoration: BoxDecoration(
+                gradient: LinearGradient(
+                  colors: [Color(0xFF0C1B4D), Color(0xFF3A4F9A)], // Gradient colors
+                  begin: Alignment.topLeft,
+                  end: Alignment.bottomRight,
+                ),
+                borderRadius: BorderRadius.circular(8),
+              ),
+              child: Container(
+                padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 10),
+                child: const Text(
+                  "Continue",
+                  style: TextStyle(
+                    fontSize: 16,
+                    color: Colors.white,
+                    fontWeight: FontWeight.bold,
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -16,7 +107,6 @@ class ServicesPage extends StatelessWidget {
       body: Column(
         children: [
           const CustomTopBar(title: 'Services'),
-
           Expanded(
             child: Container(
               color: Colors.white,
@@ -24,6 +114,7 @@ class ServicesPage extends StatelessWidget {
               child: Center(
                 child: ListView(
                   children: [
+                    // Adoption Service Card
                     ServiceCard(
                       title: 'Adoption',
                       imageAsset: 'assets/images/bird.png',
@@ -32,13 +123,14 @@ class ServicesPage extends StatelessWidget {
                         Navigator.push(
                           context,
                           MaterialPageRoute(
-                            builder: (_) => AdoptionPage(userId: currentUserId),
+                            builder: (_) => AdoptionPage(userId: widget.currentUserId),
                           ),
                         );
                       },
                     ),
                     const SizedBox(height: 30),
 
+                    // Boarding Service Card
                     ServiceCard(
                       title: 'Boarding Service',
                       imageAsset: 'assets/images/cat.png',
@@ -47,7 +139,7 @@ class ServicesPage extends StatelessWidget {
                         Navigator.push(
                           context,
                           MaterialPageRoute(
-                            builder: (_) => BoardingServicePage(userId: currentUserId),
+                            builder: (_) => BoardingServicePage(userId: widget.currentUserId),
                           ),
                         );
                       },
@@ -59,9 +151,8 @@ class ServicesPage extends StatelessWidget {
           ),
         ],
       ),
-      // Pass the active page to highlight it
       bottomNavigationBar: CustomBottomNavBar(
-        currentUserId: currentUserId,
+        currentUserId: widget.currentUserId,
         currentPage: NavBarPage.services,
       ),
     );
