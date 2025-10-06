@@ -5,6 +5,7 @@ import 'package:refq_app/views/pages/services_page.dart';
 import 'package:refq_app/views/pages/wallet_page.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:firebase_core/firebase_core.dart';
+import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:refq_app/data/constants.dart';
@@ -46,9 +47,26 @@ class _MyAppState extends State<MyApp> {
     getFCMToken();
   }
   void getFCMToken() async {
-    String? token = await FirebaseMessaging.instance.getToken();
-    debugPrint('🔹 FCM Token: $token');
+    final user = FirebaseAuth.instance.currentUser;
+    if (user == null) return;
+
+    try {
+      // Get the FCM token for this device
+      String? token = await FirebaseMessaging.instance.getToken();
+      debugPrint('🔹 FCM Token: $token');
+
+      // Save it to Firestore under this user's document
+      if (token != null) {
+        await FirebaseFirestore.instance
+            .collection('users')
+            .doc(user.uid)
+            .update({'fcmToken': token});
+      }
+    } catch (e) {
+      debugPrint("Failed to save FCM token: $e");
+    }
   }
+
 
   void initThemeMode() async {
     final prefs = await SharedPreferences.getInstance();
