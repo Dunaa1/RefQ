@@ -58,8 +58,39 @@ class _ServicesPageState extends State<ServicesPage> {
         content: const Text("Please complete your pet sitter information."),
         actions: [
           TextButton(
-            onPressed: () {
-              Navigator.pop(context); // Close the dialog if the user clicks "Skip"
+            onPressed: () async {
+              // Update is_pet_sitter to false when user clicks Skip
+              try {
+                await FirebaseFirestore.instance
+                    .collection('users')
+                    .doc(widget.currentUserId)
+                    .update({'is_pet_sitter': false});
+
+                setState(() {
+                  isPetSitter = false;
+                });
+
+                if (mounted) {
+                  Navigator.pop(context); // Close the dialog
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    const SnackBar(
+                      content: Text('Pet Sitter status has been disabled'),
+                      backgroundColor: Colors.orange,
+                    ),
+                  );
+                }
+              } catch (e) {
+                print('Error updating pet sitter status: $e');
+                if (mounted) {
+                  Navigator.pop(context);
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    SnackBar(
+                      content: Text('Error: $e'),
+                      backgroundColor: Colors.red,
+                    ),
+                  );
+                }
+              }
             },
             child: const Text("Skip"),
           ),
