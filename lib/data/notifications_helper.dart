@@ -1,7 +1,7 @@
 import 'dart:convert';
 import 'package:http/http.dart' as http;
 import 'package:googleapis_auth/auth_io.dart';
-import 'dart:io';
+import 'package:flutter/services.dart' show rootBundle;
 
 Future<void> sendPushNotification(
     String token, {
@@ -9,22 +9,20 @@ Future<void> sendPushNotification(
       required String body,
       required String bookingId,
     }) async {
-  // 🔹 حمّل ملف المفاتيح
-  final serviceAccount = File('assets/firebase_service_account.json');
-  final credentials = ServiceAccountCredentials.fromJson(
-    jsonDecode(await serviceAccount.readAsString()),
-  );
-
-  // 🔹 النطاق الخاص بـ FCM API
-  const _scopes = ['https://www.googleapis.com/auth/firebase.messaging'];
-
-  // 🔹 الحصول على التوكن المصدق
-  final client = await clientViaServiceAccount(credentials, _scopes);
-
   try {
+    // ✅ 1. اقرأ ملف المفاتيح من الـ assets بشكل صحيح
+    final jsonString = await rootBundle.loadString('assets/keys/service_account.json');
+    final credentials = ServiceAccountCredentials.fromJson(jsonDecode(jsonString));
+
+    // ✅ 2. النطاق الخاص بـ FCM API
+    const scopes = ['https://www.googleapis.com/auth/firebase.messaging'];
+
+    // ✅ 3. الحصول على client مصدق
+    final client = await clientViaServiceAccount(credentials, scopes);
+
+    // ✅ 4. إرسال الإشعار عبر FCM v1 API
     final response = await client.post(
-      Uri.parse(
-          'https://fcm.googleapis.com/v1/projects/refq-e43ce/messages:send'),
+      Uri.parse('https://fcm.googleapis.com/v1/projects/refq-e43ce/messages:send'),
       headers: {'Content-Type': 'application/json'},
       body: jsonEncode({
         'message': {
@@ -38,10 +36,10 @@ Future<void> sendPushNotification(
       }),
     );
 
-    print('✅ Response: ${response.statusCode} ${response.body}');
+    print('✅ Notification sent! Status: ${response.statusCode}');
+    print('Response body: ${response.body}');
+    client.close();
   } catch (e) {
     print('❌ Error sending notification: $e');
-  } finally {
-    client.close();
   }
 }
