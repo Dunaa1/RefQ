@@ -150,8 +150,8 @@ class _EditProfilePageState extends State<EditProfilePage> {
           _districtController.text = data['district_of_residence'] ?? '';
           _isAvailable = data['availability'] ?? false;
 
-          if (data['species_names'] != null) {
-            selectedSpeciesNames = List<String>.from(data['species_names']);
+          if (data['allowed_species'] != null) {
+            selectedSpeciesNames = List<String>.from(data['allowed_species']);
           }
 
           if (data['price_of_pet_day'] != null) {
@@ -577,7 +577,9 @@ class _EditProfilePageState extends State<EditProfilePage> {
     selectedSpeciesNames.forEach((species) {
       String priceText = speciesPriceControllers[species]?.text ?? '0';
       priceText = priceText.replaceAll(RegExp(r'[^0-9.]'), '');
-      prices[species] = priceText.isEmpty ? '0' : priceText;
+      // Convert to double instead of keeping as string
+      double priceValue = double.tryParse(priceText) ?? 0.0;
+      prices[species] = priceValue;
     });
     return prices;
   }
@@ -614,7 +616,7 @@ class _EditProfilePageState extends State<EditProfilePage> {
       // Save or update pet sitter info
       if (_isPetSitter) {
         Map<String, dynamic> petSitterData = {
-          'species_names': selectedSpeciesNames,
+          'allowed_species': selectedSpeciesNames,
           'availability': _isAvailable,
           'district_of_residence': _districtController.text.trim(),
           'price_of_pet_day': _getSpeciesPrices(),
