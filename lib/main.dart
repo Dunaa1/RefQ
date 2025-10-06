@@ -6,7 +6,7 @@ import 'package:refq_app/views/pages/wallet_page.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_auth/firebase_auth.dart';
-
+import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:refq_app/data/constants.dart';
 import 'package:refq_app/data/notifier.dart';
 import 'package:refq_app/data/theme_colors.dart';
@@ -27,6 +27,7 @@ void main() async {
     debugPrint("Firebase init failed or already initialized: $e");
   }
 
+  await FirebaseMessaging.instance.requestPermission();
   runApp(const MyApp());
 }
 
@@ -42,6 +43,11 @@ class _MyAppState extends State<MyApp> {
   void initState() {
     super.initState();
     initThemeMode();
+    getFCMToken();
+  }
+  void getFCMToken() async {
+    String? token = await FirebaseMessaging.instance.getToken();
+    debugPrint('🔹 FCM Token: $token');
   }
 
   void initThemeMode() async {
