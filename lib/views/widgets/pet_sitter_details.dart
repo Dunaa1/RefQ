@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:refq_app/data/theme_colors.dart';
 
+import '../pages/boarding_booking_page.dart';
 import '../pages/pet_sitter_models.dart';
 
 class PetSitterDetailPage extends StatelessWidget {
@@ -262,33 +263,6 @@ class PetSitterDetailPage extends StatelessWidget {
                     },
                   ),
                   const SizedBox(height: 28),
-
-                  // About Section
-                  const Text(
-                    'About',
-                    style: TextStyle(
-                      fontSize: 20,
-                      fontWeight: FontWeight.bold,
-                    ),
-                  ),
-                  const SizedBox(height: 10),
-                  Container(
-                    padding: const EdgeInsets.all(16),
-                    decoration: BoxDecoration(
-                      color: Colors.white,
-                      borderRadius: BorderRadius.circular(12),
-                      border: Border.all(color: Colors.grey[200]!),
-                    ),
-                    child: Text(
-                      'Experienced pet sitter with a passion for animal care. I provide a safe, loving environment for your pets while you\'re away. Your pet\'s comfort and happiness are my top priorities.',
-                      style: TextStyle(
-                        fontSize: 16,
-                        color: Colors.grey[700],
-                        height: 1.6,
-                      ),
-                    ),
-                  ),
-                  const SizedBox(height: 20),
                 ],
               ),
             ),
@@ -311,8 +285,15 @@ class PetSitterDetailPage extends StatelessWidget {
           child: ElevatedButton(
             onPressed: sitter.isAvailable
                 ? () {
-              // Handle booking with userId
-              print('Booking for user: $userId, sitter: ${sitter.id}');
+              Navigator.push(
+                context,
+                MaterialPageRoute(
+                  builder: (context) => BoardingBookingPage(
+                    sitter: sitter,
+                    userId: userId,
+                  ),
+                ),
+              );
             }
                 : null,
             style: ElevatedButton.styleFrom(
