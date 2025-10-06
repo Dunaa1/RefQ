@@ -168,6 +168,8 @@ class _BoardingBookingPageState extends State<BoardingBookingPage> {
         });
       }
 
+      // ✅ 1. Save the booking request
+      DocumentReference bookingRef =
       await FirebaseFirestore.instance.collection('Boarding_Service').add({
         'userId': widget.userId,
         'petSitterId': widget.sitter.id,
@@ -181,6 +183,31 @@ class _BoardingBookingPageState extends State<BoardingBookingPage> {
         'booking_status': 'pending',
         'createdAt': FieldValue.serverTimestamp(),
       });
+
+      // ✅ 2. Add in-app notification
+      await FirebaseFirestore.instance.collection('notifications').add({
+        'receiverId': widget.sitter.id,
+        'title': 'New Boarding Request',
+        'body': 'You received a new boarding request from a user',
+        'relatedBookingId': bookingRef.id,
+        'isRead': false,
+        'timestamp': FieldValue.serverTimestamp(),
+      });
+
+      // ✅ 3. Send push notification
+      final sitterDoc = await FirebaseFirestore.instance
+          .collection('users')
+          .doc(widget.sitter.id)
+          .get();
+
+      if (sitterDoc.exists && sitterDoc.data()?['fcmToken'] != null) {
+        final sitterToken = sitterDoc['fcmToken'];
+        await sendPushNotification(
+          sitterToken,
+          'New Boarding Request',
+          'You received a new boarding request!',
+        );
+      }
 
       if (mounted) {
         Navigator.pop(context);
@@ -203,6 +230,25 @@ class _BoardingBookingPageState extends State<BoardingBookingPage> {
       });
     }
   }
+  Future<void> sendPushNotification(String token, String title, String body) async {
+    try {
+      await FirebaseFirestore.instance.collection('push_test').add({
+        'to': token,
+        'notification': {
+          'title': title,
+          'body': body,
+        },
+        'data': {
+          'click_action': 'FLUTTER_NOTIFICATION_CLICK',
+          'status': 'done',
+        },
+        'timestamp': FieldValue.serverTimestamp(),
+      });
+    } catch (e) {
+      debugPrint('Error sending push notification: $e');
+    }
+  }
+
 
   @override
   Widget build(BuildContext context) {
