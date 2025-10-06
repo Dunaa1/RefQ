@@ -171,18 +171,23 @@ class _BoardingBookingPageState extends State<BoardingBookingPage> {
       // ✅ 1. Save the booking request
       DocumentReference bookingRef =
       await FirebaseFirestore.instance.collection('Boarding_Service').add({
-        'userId': widget.userId,
-        'petSitterId': widget.sitter.id,
+        'userId': widget.userId, // 🧍 المستخدم اللي طلب الخدمة
+        'petSitterId': widget.sitter.id, // 🐶 صاحب الخدمة
         'petSitterName': widget.sitter.name,
         'petDetails': petDetails,
         'startDate': Timestamp.fromDate(startDate!),
         'endDate': Timestamp.fromDate(endDate!),
         'numberOfDays': _calculateNumberOfDays(),
         'totalPrice': _calculateTotalPrice(),
+
+        // ✅ هذه الحقول الجديدة المهمة:
+        'status': 'pending', // بدال request_status و booking_status
         'request_status': 'pending',
         'booking_status': 'pending',
+        'notification_sent': false, // نقدر نحدثها لاحقاً لما نرسل إشعار
         'createdAt': FieldValue.serverTimestamp(),
       });
+
 
       // ✅ 2. Add in-app notification
       await FirebaseFirestore.instance.collection('notifications').add({
