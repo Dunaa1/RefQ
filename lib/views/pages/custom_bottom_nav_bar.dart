@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:refq_app/views/pages/user_profile_view.dart';
 import 'package:refq_app/views/pages/services_page.dart';
 import 'package:refq_app/views/pages/location_page.dart';
-import 'package:refq_app/views/pages/wallet_page.dart';
+import 'package:refq_app/views/pages/wallet_page_bookings.dart';
 
 enum NavBarPage { none, services, location, wallet, profile }
 
