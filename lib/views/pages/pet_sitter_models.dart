@@ -74,23 +74,16 @@ class PetSitter {
   static String _getSpeciesIcon(String species) {
     final iconMap = {
       'Dog': '🐕',
-      'dog': '🐕',
       'Cat': '🐈',
-      'cat': '🐈',
       'Bird': '🦜',
-      'bird': '🦜',
       'Rabbit': '🐰',
-      'rabbit': '🐰',
       'Hamster': '🐹',
-      'hamster': '🐹',
-      'Guinea Pig': '🐹',
-      'guinea pig': '🐹',
-      'Reptile': '🦎',
-      'reptile': '🦎',
-      'Small Dog': '🐕',
-      'small dog': '🐕',
-      'Large Dog': '🐕‍🦺',
-      'large dog': '🐕‍🦺',
+      'Goat': '🐐',
+      'Turtle': '🐢',
+      'Horse': '🐴',
+      'Fish': '🐠',
+      'Sheep': '🐑',
+
     };
     return iconMap[species] ?? '🐾';
   }
