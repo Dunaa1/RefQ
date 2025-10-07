@@ -172,8 +172,8 @@ class _BoardingBookingPageState extends State<BoardingBookingPage> {
       // ✅ 1. Save the booking request
       DocumentReference bookingRef =
       await FirebaseFirestore.instance.collection('Boarding_Service').add({
-        'userId': widget.userId, // 🧍 المستخدم اللي طلب الخدمة
-        'petSitterId': widget.sitter.id, // 🐶 صاحب الخدمة
+        'userId': widget.userId,
+        'petSitterId': widget.sitter.id,
         'petSitterName': widget.sitter.name,
         'petDetails': petDetails,
         'startDate': Timestamp.fromDate(startDate!),

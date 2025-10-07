@@ -391,7 +391,7 @@ class _ProfilePageState extends State<ProfilePage> {
 
     final availability = petSitterData!['availability'] ?? false;
     final neighborhood = petSitterData!['district_of_residence'] ?? 'Not specified';
-    final speciesNames = List<String>.from(petSitterData!['species_names'] ?? []);
+    final speciesNames = List<String>.from(petSitterData!['allowed_species'] ?? []);
     final prices = Map<String, dynamic>.from(petSitterData!['price_of_pet_day'] ?? {});
 
     return Container(
