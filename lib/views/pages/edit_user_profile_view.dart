@@ -38,38 +38,13 @@ class _EditProfilePageState extends State<EditProfilePage> {
   bool isLoadingSpecies = false;
   String? petSitterDocId;
 
-  List<String> neighborhoods = [
-    'Al Rabee', 'Al Nada', 'Al Sahafa', 'Al Nargis', 'Al Arid', 'Al Nafl',
-    'Al Aqiq', 'Al Wadi', 'Al Ghadeer', 'Al Yasmeen', 'Al Falah', 'Banban',
-    'Al Qurwan', 'Hittin', 'Al Muqla', 'Al Rawda', 'Al Rimal', 'Al Munisia',
-    'Qurtubah', 'Al Janadriyah', 'Al Qadisiyah', 'Al Yarmouk', 'Gurnata',
-    'Ashbilyah', 'Al Hamra', 'Al Naseem', 'Al Nazim', 'Al Shamisi', 'Al Foota',
-    'Al Aleesha', 'Al Malz', 'Al Wizarat', 'Al Suleimaniyah', 'Al Muqbar',
-    'Al Mazahmiya', 'Al Sahlah', 'Al Khalij', 'Al Mansourah', 'Al Azizia',
-    'Al Olaya', 'Al Mukayliah', 'Al Safa', 'Al Munera', 'Al Khobar', 'Al Manar',
-    'Al Dawadmi', 'Al Saidah', 'Al Ha\'ir', 'Al Mojammaa', 'Al Salam', 'Al Arid',
-    'Al Wahda', 'Al Huda', 'Al Ghazalah', 'Al Batha', 'Al Shifa', 'Al Khayalah',
-    'Al Faisaliah', 'Al Hijaz', 'Al Tilal', 'Al Jazeera', 'Al Mutamar', 'Al Zahra',
-    'Al Koraymat', 'Al Balad', 'Al Muhandiseen', 'Al Muayad', 'Al Salaheya',
-    'Al Ajman', 'Al Quwa\'ah', 'Al Sayida', 'Al \'Aali', 'Al Majd', 'Al \'Adiyat',
-    'Al Shuaibah', 'Al \'Ishah', 'Al \'Alam', 'Al Dhahran', 'Al Shamiah', 'Al Jubaylah',
-    'Al Shuqbah', 'Al Dhaher', 'Al Jawf', 'Al Khurayjat', 'Al Tadawil', 'Al \'Anbariyah',
-    'Al Ahsa', 'Al Madaniyah', 'Al Muhammadiah', 'Al Sharaf', 'Al Hadiqah', 'Al Wadiyah',
-    'Al Qasim', 'Al Riyadh Al Jadidah', 'Al Tahama', 'Al Nahdah', 'Al Qaryah',
-    'Al Saadah', 'Al Sham', 'Al Rahmaniah', 'Al Saadiyah', 'Al Bawadi', 'Al \'Oud',
-    'Al Khawajah', 'Al Batinah', 'Al Jara\'ah', 'Al Massah', 'Al Jalah', 'Al Wajh',
-    'Al Bayadah', 'Al Suhaylah', 'Al Rubay\'ah', 'Al \'Izah', 'Al Dhaybi', 'Al Khalidiah',
-    'Al \'Aliyah', 'Al \'Afa', 'Al Murayjah', 'Al Sahab', 'Al Manshiyah', 'Al Mubarakah',
-    'Al Matar', 'Al Sabr', 'Al \'Afwa', 'Al Mudhailbah', 'Al Ras', 'Al Sayyidah',
-    'Al Math\'iyah', 'Al Hurayth', 'Al Rahmaniya', 'Al Fayha', 'Al Silah', 'Al Mabatah', 'Al Rayan'
-  ];
-
+  List<String> neighborhoods = [];
   List<String> filteredNeighborhoods = [];
+  bool isLoadingNeighborhoods = false;
 
   @override
   void initState() {
     super.initState();
-    _sortNeighborhoods();
     filteredNeighborhoods = neighborhoods;
     final user = context.read<UserProfileController>().currentUser;
     _nameController = TextEditingController(text: user?.name ?? "");
@@ -77,6 +52,7 @@ class _EditProfilePageState extends State<EditProfilePage> {
     _isVolunteer = user?.isVolunteer ?? false;
     _isPetSitter = user?.isPetSitter ?? false;
     _fetchSpeciesData();
+    _fetchNeighborhoods();
     if (_isPetSitter) {
       _loadPetSitterData();
     }
@@ -91,12 +67,48 @@ class _EditProfilePageState extends State<EditProfilePage> {
     super.dispose();
   }
 
-  void _sortNeighborhoods() {
-    neighborhoods.sort((a, b) {
-      String aChar = a.length >= 3 ? a[2].toLowerCase() : a.toLowerCase();
-      String bChar = b.length >= 3 ? b[2].toLowerCase() : b.toLowerCase();
-      return aChar.compareTo(bChar);
+  Future<void> _fetchNeighborhoods() async {
+    setState(() {
+      isLoadingNeighborhoods = true;
     });
+
+    try {
+      QuerySnapshot snapshot = await FirebaseFirestore.instance
+          .collection('neighborhoods')
+          .get();
+
+      List<String> fetchedNeighborhoods = [];
+      for (var document in snapshot.docs) {
+        var data = document.data() as Map<String, dynamic>?;
+        if (data != null && data['name'] != null) {
+          String name = data['name'].toString();
+          if (name.isNotEmpty && !fetchedNeighborhoods.contains(name)) {
+            fetchedNeighborhoods.add(name);
+          }
+        }
+      }
+
+      // Sort neighborhoods
+      fetchedNeighborhoods.sort((a, b) {
+        String aChar = a.length >= 3 ? a[2].toLowerCase() : a.toLowerCase();
+        String bChar = b.length >= 3 ? b[2].toLowerCase() : b.toLowerCase();
+        return aChar.compareTo(bChar);
+      });
+
+      setState(() {
+        neighborhoods = fetchedNeighborhoods;
+        filteredNeighborhoods = fetchedNeighborhoods;
+      });
+    } catch (e) {
+      print('Error fetching neighborhoods: $e');
+      ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Error loading neighborhoods: $e'))
+      );
+    } finally {
+      setState(() {
+        isLoadingNeighborhoods = false;
+      });
+    }
   }
 
   Future<void> _fetchSpeciesData() async {
@@ -246,7 +258,16 @@ class _EditProfilePageState extends State<EditProfilePage> {
                       ),
                     ),
                     Expanded(
-                      child: ListView.builder(
+                      child: isLoadingNeighborhoods
+                          ? Center(child: CircularProgressIndicator())
+                          : localFilteredNeighborhoods.isEmpty
+                          ? Center(
+                        child: Text(
+                          'No neighborhoods found',
+                          style: TextStyle(color: Colors.grey),
+                        ),
+                      )
+                          : ListView.builder(
                         controller: scrollController,
                         itemCount: localFilteredNeighborhoods.length,
                         itemBuilder: (context, index) {
@@ -545,28 +566,73 @@ class _EditProfilePageState extends State<EditProfilePage> {
 
     bool valid = true;
 
+    // Validate that at least one species is selected
+    if (selectedSpeciesNames.isEmpty) {
+      setState(() {
+        fieldErrors['Species'] = 'Please select at least one pet species.';
+      });
+      valid = false;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('Please select at least one pet species.'),
+          backgroundColor: Colors.red,
+        ),
+      );
+    } else {
+      setState(() {
+        fieldErrors['Species'] = '';
+      });
+    }
+
+    // Validate neighborhood
     if (_districtController.text.trim().isEmpty) {
       setState(() {
         fieldErrors['Neighborhood'] = 'Neighborhood is required.';
       });
       valid = false;
+    } else {
+      setState(() {
+        fieldErrors['Neighborhood'] = '';
+      });
     }
 
-    if (selectedSpeciesNames.isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Please select at least one species')),
-      );
-      valid = false;
-    }
-
+    // Validate prices for all selected species
     for (var species in selectedSpeciesNames) {
-      String priceText = speciesPriceControllers[species]?.text ?? '';
-      if (!_validatePrice(priceText)) {
+      String priceText = speciesPriceControllers[species]?.text.trim() ?? '';
+
+      if (priceText.isEmpty) {
+        setState(() {
+          priceErrors[species] = 'Price is required for $species.';
+        });
+        valid = false;
+      } else if (!_validatePrice(priceText)) {
         setState(() {
           priceErrors[species] = 'Please enter a valid price (numbers only).';
         });
         valid = false;
+      } else {
+        // Check if price is greater than 0
+        double price = double.tryParse(priceText) ?? 0;
+        if (price <= 0) {
+          setState(() {
+            priceErrors[species] = 'Price must be greater than 0.';
+          });
+          valid = false;
+        } else {
+          setState(() {
+            priceErrors[species] = '';
+          });
+        }
       }
+    }
+
+    if (!valid) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('Please fix all errors before saving.'),
+          backgroundColor: Colors.red,
+        ),
+      );
     }
 
     return valid;
@@ -577,7 +643,6 @@ class _EditProfilePageState extends State<EditProfilePage> {
     selectedSpeciesNames.forEach((species) {
       String priceText = speciesPriceControllers[species]?.text ?? '0';
       priceText = priceText.replaceAll(RegExp(r'[^0-9.]'), '');
-      // Convert to double instead of keeping as string
       double priceValue = double.tryParse(priceText) ?? 0.0;
       prices[species] = priceValue;
     });
@@ -851,6 +916,8 @@ class _EditProfilePageState extends State<EditProfilePage> {
                             if (value == true) {
                               selectedSpeciesNames.add(species);
                               speciesPriceControllers[species] = TextEditingController();
+                              // Clear error when user selects a species
+                              fieldErrors['Species'] = '';
                             } else {
                               selectedSpeciesNames.remove(species);
                               speciesPriceControllers[species]?.dispose();
@@ -860,6 +927,14 @@ class _EditProfilePageState extends State<EditProfilePage> {
                         },
                       );
                     }).toList(),
+                  if (fieldErrors['Species'] != null && fieldErrors['Species']!.isNotEmpty)
+                    Padding(
+                      padding: const EdgeInsets.only(top: 8.0),
+                      child: Text(
+                        fieldErrors['Species'] ?? '',
+                        style: TextStyle(color: Colors.red, fontSize: 12),
+                      ),
+                    ),
                 ],
               ),
             ),
@@ -880,19 +955,43 @@ class _EditProfilePageState extends State<EditProfilePage> {
                       return Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Text("Price for $species:", style: const TextStyle(fontSize: 14)),
+                          Text(
+                            "Price for $species: *",
+                            style: const TextStyle(
+                              fontSize: 14,
+                              fontWeight: FontWeight.w500,
+                            ),
+                          ),
+                          const SizedBox(height: 5),
                           TextField(
                             controller: speciesPriceControllers[species],
                             decoration: InputDecoration(
                               labelText: 'Enter price for $species',
                               filled: true,
                               fillColor: Colors.white,
-                              errorText: priceErrors[species],
-                              border: OutlineInputBorder(),
+                              errorText: priceErrors[species]?.isNotEmpty == true
+                                  ? priceErrors[species]
+                                  : null,
+                              border: OutlineInputBorder(
+                                borderRadius: BorderRadius.circular(10),
+                              ),
+                              suffixText: 'SAR',
+                              suffixStyle: TextStyle(
+                                color: Colors.black,
+                                fontWeight: FontWeight.w500,
+                              ),
                             ),
                             keyboardType: TextInputType.numberWithOptions(decimal: true),
+                            onChanged: (value) {
+                              // Clear error when user starts typing
+                              if (value.isNotEmpty) {
+                                setState(() {
+                                  priceErrors[species] = '';
+                                });
+                              }
+                            },
                           ),
-                          const SizedBox(height: 10),
+                          const SizedBox(height: 15),
                         ],
                       );
                     }).toList(),
@@ -912,7 +1011,7 @@ class _EditProfilePageState extends State<EditProfilePage> {
                   ),
                   const SizedBox(height: 10),
                   InkWell(
-                    onTap: () => _showNeighborhoodSelector(context),
+                    onTap: isLoadingNeighborhoods ? null : () => _showNeighborhoodSelector(context),
                     child: InputDecorator(
                       decoration: InputDecoration(
                         border: OutlineInputBorder(
@@ -920,26 +1019,37 @@ class _EditProfilePageState extends State<EditProfilePage> {
                         ),
                         filled: true,
                         fillColor: Colors.white,
-                        suffixIcon: Icon(Icons.arrow_drop_down),
+                        suffixIcon: isLoadingNeighborhoods
+                            ? Padding(
+                          padding: const EdgeInsets.all(12.0),
+                          child: SizedBox(
+                            width: 20,
+                            height: 20,
+                            child: CircularProgressIndicator(strokeWidth: 2),
+                          ),
+                        )
+                            : Icon(Icons.arrow_drop_down),
                       ),
                       child: Text(
-                        _districtController.text.isEmpty
+                        isLoadingNeighborhoods
+                            ? 'Loading neighborhoods...'
+                            : _districtController.text.isEmpty
                             ? 'Select neighborhood'
                             : _districtController.text,
                         style: TextStyle(
-                          color: _districtController.text.isEmpty
+                          color: _districtController.text.isEmpty || isLoadingNeighborhoods
                               ? Colors.grey
                               : Colors.black,
                         ),
                       ),
                     ),
                   ),
-                  if (fieldErrors['Neighborhood'] != null)
+                  if (fieldErrors['Neighborhood'] != null && fieldErrors['Neighborhood']!.isNotEmpty)
                     Padding(
                       padding: const EdgeInsets.only(top: 8.0),
                       child: Text(
                         fieldErrors['Neighborhood'] ?? '',
-                        style: TextStyle(color: Colors.red),
+                        style: TextStyle(color: Colors.red, fontSize: 12),
                       ),
                     ),
                 ],
@@ -948,15 +1058,17 @@ class _EditProfilePageState extends State<EditProfilePage> {
 
             const SizedBox(height: 20),
 
-            SwitchListTile(
-              title: Text("Available for Boarding"),
-              value: _isAvailable,
-              onChanged: (value) {
-                setState(() {
-                  _isAvailable = value;
-                });
-              },
-              activeColor: Color(0xFF429FF2),
+            _buildWhiteContainer(
+              child: SwitchListTile(
+                title: Text("Available for Boarding"),
+                value: _isAvailable,
+                onChanged: (value) {
+                  setState(() {
+                    _isAvailable = value;
+                  });
+                },
+                activeColor: Color(0xFF429FF2),
+              ),
             ),
           ],
 
