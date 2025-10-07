@@ -182,7 +182,7 @@ class _BoardingBookingPageState extends State<BoardingBookingPage> {
         'totalPrice': _calculateTotalPrice(),
 
         // ✅ هذه الحقول الجديدة المهمة:
-        'status': 'pending', // بدال request_status و booking_status
+        'is_paid' : false,
         'request_status': 'pending',
         'booking_status': 'pending',
         'notification_sent': false, // نقدر نحدثها لاحقاً لما نرسل إشعار
