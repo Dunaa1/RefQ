@@ -20,6 +20,8 @@ class PetSitter {
   final bool isAvailable;
   final String specialty;
   final List<SpeciesPricing> speciesPricing;
+  final double averageRating;
+  final int totalRatings;
 
   PetSitter({
     required this.id,
@@ -29,6 +31,8 @@ class PetSitter {
     required this.isAvailable,
     required this.specialty,
     required this.speciesPricing,
+    this.averageRating = 0.0,
+    this.totalRatings = 0,
   });
 
   // Factory constructor to create PetSitter from Firestore documents
@@ -67,6 +71,8 @@ class PetSitter {
       isAvailable: petSitterData['availability'] ?? false,
       specialty: specialty,
       speciesPricing: speciesPricing,
+      averageRating: (petSitterData['average_rating'] ?? 0.0).toDouble(),
+      totalRatings: petSitterData['total_ratings'] ?? 0,
     );
   }
 

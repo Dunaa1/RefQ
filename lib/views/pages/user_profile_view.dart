@@ -393,6 +393,8 @@ class _ProfilePageState extends State<ProfilePage> {
     final neighborhood = petSitterData!['district_of_residence'] ?? 'Not specified';
     final speciesNames = List<String>.from(petSitterData!['allowed_species'] ?? []);
     final prices = Map<String, dynamic>.from(petSitterData!['price_of_pet_day'] ?? {});
+    final averageRating = (petSitterData!['average_rating'] ?? 0.0).toDouble();
+    final totalRatings = petSitterData!['total_ratings'] ?? 0;
 
     return Container(
       decoration: BoxDecoration(
@@ -427,6 +429,51 @@ class _ProfilePageState extends State<ProfilePage> {
           const SizedBox(height: 16),
           const Divider(),
           const SizedBox(height: 12),
+
+          // Rating Display
+          if (totalRatings > 0) ...[
+            Row(
+              children: [
+                const Icon(Icons.star, color: Color(0xFF0C1B4D), size: 20),
+                const SizedBox(width: 8),
+                const Text(
+                  'Your Rating',
+                  style: TextStyle(
+                    fontSize: 15,
+                    fontWeight: FontWeight.w600,
+                    color: Color(0xFF0C1B4D),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 8),
+            Row(
+              children: [
+                const SizedBox(width: 28),
+                Row(
+                  children: List.generate(5, (index) {
+                    return Icon(
+                      index < averageRating.round()
+                          ? Icons.star
+                          : Icons.star_border,
+                      size: 20,
+                      color: Colors.amber,
+                    );
+                  }),
+                ),
+                const SizedBox(width: 8),
+                Text(
+                  '${averageRating.toStringAsFixed(1)} ($totalRatings ${totalRatings == 1 ? 'review' : 'reviews'})',
+                  style: const TextStyle(
+                    fontSize: 15,
+                    fontWeight: FontWeight.w600,
+                    color: Colors.black87,
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 16),
+          ],
 
           // Neighborhood
           _buildInfoRow(
