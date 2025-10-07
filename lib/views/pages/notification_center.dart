@@ -4,6 +4,26 @@ import 'package:firebase_auth/firebase_auth.dart';
 
 class NotificationsPage extends StatelessWidget {
   const NotificationsPage({super.key});
+  Future<void> _updateRequestStatus(
+      BuildContext context, String bookingId, String newStatus) async {
+    try {
+      final docRef = FirebaseFirestore.instance
+          .collection('boardingService')
+          .doc(bookingId);
+
+      await docRef.update({'request_status': newStatus});
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Request $newStatus successfully')),
+      );
+    } catch (e) {
+      print('Error updating request status: $e');
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Failed to update status: $e')),
+      );
+    }
+  }
+
 
   @override
   Widget build(BuildContext context) {
@@ -19,7 +39,7 @@ class NotificationsPage extends StatelessWidget {
     // Stream of notifications for the current user
     final notificationsStream = FirebaseFirestore.instance
         .collection('notifications')
-        .where('userId', isEqualTo: userId)
+        .where('receiverId', isEqualTo: userId)
         //.orderBy('timestamp', descending: true)
         .snapshots();
 
@@ -44,18 +64,50 @@ class NotificationsPage extends StatelessWidget {
             itemCount: notifications.length,
             itemBuilder: (context, index) {
               final data = notifications[index].data() as Map<String, dynamic>;
+              return Card(
+                margin: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                child: Padding(
+                  padding: const EdgeInsets.all(12.0),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        data['title'] ?? 'No Title',
+                        style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
+                      ),
+                      const SizedBox(height: 6),
+                      Text(data['body'] ?? '', style: const TextStyle(fontSize: 14)),
+                      const SizedBox(height: 12),
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.end,
+                        children: [
+                          TextButton(
+                            onPressed: () async {
+                              await _updateRequestStatus(context, data['relatedBookingId'], 'accepted');
+                            },
+                            child: const Text('Accept', style: TextStyle(color: Colors.green)),
+                          ),
 
-              return ListTile(
-                title: Text(data['title'] ?? 'No Title'),
-                subtitle: Text(data['body'] ?? ''),
-                trailing: data['isRead'] == true
-                    ? null
-                    : const Icon(Icons.circle, color: Colors.blue, size: 10),
+                          TextButton(
+                            onPressed: () async {
+                              await _updateRequestStatus(context, data['relatedBookingId'], 'rejected');
+                            },
+                            child: const Text('Reject', style: TextStyle(color: Colors.red)),
+                          ),
+
+                        ],
+                      )
+                    ],
+                  ),
+                ),
               );
+
             },
           );
         },
       ),
+
     );
+
   }
 }
