@@ -73,9 +73,17 @@ class _ServicesPageState extends State<ServicesPage> {
                 if (mounted) {
                   Navigator.pop(context); // Close the dialog
                   ScaffoldMessenger.of(context).showSnackBar(
-                    const SnackBar(
-                      content: Text('Pet Sitter status has been disabled'),
-                      backgroundColor: Color(0xFFC2EBFF),
+                    SnackBar(
+                      content: const Text(
+                        'Pet Sitter status has been disabled',
+                        style: TextStyle(color: Colors.white),
+                      ),
+                      backgroundColor: Colors.grey[700],
+                      behavior: SnackBarBehavior.floating,
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(10),
+                      ),
+                      duration: const Duration(seconds: 3),
                     ),
                   );
                 }
