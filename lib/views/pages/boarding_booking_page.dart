@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:refq_app/data/notifications_helper.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:intl/intl.dart';
 import 'package:refq_app/views/pages/pet_sitter_models.dart';
@@ -168,6 +169,8 @@ class _BoardingBookingPageState extends State<BoardingBookingPage> {
         });
       }
 
+      // ✅ 1. Save the booking request
+      DocumentReference bookingRef =
       await FirebaseFirestore.instance.collection('Boarding_Service').add({
         'userId': widget.userId,
         'petSitterId': widget.sitter.id,
@@ -177,10 +180,43 @@ class _BoardingBookingPageState extends State<BoardingBookingPage> {
         'endDate': Timestamp.fromDate(endDate!),
         'numberOfDays': _calculateNumberOfDays(),
         'totalPrice': _calculateTotalPrice(),
+
+        // ✅ هذه الحقول الجديدة المهمة:
+        'status': 'pending', // بدال request_status و booking_status
         'request_status': 'pending',
         'booking_status': 'pending',
+        'notification_sent': false, // نقدر نحدثها لاحقاً لما نرسل إشعار
         'createdAt': FieldValue.serverTimestamp(),
       });
+
+
+
+      // ✅ 2. Add in-app notification
+      await FirebaseFirestore.instance.collection('notifications').add({
+        'receiverId': widget.sitter.id,
+        'title': 'New Boarding Request',
+        'body': 'You received a new boarding request from a user',
+        'relatedBookingId': bookingRef.id,
+        'isRead': false,
+        'timestamp': FieldValue.serverTimestamp(),
+      });
+
+      // ✅ 3. Send push notification
+      final sitterDoc = await FirebaseFirestore.instance
+          .collection('users')
+          .doc(widget.sitter.id)
+          .get();
+
+      if (sitterDoc.exists && sitterDoc.data()?['fcmToken'] != null) {
+        final sitterToken = sitterDoc['fcmToken'];
+        await sendPushNotification(
+          sitterToken,
+          title: 'New Boarding Request',
+          body: 'You received a new boarding request!',
+          bookingId: bookingRef.id, // 🆕 هذا مهم
+        );
+      }
+
 
       if (mounted) {
         Navigator.pop(context);
@@ -203,6 +239,9 @@ class _BoardingBookingPageState extends State<BoardingBookingPage> {
       });
     }
   }
+
+
+
 
   @override
   Widget build(BuildContext context) {

@@ -20,6 +20,9 @@ class ProfilePage extends StatefulWidget {
 }
 
 class _ProfilePageState extends State<ProfilePage> {
+  Map<String, dynamic>? petSitterData;
+  bool isLoadingPetSitter = false;
+
   void _openCreatePet() async {
     await Navigator.push(
       context,
@@ -41,7 +44,34 @@ class _ProfilePageState extends State<ProfilePage> {
     super.initState();
     WidgetsBinding.instance.addPostFrameCallback((_) {
       context.read<UserProfileController>().initializeUser(widget.currentUserId);
+      _loadPetSitterData();
     });
+  }
+
+  Future<void> _loadPetSitterData() async {
+    setState(() {
+      isLoadingPetSitter = true;
+    });
+
+    try {
+      QuerySnapshot snapshot = await FirebaseFirestore.instance
+          .collection('petSitter')
+          .where('user_id', isEqualTo: widget.currentUserId)
+          .limit(1)
+          .get();
+
+      if (snapshot.docs.isNotEmpty) {
+        setState(() {
+          petSitterData = snapshot.docs.first.data() as Map<String, dynamic>;
+        });
+      }
+    } catch (e) {
+      print('Error loading pet sitter data: $e');
+    } finally {
+      setState(() {
+        isLoadingPetSitter = false;
+      });
+    }
   }
 
   @override
@@ -111,6 +141,7 @@ class _ProfilePageState extends State<ProfilePage> {
                                 await context
                                     .read<UserProfileController>()
                                     .initializeUser(widget.currentUserId);
+                                _loadPetSitterData();
                               }
                             },
                             style: ElevatedButton.styleFrom(
@@ -144,6 +175,25 @@ class _ProfilePageState extends State<ProfilePage> {
                           style: TextStyle(fontSize: 16, color: Colors.grey),
                         ),
 
+                      // Pet Sitter Information Section
+                      if (user.isPetSitter && petSitterData != null) ...[
+                        const SizedBox(height: 24),
+                        const Divider(thickness: 2),
+                        const SizedBox(height: 16),
+                        const Text(
+                          'Pet Sitter Information',
+                          style: TextStyle(
+                              fontSize: 18,
+                              fontWeight: FontWeight.w700,
+                              color: Color(0xFF000000)),
+                        ),
+                        const SizedBox(height: 16),
+
+                        _buildPetSitterInfoCard(),
+                      ],
+
+                      const SizedBox(height: 24),
+
                       Row(
                         mainAxisAlignment: MainAxisAlignment.spaceBetween,
                         children: [
@@ -158,18 +208,18 @@ class _ProfilePageState extends State<ProfilePage> {
                               shape: RoundedRectangleBorder(
                                 borderRadius: BorderRadius.circular(10),
                               ),
-                              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                              padding: const EdgeInsets.symmetric(
+                                  horizontal: 14, vertical: 10),
                             ),
                             child: Row(
-                              mainAxisSize: MainAxisSize.min, // keeps button compact
+                              mainAxisSize: MainAxisSize.min,
                               children: const [
                                 Text('Add Pet'),
-                                SizedBox(width: 6), // spacing between text & icon
+                                SizedBox(width: 6),
                                 Icon(Icons.add, size: 18, color: Colors.white),
                               ],
                             ),
                           )
-
                         ],
                       ),
                       const SizedBox(height: 12),
@@ -303,7 +353,8 @@ class _ProfilePageState extends State<ProfilePage> {
                                                   style: TextStyle(
                                                     color: Colors.white70,
                                                     fontSize: 12,
-                                                    fontWeight: FontWeight.normal,
+                                                    fontWeight:
+                                                    FontWeight.normal,
                                                   ),
                                                 ),
                                               ],
@@ -332,6 +383,154 @@ class _ProfilePageState extends State<ProfilePage> {
           ),
         ],
       ),
+    );
+  }
+
+  Widget _buildPetSitterInfoCard() {
+    if (petSitterData == null) return const SizedBox.shrink();
+
+    final availability = petSitterData!['availability'] ?? false;
+    final neighborhood = petSitterData!['district_of_residence'] ?? 'Not specified';
+    final speciesNames = List<String>.from(petSitterData!['allowed_species'] ?? []);
+    final prices = Map<String, dynamic>.from(petSitterData!['price_of_pet_day'] ?? {});
+
+    return Container(
+      decoration: BoxDecoration(
+        color: const Color(0xFFC2EBFF).withOpacity(0.3),
+        borderRadius: BorderRadius.circular(15),
+        border: Border.all(color: const Color(0xFF429FF2).withOpacity(0.3)),
+      ),
+      padding: const EdgeInsets.all(16),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          // Availability Status
+          Row(
+            children: [
+              Icon(
+                availability ? Icons.check_circle : Icons.cancel,
+                color: availability ? Colors.green : Colors.red,
+                size: 24,
+              ),
+              const SizedBox(width: 8),
+              Text(
+                availability ? 'Available for Boarding' : 'Currently Unavailable',
+                style: TextStyle(
+                  fontSize: 16,
+                  fontWeight: FontWeight.w600,
+                  color: availability ? Colors.green.shade700 : Colors.red.shade700,
+                ),
+              ),
+            ],
+          ),
+
+          const SizedBox(height: 16),
+          const Divider(),
+          const SizedBox(height: 12),
+
+          // Neighborhood
+          _buildInfoRow(
+            icon: Icons.location_on,
+            label: 'Neighborhood',
+            value: neighborhood,
+          ),
+
+          const SizedBox(height: 16),
+
+          // Species & Prices
+          if (speciesNames.isNotEmpty) ...[
+            Row(
+              children: const [
+                Icon(Icons.pets, color: Color(0xFF0C1B4D), size: 20),
+                SizedBox(width: 8),
+                Text(
+                  'Species & Prices',
+                  style: TextStyle(
+                    fontSize: 15,
+                    fontWeight: FontWeight.w600,
+                    color: Color(0xFF0C1B4D),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 12),
+            ...speciesNames.map((species) {
+              final price = prices[species] ?? '0';
+              return Padding(
+                padding: const EdgeInsets.only(bottom: 8),
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    Text(
+                      species,
+                      style: const TextStyle(
+                        fontSize: 14,
+                        color: Colors.black87,
+                      ),
+                    ),
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 12,
+                        vertical: 4,
+                      ),
+                      decoration: BoxDecoration(
+                        color: const Color(0xFF0C1B4D).withOpacity(0.1),
+                        borderRadius: BorderRadius.circular(8),
+                      ),
+                      child: Text(
+                        '$price SAR/day',
+                        style: const TextStyle(
+                          fontSize: 14,
+                          fontWeight: FontWeight.w600,
+                          color: Color(0xFF0C1B4D),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              );
+            }).toList(),
+          ],
+        ],
+      ),
+    );
+  }
+
+  Widget _buildInfoRow({
+    required IconData icon,
+    required String label,
+    required String value,
+  }) {
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Icon(icon, color: const Color(0xFF0C1B4D), size: 20),
+        const SizedBox(width: 8),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                label,
+                style: const TextStyle(
+                  fontSize: 13,
+                  color: Colors.grey,
+                  fontWeight: FontWeight.w500,
+                ),
+              ),
+              const SizedBox(height: 2),
+              Text(
+                value,
+                style: const TextStyle(
+                  fontSize: 15,
+                  color: Colors.black87,
+                  fontWeight: FontWeight.w500,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ],
     );
   }
 }

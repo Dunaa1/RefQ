@@ -16,8 +16,19 @@ class BoardingServicePage extends StatefulWidget {
 
 class _BoardingServicePageState extends State<BoardingServicePage> {
   List<PetSitter> petSitters = [];
+  List<PetSitter> filteredPetSitters = [];
   bool isLoading = true;
   String? errorMessage;
+
+  // Filter states
+  String? selectedSpecies;
+  String? selectedDistrict;
+  double? maxPrice;
+  bool showAvailableOnly = false;
+
+  // Available options
+  List<String> availableSpecies = [];
+  List<String> availableDistricts = [];
 
   @override
   void initState() {
@@ -35,41 +46,56 @@ class _BoardingServicePageState extends State<BoardingServicePage> {
     try {
       final FirebaseFirestore firestore = FirebaseFirestore.instance;
 
-      // Query users collection for pet sitters
-      QuerySnapshot userSnapshot = await firestore
-          .collection('users')
-          .where('is_pet_sitter', isEqualTo: true)
-          .get();
+      // Get all pet sitters
+      QuerySnapshot petSitterSnapshot = await firestore.collection('petSitter').get();
 
       List<PetSitter> loadedSitters = [];
+      Set<String> speciesSet = {};
+      Set<String> districtSet = {};
 
-      for (var userDoc in userSnapshot.docs) {
-        String userId = userDoc.id;
-        Map<String, dynamic> userData = userDoc.data() as Map<String, dynamic>;
+      // For each sitter, fetch corresponding user data
+      for (var petSitterDoc in petSitterSnapshot.docs) {
+        Map<String, dynamic> petSitterData =
+        petSitterDoc.data() as Map<String, dynamic>;
 
-        // Get corresponding petSitter document
-        DocumentSnapshot petSitterDoc = await firestore
-            .collection('petSitter')
-            .doc(userId)
-            .get();
+        // Skip if user_id field is missing
+        if (!petSitterData.containsKey('user_id')) continue;
 
-        if (petSitterDoc.exists) {
-          Map<String, dynamic> petSitterData =
-          petSitterDoc.data() as Map<String, dynamic>;
+        String userId = petSitterData['user_id'];
 
-          // Create PetSitter object
-          PetSitter sitter = PetSitter.fromFirestore(
-            userId: userId,
-            userData: userData,
-            petSitterData: petSitterData,
-          );
+        // Get corresponding user document
+        DocumentSnapshot userDoc =
+        await firestore.collection('users').doc(userId).get();
 
-          loadedSitters.add(sitter);
+        if (!userDoc.exists) continue;
+
+        Map<String, dynamic> userData =
+        userDoc.data() as Map<String, dynamic>;
+
+        // Combine data into a PetSitter model
+        PetSitter sitter = PetSitter.fromFirestore(
+          userId: userId,
+          userData: userData,
+          petSitterData: petSitterData,
+        );
+
+        loadedSitters.add(sitter);
+
+        // Collect unique species and districts
+        for (var pricing in sitter.speciesPricing) {
+          speciesSet.add(pricing.species);
+        }
+        if (sitter.location != 'Unknown Location') {
+          districtSet.add(sitter.location);
         }
       }
 
+      // Update state
       setState(() {
         petSitters = loadedSitters;
+        filteredPetSitters = loadedSitters;
+        availableSpecies = speciesSet.toList()..sort();
+        availableDistricts = districtSet.toList()..sort();
         isLoading = false;
       });
     } catch (e) {
@@ -81,8 +107,295 @@ class _BoardingServicePageState extends State<BoardingServicePage> {
     }
   }
 
+  // Apply filters
+  void _applyFilters() {
+    setState(() {
+      filteredPetSitters = petSitters.where((sitter) {
+        // Filter by availability
+        if (showAvailableOnly && !sitter.isAvailable) {
+          return false;
+        }
+
+        // Filter by species
+        if (selectedSpecies != null) {
+          bool hasSpecies = sitter.speciesPricing.any(
+                (pricing) => pricing.species == selectedSpecies,
+          );
+          if (!hasSpecies) {
+            return false;
+          }
+        }
+
+        // Filter by district
+        if (selectedDistrict != null) {
+          if (sitter.location != selectedDistrict) {
+            return false;
+          }
+        }
+
+        // Filter by price
+        if (maxPrice != null && selectedSpecies != null) {
+          var speciesPricing = sitter.speciesPricing.firstWhere(
+                (pricing) => pricing.species == selectedSpecies,
+            orElse: () => SpeciesPricing(
+              species: '',
+              icon: '',
+              pricePerDay: double.infinity,
+            ),
+          );
+
+          if (speciesPricing.pricePerDay > maxPrice!) {
+            return false;
+          }
+        }
+
+        return true;
+      }).toList();
+    });
+  }
+
+  // Clear all filters
+  void _clearFilters() {
+    setState(() {
+      selectedSpecies = null;
+      selectedDistrict = null;
+      maxPrice = null;
+      showAvailableOnly = false;
+      filteredPetSitters = petSitters;
+    });
+  }
+
+  // Show filter bottom sheet
+  void _showFilterSheet() {
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+      ),
+      builder: (context) => StatefulBuilder(
+        builder: (context, setModalState) {
+          return DraggableScrollableSheet(
+            initialChildSize: 0.7,
+            minChildSize: 0.5,
+            maxChildSize: 0.9,
+            expand: false,
+            builder: (context, scrollController) {
+              return Container(
+                padding: const EdgeInsets.all(20),
+                child: Column(
+                  children: [
+                    // Header
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        const Text(
+                          'Filter Pet Sitters',
+                          style: TextStyle(
+                            fontSize: 20,
+                            fontWeight: FontWeight.bold,
+                          ),
+                        ),
+                        TextButton(
+                          onPressed: () {
+                            setModalState(() {
+                              selectedSpecies = null;
+                              selectedDistrict = null;
+                              maxPrice = null;
+                              showAvailableOnly = false;
+                            });
+                          },
+                          child: const Text('Clear All'),
+                        ),
+                      ],
+                    ),
+                    const Divider(),
+
+                    Expanded(
+                      child: ListView(
+                        controller: scrollController,
+                        children: [
+                          // Availability filter
+                          SwitchListTile(
+                            title: const Text('Show Available Only'),
+                            value: showAvailableOnly,
+                            onChanged: (value) {
+                              setModalState(() {
+                                showAvailableOnly = value;
+                              });
+                            },
+                            activeColor: const Color(0xFF429FF2),
+                          ),
+
+                          const SizedBox(height: 16),
+
+                          // Species filter
+                          const Text(
+                            'Species',
+                            style: TextStyle(
+                              fontSize: 16,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                          const SizedBox(height: 8),
+                          DropdownButtonFormField<String>(
+                            value: selectedSpecies,
+                            decoration: InputDecoration(
+                              hintText: 'Select species',
+                              border: OutlineInputBorder(
+                                borderRadius: BorderRadius.circular(10),
+                              ),
+                              contentPadding: const EdgeInsets.symmetric(
+                                horizontal: 16,
+                                vertical: 12,
+                              ),
+                            ),
+                            items: [
+                              const DropdownMenuItem(
+                                value: null,
+                                child: Text('All Species'),
+                              ),
+                              ...availableSpecies.map((species) {
+                                return DropdownMenuItem(
+                                  value: species,
+                                  child: Text(species),
+                                );
+                              }),
+                            ],
+                            onChanged: (value) {
+                              setModalState(() {
+                                selectedSpecies = value;
+                                if (value == null) {
+                                  maxPrice = null;
+                                }
+                              });
+                            },
+                          ),
+
+                          const SizedBox(height: 16),
+
+                          // District filter
+                          const Text(
+                            'District',
+                            style: TextStyle(
+                              fontSize: 16,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                          const SizedBox(height: 8),
+                          DropdownButtonFormField<String>(
+                            value: selectedDistrict,
+                            decoration: InputDecoration(
+                              hintText: 'Select district',
+                              border: OutlineInputBorder(
+                                borderRadius: BorderRadius.circular(10),
+                              ),
+                              contentPadding: const EdgeInsets.symmetric(
+                                horizontal: 16,
+                                vertical: 12,
+                              ),
+                            ),
+                            items: [
+                              const DropdownMenuItem(
+                                value: null,
+                                child: Text('All Districts'),
+                              ),
+                              ...availableDistricts.map((district) {
+                                return DropdownMenuItem(
+                                  value: district,
+                                  child: Text(district),
+                                );
+                              }),
+                            ],
+                            onChanged: (value) {
+                              setModalState(() {
+                                selectedDistrict = value;
+                              });
+                            },
+                          ),
+
+                          const SizedBox(height: 16),
+
+                          // Price filter (only if species is selected)
+                          if (selectedSpecies != null) ...[
+                            const Text(
+                              'Maximum Price per Day',
+                              style: TextStyle(
+                                fontSize: 16,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                            const SizedBox(height: 8),
+                            TextFormField(
+                              initialValue: maxPrice?.toString() ?? '',
+                              decoration: InputDecoration(
+                                hintText: 'Enter max price',
+                                prefixText: 'SAR ',
+                                border: OutlineInputBorder(
+                                  borderRadius: BorderRadius.circular(10),
+                                ),
+                                contentPadding: const EdgeInsets.symmetric(
+                                  horizontal: 16,
+                                  vertical: 12,
+                                ),
+                              ),
+                              keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                              onChanged: (value) {
+                                setModalState(() {
+                                  maxPrice = double.tryParse(value);
+                                });
+                              },
+                            ),
+                          ],
+                        ],
+                      ),
+                    ),
+
+                    // Apply button
+                    SizedBox(
+                      width: double.infinity,
+                      height: 50,
+                      child: ElevatedButton(
+                        onPressed: () {
+                          setState(() {
+                            // Copy filter values to main state
+                          });
+                          _applyFilters();
+                          Navigator.pop(context);
+                        },
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: const Color(0xFF0C1B4D),
+                          foregroundColor: Colors.white,
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(10),
+                          ),
+                        ),
+                        child: const Text(
+                          'Apply Filters',
+                          style: TextStyle(
+                            fontSize: 16,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              );
+            },
+          );
+        },
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
+    final hasActiveFilters = selectedSpecies != null ||
+        selectedDistrict != null ||
+        maxPrice != null ||
+        showAvailableOnly;
+
     return Scaffold(
       backgroundColor: Colors.grey[50],
       appBar: AppBar(
@@ -93,6 +406,29 @@ class _BoardingServicePageState extends State<BoardingServicePage> {
         backgroundColor: Colors.white,
         foregroundColor: Colors.black87,
         elevation: 0,
+        actions: [
+          Stack(
+            children: [
+              IconButton(
+                icon: const Icon(Icons.filter_list),
+                onPressed: _showFilterSheet,
+              ),
+              if (hasActiveFilters)
+                Positioned(
+                  right: 8,
+                  top: 8,
+                  child: Container(
+                    width: 8,
+                    height: 8,
+                    decoration: const BoxDecoration(
+                      color: Color(0xFF429FF2),
+                      shape: BoxShape.circle,
+                    ),
+                  ),
+                ),
+            ],
+          ),
+        ],
         bottom: PreferredSize(
           preferredSize: const Size.fromHeight(1),
           child: Container(
@@ -101,83 +437,170 @@ class _BoardingServicePageState extends State<BoardingServicePage> {
           ),
         ),
       ),
-      body: isLoading
-          ? const Center(
-        child: CircularProgressIndicator(),
-      )
-          : errorMessage != null
-          ? Center(
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Icon(
-              Icons.error_outline,
-              size: 64,
-              color: Colors.red[400],
-            ),
-            const SizedBox(height: 16),
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 32),
-              child: Text(
-                errorMessage!,
-                style: TextStyle(
-                  fontSize: 16,
-                  color: Colors.grey[600],
-                ),
-                textAlign: TextAlign.center,
-              ),
-            ),
-            const SizedBox(height: 24),
-            ElevatedButton(
-              onPressed: _loadPetSitters,
-              child: const Text('Retry'),
-            ),
-          ],
-        ),
-      )
-          : petSitters.isEmpty
-          ? Center(
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Icon(
-              Icons.pets,
-              size: 64,
-              color: Colors.grey[400],
-            ),
-            const SizedBox(height: 16),
-            Text(
-              'No pet sitters available',
-              style: TextStyle(
-                fontSize: 18,
-                color: Colors.grey[600],
-              ),
-            ),
-          ],
-        ),
-      )
-          : RefreshIndicator(
-        onRefresh: _loadPetSitters,
-        child: ListView.builder(
-          padding: const EdgeInsets.all(16),
-          itemCount: petSitters.length,
-          itemBuilder: (context, index) {
-            return PetSitterCard(
-              sitter: petSitters[index],
-              onTap: () {
-                Navigator.push(
-                  context,
-                  MaterialPageRoute(
-                    builder: (context) => PetSitterDetailPage(
-                      sitter: petSitters[index],
-                      userId: widget.userId,
+      body: Column(
+        children: [
+          // Active filters chips
+          if (hasActiveFilters)
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+              color: Colors.white,
+              child: Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: [
+                  if (showAvailableOnly)
+                    Chip(
+                      label: const Text('Available Only'),
+                      backgroundColor: const Color(0xFF429FF2).withOpacity(0.1),
+                      deleteIcon: const Icon(Icons.close, size: 18),
+                      onDeleted: () {
+                        setState(() {
+                          showAvailableOnly = false;
+                        });
+                        _applyFilters();
+                      },
+                    ),
+                  if (selectedSpecies != null)
+                    Chip(
+                      label: Text(selectedSpecies!),
+                      backgroundColor: const Color(0xFF429FF2).withOpacity(0.1),
+                      deleteIcon: const Icon(Icons.close, size: 18),
+                      onDeleted: () {
+                        setState(() {
+                          selectedSpecies = null;
+                          maxPrice = null;
+                        });
+                        _applyFilters();
+                      },
+                    ),
+                  if (selectedDistrict != null)
+                    Chip(
+                      label: Text(selectedDistrict!),
+                      backgroundColor: const Color(0xFF429FF2).withOpacity(0.1),
+                      deleteIcon: const Icon(Icons.close, size: 18),
+                      onDeleted: () {
+                        setState(() {
+                          selectedDistrict = null;
+                        });
+                        _applyFilters();
+                      },
+                    ),
+                  if (maxPrice != null)
+                    Chip(
+                      label: Text('Max: SAR ${maxPrice!.toStringAsFixed(0)}'),
+                      backgroundColor: const Color(0xFF429FF2).withOpacity(0.1),
+                      deleteIcon: const Icon(Icons.close, size: 18),
+                      onDeleted: () {
+                        setState(() {
+                          maxPrice = null;
+                        });
+                        _applyFilters();
+                      },
+                    ),
+                  TextButton.icon(
+                    onPressed: _clearFilters,
+                    icon: const Icon(Icons.clear_all, size: 16),
+                    label: const Text('Clear All'),
+                    style: TextButton.styleFrom(
+                      padding: const EdgeInsets.symmetric(horizontal: 8),
                     ),
                   ),
-                );
-              },
-            );
-          },
-        ),
+                ],
+              ),
+            ),
+
+          // Main content
+          Expanded(
+            child: isLoading
+                ? const Center(
+              child: CircularProgressIndicator(),
+            )
+                : errorMessage != null
+                ? Center(
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Icon(
+                    Icons.error_outline,
+                    size: 64,
+                    color: Colors.red[400],
+                  ),
+                  const SizedBox(height: 16),
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 32),
+                    child: Text(
+                      errorMessage!,
+                      style: TextStyle(
+                        fontSize: 16,
+                        color: Colors.grey[600],
+                      ),
+                      textAlign: TextAlign.center,
+                    ),
+                  ),
+                  const SizedBox(height: 24),
+                  ElevatedButton(
+                    onPressed: _loadPetSitters,
+                    child: const Text('Retry'),
+                  ),
+                ],
+              ),
+            )
+                : filteredPetSitters.isEmpty
+                ? Center(
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Icon(
+                    Icons.pets,
+                    size: 64,
+                    color: Colors.grey[400],
+                  ),
+                  const SizedBox(height: 16),
+                  Text(
+                    hasActiveFilters
+                        ? 'No pet sitters match your filters'
+                        : 'No pet sitters available',
+                    style: TextStyle(
+                      fontSize: 18,
+                      color: Colors.grey[600],
+                    ),
+                  ),
+                  if (hasActiveFilters) ...[
+                    const SizedBox(height: 16),
+                    TextButton(
+                      onPressed: _clearFilters,
+                      child: const Text('Clear Filters'),
+                    ),
+                  ],
+                ],
+              ),
+            )
+                : RefreshIndicator(
+              onRefresh: _loadPetSitters,
+              child: ListView.builder(
+                padding: const EdgeInsets.all(16),
+                itemCount: filteredPetSitters.length,
+                itemBuilder: (context, index) {
+                  return PetSitterCard(
+                    sitter: filteredPetSitters[index],
+                    onTap: () {
+                      Navigator.push(
+                        context,
+                        MaterialPageRoute(
+                          builder: (context) => PetSitterDetailPage(
+                            sitter: filteredPetSitters[index],
+                            userId: widget.userId,
+                          ),
+                        ),
+                      );
+                    },
+                  );
+                },
+              ),
+            ),
+          ),
+        ],
       ),
     );
   }

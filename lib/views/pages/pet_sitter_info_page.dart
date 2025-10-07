@@ -296,7 +296,7 @@ class _PetSitterInfoPageState extends State<PetSitterInfoPage> {
     }
 
     Map<String, dynamic> petSitterData = {
-      'species_names': selectedSpeciesNames,
+      'allowed_species': selectedSpeciesNames,
       'availability': isAvailable,
       'district_of_residence': neighborhood,
       'price_of_pet_day': _getSpeciesPrices(),
@@ -318,11 +318,12 @@ class _PetSitterInfoPageState extends State<PetSitterInfoPage> {
     selectedSpeciesNames.forEach((species) {
       String priceText = speciesPriceControllers[species]?.text ?? '0';
       priceText = priceText.replaceAll(RegExp(r'[^0-9.]'), '');
-      prices[species] = priceText.isEmpty ? '0' : priceText;
+      // Convert to double instead of keeping as string
+      double priceValue = double.tryParse(priceText) ?? 0.0;
+      prices[species] = priceValue;
     });
     return prices;
   }
-
   @override
   Widget build(BuildContext context) {
     const Color black = Colors.black;
