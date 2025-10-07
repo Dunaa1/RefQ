@@ -5,12 +5,12 @@ import 'package:refq_app/views/pages/booking_request_details.dart';
 
 class NotificationsPage extends StatelessWidget {
   const NotificationsPage({super.key});
+
   Future<void> _updateRequestStatus(
       BuildContext context, String bookingId, String newStatus) async {
     try {
-      final docRef = FirebaseFirestore.instance
-          .collection('Boarding_Service')
-          .doc(bookingId);
+      final docRef =
+      FirebaseFirestore.instance.collection('Boarding_Service').doc(bookingId);
 
       await docRef.update({'request_status': newStatus});
 
@@ -25,7 +25,6 @@ class NotificationsPage extends StatelessWidget {
     }
   }
 
-
   @override
   Widget build(BuildContext context) {
     final user = FirebaseAuth.instance.currentUser;
@@ -37,85 +36,177 @@ class NotificationsPage extends StatelessWidget {
       );
     }
 
-    // Stream of notifications for the current user
     final notificationsStream = FirebaseFirestore.instance
         .collection('notifications')
         .where('receiverId', isEqualTo: userId)
-        //.orderBy('timestamp', descending: true)
         .snapshots();
 
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('Notifications'),
-        backgroundColor: const Color(0xFF0C1B4D),
-      ),
-      body: StreamBuilder<QuerySnapshot>(
-        stream: notificationsStream,
-        builder: (context, snapshot) {
-          if (snapshot.connectionState == ConnectionState.waiting) {
-            return const Center(child: CircularProgressIndicator());
-          }
-          if (!snapshot.hasData || snapshot.data!.docs.isEmpty) {
-            return const Center(child: Text("No notifications yet."));
-          }
+      backgroundColor: Colors.white,
+      body: Column(
+        children: [
+          Container(
+            height: MediaQuery.of(context).padding.top + 80,
+            width: double.infinity,
+            decoration: const BoxDecoration(
+              gradient: LinearGradient(
+                colors: [
+                  Color(0xFF64ADEF),
+                  Color(0xFFC2EBFF),
+                  Color(0xFF64ADEF),
+                ],
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
+              ),
+              borderRadius: BorderRadius.only(
+                bottomLeft: Radius.circular(25),
+                bottomRight: Radius.circular(25),
+              ),
+            ),
+            child: SafeArea(
+              child: Stack(
+                alignment: Alignment.center,
+                children: [
+                  const Text(
+                    'Notifications',
+                    style: TextStyle(
+                      color: Color(0xFF0C1B4D),
+                      fontWeight: FontWeight.bold,
+                      fontSize: 22,
+                    ),
+                  ),
+                  Positioned(
+                    left: 10,
+                    child: IconButton(
+                      icon: const Icon(Icons.arrow_back,
+                          color: Color(0xFF0C1B4D), size: 26),
+                      onPressed: () => Navigator.pop(context),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
 
-          final notifications = snapshot.data!.docs;
 
-          return ListView.builder(
-            itemCount: notifications.length,
-            itemBuilder: (context, index) {
-              final data = notifications[index].data() as Map<String, dynamic>;
-              return Card(
-                margin: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-                child: Padding(
-                  padding: const EdgeInsets.all(12.0),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        data['title'] ?? 'No Title',
-                        style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
+          Expanded(
+            child: StreamBuilder<QuerySnapshot>(
+              stream: notificationsStream,
+              builder: (context, snapshot) {
+                if (snapshot.connectionState == ConnectionState.waiting) {
+                  return const Center(child: CircularProgressIndicator());
+                }
+                if (!snapshot.hasData || snapshot.data!.docs.isEmpty) {
+                  return const Center(
+                    child: Text(
+                      "No notifications yet.",
+                      style: TextStyle(color: Color(0xFF0C1B4D)),
+                    ),
+                  );
+                }
+
+                final notifications = snapshot.data!.docs;
+
+                return ListView.builder(
+                  padding:
+                  const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
+                  itemCount: notifications.length,
+                  itemBuilder: (context, index) {
+                    final data =
+                    notifications[index].data() as Map<String, dynamic>;
+
+                    return Container(
+                      margin: const EdgeInsets.only(bottom: 18),
+                      decoration: BoxDecoration(
+                        color: Colors.white,
+                        borderRadius: BorderRadius.circular(18),
+                        boxShadow: [
+                          BoxShadow(
+                            color: Colors.blue.withOpacity(0.15),
+                            blurRadius: 8,
+                            offset: const Offset(0, 2),
+                          ),
+                        ],
+                        border: Border.all(
+                            color: Colors.blue.withOpacity(0.1), width: 1),
                       ),
-                      const SizedBox(height: 6),
-                      Text(
-                        data['body'] ?? '',
-                        style: const TextStyle(fontSize: 14),
-                      ),
-                      const SizedBox(height: 8),
-                      GestureDetector(
-                        onTap: () {
-                          Navigator.push(
-                            context,
-                            MaterialPageRoute(
-                              builder: (_) => BookingRequestDetailsPage(
-                                bookingId: data['relatedBookingId'],
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 18, vertical: 14),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Row(
+                              children: [
+                                const Icon(Icons.notifications_active,
+                                    color: Color(0xFF0C1B4D), size: 22),
+                                const SizedBox(width: 8),
+                                Expanded(
+                                  child: Text(
+                                    data['title'] ?? 'No Title',
+                                    style: const TextStyle(
+                                      fontWeight: FontWeight.bold,
+                                      fontSize: 16,
+                                      color: Color(0xFF0C1B4D),
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
+                            const SizedBox(height: 8),
+                            Text(
+                              data['body'] ?? '',
+                              style: const TextStyle(
+                                fontSize: 14,
+                                color: Color(0xFF0C1B4D),
                               ),
                             ),
-                          );
-                        },
-                        child: const Text(
-                          'View Request',
-                          style: TextStyle(
-                            color: Colors.blue,
-                            fontSize: 14,
-                            decoration: TextDecoration.underline,
-                            fontWeight: FontWeight.w500,
-                          ),
+                            const SizedBox(height: 14),
+                            Align(
+                              alignment: Alignment.centerRight,
+                              child: SizedBox(
+                                height: 38,
+                                child: ElevatedButton(
+                                  style: ElevatedButton.styleFrom(
+                                    backgroundColor: const Color(0xFF0C1B4D),
+                                    foregroundColor: Colors.white,
+                                    shape: RoundedRectangleBorder(
+                                      borderRadius: BorderRadius.circular(12),
+                                    ),
+                                    padding: const EdgeInsets.symmetric(
+                                        horizontal: 20, vertical: 8),
+                                  ),
+                                  onPressed: () {
+                                    Navigator.push(
+                                      context,
+                                      MaterialPageRoute(
+                                        builder: (_) => BookingRequestDetailsPage(
+                                          bookingId: data['relatedBookingId'],
+                                        ),
+                                      ),
+                                    );
+                                  },
+                                  child: const Text(
+                                    'View Request',
+                                    style: TextStyle(
+                                      fontSize: 14,
+                                      fontWeight: FontWeight.w600,
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ],
                         ),
                       ),
-
-
-                    ],
-                  ),
-                ),
-              );
-
-            },
-          );
-        },
+                    );
+                  },
+                );
+              },
+            ),
+          ),
+        ],
       ),
-
     );
-
   }
 }
