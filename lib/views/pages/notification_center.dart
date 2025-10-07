@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
+import 'package:refq_app/views/pages/booking_request_details.dart';
 
 class NotificationsPage extends StatelessWidget {
   const NotificationsPage({super.key});
@@ -8,7 +9,7 @@ class NotificationsPage extends StatelessWidget {
       BuildContext context, String bookingId, String newStatus) async {
     try {
       final docRef = FirebaseFirestore.instance
-          .collection('boardingService')
+          .collection('Boarding_Service')
           .doc(bookingId);
 
       await docRef.update({'request_status': newStatus});
@@ -76,27 +77,34 @@ class NotificationsPage extends StatelessWidget {
                         style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
                       ),
                       const SizedBox(height: 6),
-                      Text(data['body'] ?? '', style: const TextStyle(fontSize: 14)),
-                      const SizedBox(height: 12),
-                      Row(
-                        mainAxisAlignment: MainAxisAlignment.end,
-                        children: [
-                          TextButton(
-                            onPressed: () async {
-                              await _updateRequestStatus(context, data['relatedBookingId'], 'accepted');
-                            },
-                            child: const Text('Accept', style: TextStyle(color: Colors.green)),
+                      Text(
+                        data['body'] ?? '',
+                        style: const TextStyle(fontSize: 14),
+                      ),
+                      const SizedBox(height: 8),
+                      GestureDetector(
+                        onTap: () {
+                          Navigator.push(
+                            context,
+                            MaterialPageRoute(
+                              builder: (_) => BookingRequestDetailsPage(
+                                bookingId: data['relatedBookingId'],
+                              ),
+                            ),
+                          );
+                        },
+                        child: const Text(
+                          'View Request',
+                          style: TextStyle(
+                            color: Colors.blue,
+                            fontSize: 14,
+                            decoration: TextDecoration.underline,
+                            fontWeight: FontWeight.w500,
                           ),
+                        ),
+                      ),
 
-                          TextButton(
-                            onPressed: () async {
-                              await _updateRequestStatus(context, data['relatedBookingId'], 'rejected');
-                            },
-                            child: const Text('Reject', style: TextStyle(color: Colors.red)),
-                          ),
 
-                        ],
-                      )
                     ],
                   ),
                 ),
