@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'custom_top_bar.dart';
 import 'custom_bottom_nav_bar.dart';
-
+/////////////
 class RatePetSitterPage extends StatefulWidget {
   final String bookingId;
   final String petSitterId;
@@ -23,7 +23,6 @@ class RatePetSitterPage extends StatefulWidget {
 
 class _RatePetSitterPageState extends State<RatePetSitterPage> {
   int _rating = 0;
-  final _reviewController = TextEditingController();
   bool _isSubmitting = false;
   bool _hasAlreadyRated = false;
 
@@ -31,12 +30,6 @@ class _RatePetSitterPageState extends State<RatePetSitterPage> {
   void initState() {
     super.initState();
     _checkIfAlreadyRated();
-  }
-
-  @override
-  void dispose() {
-    _reviewController.dispose();
-    super.dispose();
   }
 
   Future<void> _checkIfAlreadyRated() async {
@@ -79,7 +72,7 @@ class _RatePetSitterPageState extends State<RatePetSitterPage> {
         'pet_sitter_id': widget.petSitterId,
         'user_id': widget.userId,
         'rating': _rating,
-        'review': _reviewController.text.trim(),
+        'review': '',
         'created_at': FieldValue.serverTimestamp(),
       });
 
@@ -227,43 +220,41 @@ class _RatePetSitterPageState extends State<RatePetSitterPage> {
             child: SingleChildScrollView(
               padding: const EdgeInsets.all(24),
               child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
+                crossAxisAlignment: CrossAxisAlignment.center,
                 children: [
                   // Header
-                  Center(
-                    child: Column(
-                      children: [
-                        Container(
-                          padding: const EdgeInsets.all(20),
-                          decoration: BoxDecoration(
-                            color: const Color(0xFFC2EBFF).withOpacity(0.3),
-                            shape: BoxShape.circle,
-                          ),
-                          child: const Icon(
-                            Icons.person,
-                            size: 60,
-                            color: Color(0xFF0C1B4D),
-                          ),
+                  Column(
+                    children: [
+                      Container(
+                        padding: const EdgeInsets.all(20),
+                        decoration: BoxDecoration(
+                          color: const Color(0xFFC2EBFF).withOpacity(0.3),
+                          shape: BoxShape.circle,
                         ),
-                        const SizedBox(height: 16),
-                        Text(
-                          widget.petSitterName,
-                          style: const TextStyle(
-                            fontSize: 24,
-                            fontWeight: FontWeight.bold,
-                            color: Color(0xFF0C1B4D),
-                          ),
+                        child: const Icon(
+                          Icons.person,
+                          size: 60,
+                          color: Color(0xFF0C1B4D),
                         ),
-                        const SizedBox(height: 8),
-                        const Text(
-                          'How was your experience?',
-                          style: TextStyle(
-                            fontSize: 16,
-                            color: Colors.grey,
-                          ),
+                      ),
+                      const SizedBox(height: 16),
+                      Text(
+                        widget.petSitterName,
+                        style: const TextStyle(
+                          fontSize: 24,
+                          fontWeight: FontWeight.bold,
+                          color: Color(0xFF0C1B4D),
                         ),
-                      ],
-                    ),
+                      ),
+                      const SizedBox(height: 8),
+                      const Text(
+                        'How was your experience?',
+                        style: TextStyle(
+                          fontSize: 16,
+                          color: Colors.grey,
+                        ),
+                      ),
+                    ],
                   ),
 
                   const SizedBox(height: 40),
@@ -278,84 +269,47 @@ class _RatePetSitterPageState extends State<RatePetSitterPage> {
                     ),
                   ),
                   const SizedBox(height: 16),
-                  Center(
-                    child: Row(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: List.generate(5, (index) {
-                        return GestureDetector(
-                          onTap: () {
-                            setState(() {
-                              _rating = index + 1;
-                            });
-                          },
-                          child: Padding(
-                            padding: const EdgeInsets.symmetric(horizontal: 8),
-                            child: Icon(
-                              index < _rating ? Icons.star : Icons.star_border,
-                              size: 50,
-                              color: index < _rating
-                                  ? Colors.amber
-                                  : Colors.grey.shade400,
-                            ),
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: List.generate(5, (index) {
+                      return GestureDetector(
+                        onTap: () {
+                          setState(() {
+                            _rating = index + 1;
+                          });
+                        },
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(horizontal: 8),
+                          child: Icon(
+                            index < _rating ? Icons.star : Icons.star_border,
+                            size: 50,
+                            color: index < _rating
+                                ? Colors.amber
+                                : Colors.grey.shade400,
                           ),
-                        );
-                      }),
-                    ),
+                        ),
+                      );
+                    }),
                   ),
 
                   if (_rating > 0) ...[
                     const SizedBox(height: 8),
-                    Center(
-                      child: Text(
-                        _getRatingText(_rating),
-                        style: TextStyle(
-                          fontSize: 16,
-                          fontWeight: FontWeight.w600,
-                          color: Colors.amber.shade700,
-                        ),
+                    Text(
+                      _getRatingText(_rating),
+                      style: TextStyle(
+                        fontSize: 16,
+                        fontWeight: FontWeight.w600,
+                        color: Colors.amber.shade700,
                       ),
                     ),
                   ],
 
                   const SizedBox(height: 40),
 
-                  // Review Text Field
-                  const Text(
-                    'Your Review (Optional)',
-                    style: TextStyle(
-                      fontSize: 18,
-                      fontWeight: FontWeight.bold,
-                      color: Color(0xFF0C1B4D),
-                    ),
-                  ),
-                  const SizedBox(height: 16),
-                  TextField(
-                    controller: _reviewController,
-                    maxLines: 5,
-                    maxLength: 500,
-                    decoration: InputDecoration(
-                      hintText: 'Share your experience with others...',
-                      border: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(12),
-                      ),
-                      focusedBorder: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(12),
-                        borderSide: const BorderSide(
-                          color: Color(0xFF0C1B4D),
-                          width: 2,
-                        ),
-                      ),
-                      filled: true,
-                      fillColor: Colors.grey.shade50,
-                    ),
-                  ),
-
-                  const SizedBox(height: 32),
-
                   // Submit Button
                   SizedBox(
-                    width: double.infinity,
-                    height: 56,
+                    width: 200,
+                    height: 48,
                     child: ElevatedButton(
                       onPressed: _isSubmitting ? null : _submitRating,
                       style: ElevatedButton.styleFrom(
@@ -371,7 +325,7 @@ class _RatePetSitterPageState extends State<RatePetSitterPage> {
                           : const Text(
                         'Submit Rating',
                         style: TextStyle(
-                          fontSize: 18,
+                          fontSize: 16,
                           fontWeight: FontWeight.bold,
                         ),
                       ),

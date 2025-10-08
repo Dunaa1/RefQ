@@ -1,10 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'dart:ui';
 
 class PetSitterInfoPage extends StatefulWidget {
   final String userId;
 
-  const PetSitterInfoPage({super.key, required this.userId});
+  const PetSitterInfoPage({Key? key, required this.userId}) : super(key: key);
 
   @override
   State<PetSitterInfoPage> createState() => _PetSitterInfoPageState();
@@ -22,42 +23,17 @@ class _PetSitterInfoPageState extends State<PetSitterInfoPage> {
   Map<String, String> priceErrors = {};
   Map<String, String> fieldErrors = {};
 
-  List<String> neighborhoods = [
-    'Al Rabee', 'Al Nada', 'Al Sahafa', 'Al Nargis', 'Al Arid', 'Al Nafl',
-    'Al Aqiq', 'Al Wadi', 'Al Ghadeer', 'Al Yasmeen', 'Al Falah', 'Banban',
-    'Al Qurwan', 'Hittin', 'Al Muqla', 'Al Rawda', 'Al Rimal', 'Al Munisia',
-    'Qurtubah', 'Al Janadriyah', 'Al Qadisiyah', 'Al Yarmouk', 'Gurnata',
-    'Ashbilyah', 'Al Hamra', 'Al Naseem', 'Al Nazim', 'Al Shamisi', 'Al Foota',
-    'Al Aleesha', 'Al Malz', 'Al Wizarat', 'Al Suleimaniyah', 'Al Muqbar',
-    'Al Mazahmiya', 'Al Sahlah', 'Al Khalij', 'Al Mansourah', 'Al Azizia',
-    'Al Olaya', 'Al Mukayliah', 'Al Safa', 'Al Munera', 'Al Khobar', 'Al Manar',
-    'Al Dawadmi', 'Al Saidah', 'Al Ha’ir', 'Al Mojammaa', 'Al Salam', 'Al Arid',
-    'Al Wahda', 'Al Huda', 'Al Ghazalah', 'Al Batha', 'Al Shifa', 'Al Khayalah',
-    'Al Faisaliah', 'Al Hijaz', 'Al Tilal', 'Al Jazeera', 'Al Mutamar', 'Al Zahra',
-    'Al Koraymat', 'Al Balad', 'Al Muhandiseen', 'Al Muayad', 'Al Salaheya',
-    'Al Ajman', 'Al Quwa’ah', 'Al Sayida', 'Al ‘Aali', 'Al Majd', 'Al ‘Adiyat',
-    'Al Shuaibah', 'Al ‘Ishah', 'Al ‘Alam', 'Al Dhahran', 'Al Shamiah', 'Al Jubaylah',
-    'Al Shuqbah', 'Al Dhaher', 'Al Jawf', 'Al Khurayjat', 'Al Tadawil', 'Al ‘Anbariyah',
-    'Al Ahsa', 'Al Madaniyah', 'Al Muhammadiah', 'Al Sharaf', 'Al Hadiqah', 'Al Wadiyah',
-    'Al Qasim', 'Al Riyadh Al Jadidah', 'Al Tahama', 'Al Nahdah', 'Al Qaryah',
-    'Al Saadah', 'Al Sham', 'Al Rahmaniah', 'Al Saadiyah', 'Al Bawadi', 'Al ‘Oud',
-    'Al Khawajah', 'Al Batinah', 'Al Jara’ah', 'Al Massah', 'Al Jalah', 'Al Wajh',
-    'Al Bayadah', 'Al Suhaylah', 'Al Rubay’ah', 'Al ‘Izah', 'Al Dhaybi', 'Al Khalidiah',
-    'Al ‘Aliyah', 'Al ‘Afa', 'Al Murayjah', 'Al Sahab', 'Al Manshiyah', 'Al Mubarakah',
-    'Al Matar', 'Al Sabr', 'Al ‘Afwa', 'Al Mudhailbah', 'Al Ras', 'Al Sayyidah',
-    'Al Math’iyah', 'Al Hurayth', 'Al Rahmaniya', 'Al Fayha', 'Al Silah', 'Al Mabatah' , 'Al Rayan'
-  ];
-
+  List<String> neighborhoods = [];
   List<String> filteredNeighborhoods = [];
   bool isLoading = false;
+  bool isLoadingNeighborhoods = false;
 
   @override
   void initState() {
     super.initState();
-    _sortNeighborhoods();
-    filteredNeighborhoods = neighborhoods;
     _fetchUserData();
     _fetchSpeciesData();
+    _fetchNeighborhoods();
     _searchController.addListener(_filterNeighborhoods);
   }
 
@@ -65,29 +41,63 @@ class _PetSitterInfoPageState extends State<PetSitterInfoPage> {
   void dispose() {
     _searchController.dispose();
     _districtController.dispose();
-    for (var controller in speciesPriceControllers.values) {
-      controller.dispose();
-    }
+    speciesPriceControllers.values.forEach((controller) => controller.dispose());
     super.dispose();
   }
 
-  void _sortNeighborhoods() {
-    neighborhoods.sort((a, b) {
-      String aChar = a.length >= 3 ? a[2].toLowerCase() : a.toLowerCase();
-      String bChar = b.length >= 3 ? b[2].toLowerCase() : b.toLowerCase();
-      return aChar.compareTo(bChar);
+  Future<void> _fetchNeighborhoods() async {
+    setState(() {
+      isLoadingNeighborhoods = true;
     });
+
+    try {
+      QuerySnapshot snapshot = await FirebaseFirestore.instance
+          .collection('neighborhoods')
+          .get();
+
+      List<String> fetchedNeighborhoods = [];
+      for (var document in snapshot.docs) {
+        var data = document.data() as Map<String, dynamic>?;
+        if (data != null && data['name'] != null) {
+          String name = data['name'].toString();
+          if (name.isNotEmpty && !fetchedNeighborhoods.contains(name)) {
+            fetchedNeighborhoods.add(name);
+          }
+        }
+      }
+
+      // Sort neighborhoods
+      fetchedNeighborhoods.sort((a, b) {
+        String aChar = a.length >= 3 ? a[2].toLowerCase() : a.toLowerCase();
+        String bChar = b.length >= 3 ? b[2].toLowerCase() : b.toLowerCase();
+        return aChar.compareTo(bChar);
+      });
+
+      setState(() {
+        neighborhoods = fetchedNeighborhoods;
+        filteredNeighborhoods = fetchedNeighborhoods;
+      });
+    } catch (e) {
+      print('Error fetching neighborhoods: $e');
+      ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Error loading neighborhoods: $e'))
+      );
+    } finally {
+      setState(() {
+        isLoadingNeighborhoods = false;
+      });
+    }
   }
 
   void _filterNeighborhoods() {
-    String query = _searchController.text.toLowerCase().replaceAll(' ', ''); // Remove spaces for comparison
+    String query = _searchController.text.toLowerCase().replaceAll(' ', '');
     setState(() {
       if (query.isEmpty) {
         filteredNeighborhoods = neighborhoods;
       } else {
         filteredNeighborhoods = neighborhoods
             .where((neighborhood) =>
-            neighborhood.toLowerCase().replaceAll(' ', '').contains(query)) // Remove spaces in neighborhood
+            neighborhood.toLowerCase().replaceAll(' ', '').contains(query))
             .toList();
       }
     });
@@ -139,7 +149,7 @@ class _PetSitterInfoPageState extends State<PetSitterInfoPage> {
                                   textAlign: TextAlign.center,
                                 ),
                               ),
-                              SizedBox(width: 48), // Balance the close button
+                              SizedBox(width: 48),
                             ],
                           ),
                           SizedBox(height: 10),
@@ -158,13 +168,13 @@ class _PetSitterInfoPageState extends State<PetSitterInfoPage> {
                             ),
                             onChanged: (value) {
                               setModalState(() {
-                                String query = value.toLowerCase().replaceAll(' ', ''); // Remove spaces
+                                String query = value.toLowerCase().replaceAll(' ', '');
                                 if (query.isEmpty) {
                                   localFilteredNeighborhoods = neighborhoods;
                                 } else {
                                   localFilteredNeighborhoods = neighborhoods
                                       .where((neighborhood) =>
-                                      neighborhood.toLowerCase().replaceAll(' ', '').contains(query)) // Remove spaces in neighborhood
+                                      neighborhood.toLowerCase().replaceAll(' ', '').contains(query))
                                       .toList();
                                 }
                               });
@@ -175,14 +185,23 @@ class _PetSitterInfoPageState extends State<PetSitterInfoPage> {
                     ),
                     // List of neighborhoods with white background
                     Expanded(
-                      child: ListView.builder(
+                      child: isLoadingNeighborhoods
+                          ? Center(child: CircularProgressIndicator())
+                          : localFilteredNeighborhoods.isEmpty
+                          ? Center(
+                        child: Text(
+                          'No neighborhoods found',
+                          style: TextStyle(color: Colors.grey),
+                        ),
+                      )
+                          : ListView.builder(
                         controller: scrollController,
                         itemCount: localFilteredNeighborhoods.length,
                         itemBuilder: (context, index) {
                           final neighborhood = localFilteredNeighborhoods[index];
                           final isSelected = _districtController.text == neighborhood;
                           return Container(
-                            color: Colors.white, // Set background color of the list item to white
+                            color: Colors.white,
                             child: ListTile(
                               title: Text(
                                 neighborhood,
@@ -218,7 +237,7 @@ class _PetSitterInfoPageState extends State<PetSitterInfoPage> {
 
   Future<void> _fetchUserData() async {
     setState(() {
-      userName = 'John Doe'; // This can be replaced with the actual user name if needed
+      userName = 'John Doe';
     });
   }
 
@@ -277,22 +296,64 @@ class _PetSitterInfoPageState extends State<PetSitterInfoPage> {
 
     bool valid = true;
 
+    // Validate that at least one species is selected
+    if (selectedSpeciesNames.isEmpty) {
+      setState(() {
+        fieldErrors['Species'] = 'Please select at least one pet species.';
+      });
+      valid = false;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('Please select at least one pet species.'),
+          backgroundColor: Colors.red,
+        ),
+      );
+    } else {
+      setState(() {
+        fieldErrors['Species'] = '';
+      });
+    }
+
     valid &= _validateRequiredField(neighborhood, 'Neighborhood');
+
+    // Validate prices for all selected species
     for (var species in selectedSpeciesNames) {
-      String priceText = speciesPriceControllers[species]?.text ?? '';
-      if (!_validatePrice(priceText)) {
+      String priceText = speciesPriceControllers[species]?.text.trim() ?? '';
+
+      if (priceText.isEmpty) {
+        setState(() {
+          priceErrors[species] = 'Price is required for $species.';
+        });
+        valid = false;
+      } else if (!_validatePrice(priceText)) {
         setState(() {
           priceErrors[species] = 'Please enter a valid price (numbers only).';
         });
         valid = false;
       } else {
-        setState(() {
-          priceErrors[species] = '';
-        });
+        // Check if price is greater than 0
+        double price = double.tryParse(priceText) ?? 0;
+        if (price <= 0) {
+          setState(() {
+            priceErrors[species] = 'Price must be greater than 0.';
+          });
+          valid = false;
+        } else {
+          setState(() {
+            priceErrors[species] = '';
+          });
+        }
       }
     }
 
     if (!valid) {
+      // Scroll to show errors if needed
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('Please fix all errors before submitting.'),
+          backgroundColor: Colors.red,
+        ),
+      );
       return;
     }
 
@@ -316,15 +377,15 @@ class _PetSitterInfoPageState extends State<PetSitterInfoPage> {
 
   Map<String, dynamic> _getSpeciesPrices() {
     Map<String, dynamic> prices = {};
-    for (var species in selectedSpeciesNames) {
+    selectedSpeciesNames.forEach((species) {
       String priceText = speciesPriceControllers[species]?.text ?? '0';
       priceText = priceText.replaceAll(RegExp(r'[^0-9.]'), '');
-      // Convert to double instead of keeping as string
       double priceValue = double.tryParse(priceText) ?? 0.0;
       prices[species] = priceValue;
-    }
+    });
     return prices;
   }
+
   @override
   Widget build(BuildContext context) {
     const Color black = Colors.black;
@@ -362,6 +423,8 @@ class _PetSitterInfoPageState extends State<PetSitterInfoPage> {
                               if (value == true) {
                                 selectedSpeciesNames.add(species);
                                 speciesPriceControllers[species] = TextEditingController();
+                                // Clear error when user selects a species
+                                fieldErrors['Species'] = '';
                               } else {
                                 selectedSpeciesNames.remove(species);
                                 speciesPriceControllers.remove(species);
@@ -369,9 +432,12 @@ class _PetSitterInfoPageState extends State<PetSitterInfoPage> {
                             });
                           },
                         );
-                      }),
-                    if (fieldErrors['Species'] != null)
-                      Text(fieldErrors['Species'] ?? '', style: TextStyle(color: Colors.red)),
+                      }).toList(),
+                    if (fieldErrors['Species'] != null && fieldErrors['Species']!.isNotEmpty)
+                      Padding(
+                        padding: const EdgeInsets.only(top: 8.0),
+                        child: Text(fieldErrors['Species'] ?? '', style: TextStyle(color: Colors.red, fontSize: 12)),
+                      ),
                   ],
                 ),
               ),
@@ -388,21 +454,35 @@ class _PetSitterInfoPageState extends State<PetSitterInfoPage> {
                       return Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Text("Price for $species:", style: const TextStyle(fontSize: 14, color: black)),
+                          Text("Price for $species: *", style: const TextStyle(fontSize: 14, color: black, fontWeight: FontWeight.w500)),
+                          const SizedBox(height: 5),
                           TextField(
                             controller: speciesPriceControllers[species],
                             decoration: InputDecoration(
                               labelText: 'Enter price for $species',
                               filled: true,
                               fillColor: Colors.white,
-                              errorText: priceErrors[species],
+                              errorText: priceErrors[species]?.isNotEmpty == true ? priceErrors[species] : null,
+                              border: OutlineInputBorder(
+                                borderRadius: BorderRadius.circular(10),
+                              ),
+                              suffixText: 'SAR',
+                              suffixStyle: TextStyle(color: Colors.black, fontWeight: FontWeight.w500),
                             ),
                             keyboardType: TextInputType.numberWithOptions(decimal: true),
+                            onChanged: (value) {
+                              // Clear error when user starts typing
+                              if (value.isNotEmpty) {
+                                setState(() {
+                                  priceErrors[species] = '';
+                                });
+                              }
+                            },
                           ),
-                          const SizedBox(height: 10),
+                          const SizedBox(height: 15),
                         ],
                       );
-                    }),
+                    }).toList(),
                   ],
                 ),
               ),
@@ -416,9 +496,8 @@ class _PetSitterInfoPageState extends State<PetSitterInfoPage> {
                     Text("Select Your Neighborhood *", style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600, color: black)),
                     const SizedBox(height: 10),
 
-                    // Clickable field to open neighborhood selector
                     InkWell(
-                      onTap: () => _showNeighborhoodSelector(context),
+                      onTap: isLoadingNeighborhoods ? null : () => _showNeighborhoodSelector(context),
                       child: InputDecorator(
                         decoration: InputDecoration(
                           border: OutlineInputBorder(
@@ -426,14 +505,25 @@ class _PetSitterInfoPageState extends State<PetSitterInfoPage> {
                           ),
                           filled: true,
                           fillColor: Colors.white,
-                          suffixIcon: Icon(Icons.arrow_drop_down),
+                          suffixIcon: isLoadingNeighborhoods
+                              ? Padding(
+                            padding: const EdgeInsets.all(12.0),
+                            child: SizedBox(
+                              width: 20,
+                              height: 20,
+                              child: CircularProgressIndicator(strokeWidth: 2),
+                            ),
+                          )
+                              : Icon(Icons.arrow_drop_down),
                         ),
                         child: Text(
-                          _districtController.text.isEmpty
+                          isLoadingNeighborhoods
+                              ? 'Loading neighborhoods...'
+                              : _districtController.text.isEmpty
                               ? 'Select neighborhood'
                               : _districtController.text,
                           style: TextStyle(
-                            color: _districtController.text.isEmpty
+                            color: _districtController.text.isEmpty || isLoadingNeighborhoods
                                 ? Colors.grey
                                 : black,
                           ),
@@ -451,15 +541,17 @@ class _PetSitterInfoPageState extends State<PetSitterInfoPage> {
 
               const SizedBox(height: 20),
 
-              SwitchListTile(
-                title: Text("Available for Boarding *", style: TextStyle(color: black)),
-                value: isAvailable,
-                onChanged: (value) {
-                  setState(() {
-                    isAvailable = value;
-                  });
-                },
-                activeThumbColor: black,
+              _buildWhiteContainer(
+                child: SwitchListTile(
+                  title: Text("Available for Boarding *", style: TextStyle(color: black, fontSize: 16, fontWeight: FontWeight.w600)),
+                  value: isAvailable,
+                  onChanged: (value) {
+                    setState(() {
+                      isAvailable = value;
+                    });
+                  },
+                  activeColor: Color(0xFF000080),
+                ),
               ),
 
               const SizedBox(height: 20),

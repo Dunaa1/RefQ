@@ -1,7 +1,9 @@
+import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
-import 'welcome_page.dart'; // Make sure to import your WelcomePage
+import 'welcome_page.dart';
 import 'package:refq_app/views/pages/notification_center.dart';
+
 class CustomTopBar extends StatelessWidget {
   final String title;
 
@@ -9,6 +11,8 @@ class CustomTopBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final user = FirebaseAuth.instance.currentUser;
+
     return Container(
       height: MediaQuery.of(context).padding.top + 80,
       decoration: const BoxDecoration(
@@ -38,7 +42,9 @@ class CustomTopBar extends StatelessWidget {
                   try {
                     await FirebaseAuth.instance.signOut();
                     Navigator.of(context).pushReplacement(
-                      MaterialPageRoute(builder: (context) => const WelcomePage()),
+                      MaterialPageRoute(
+                        builder: (context) => const WelcomePage(),
+                      ),
                     );
                   } catch (e) {
                     ScaffoldMessenger.of(context).showSnackBar(
@@ -48,7 +54,7 @@ class CustomTopBar extends StatelessWidget {
                 },
                 icon: const Icon(
                   Icons.logout,
-                  color: Color(0xFF0C1B4D), // ✅ navy
+                  color: Color(0xFF0C1B4D),
                   size: 28,
                 ),
               ),
@@ -59,7 +65,7 @@ class CustomTopBar extends StatelessWidget {
                 style: const TextStyle(
                   fontSize: 24,
                   fontWeight: FontWeight.bold,
-                  color: Color(0xFF0C1B4D), // ✅ navy title
+                  color: Color(0xFF0C1B4D),
                 ),
               ),
 
@@ -67,25 +73,79 @@ class CustomTopBar extends StatelessWidget {
               Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  IconButton(
-                    onPressed: () {
-                      Navigator.push(
-                        context,
-                        MaterialPageRoute(builder: (_) => const NotificationsPage()),
-                      );
-                    },
-                    icon: const Icon(
-                      Icons.notifications,
-                      color: Color(0xFF0C1B4D),
-                      size: 28,
+                  if (user != null)
+                    StreamBuilder<QuerySnapshot>(
+                      stream: FirebaseFirestore.instance
+                          .collection('notifications')
+                          .where('receiverId', isEqualTo: user.uid)
+                          .where('isRead', isEqualTo: false)
+                          .snapshots(),
+                      builder: (context, snapshot) {
+                        final unreadCount = snapshot.data?.docs.length ?? 0;
+                        return Stack(
+                          clipBehavior: Clip.none,
+                          children: [
+                            IconButton(
+                              onPressed: () {
+                                Navigator.push(
+                                  context,
+                                  MaterialPageRoute(
+                                    builder: (_) => const NotificationsPage(),
+                                  ),
+                                );
+                              },
+                              icon: const Icon(
+                                Icons.notifications,
+                                color: Color(0xFF0C1B4D),
+                                size: 28,
+                              ),
+                            ),
+                            if (unreadCount > 0)
+                              Positioned(
+                                right: 6,
+                                top: 6,
+                                child: Container(
+                                  padding: const EdgeInsets.all(4),
+                                  decoration: const BoxDecoration(
+                                    color: Colors.red,
+                                    shape: BoxShape.circle,
+                                  ),
+                                  child: Text(
+                                    unreadCount.toString(),
+                                    style: const TextStyle(
+                                      color: Colors.white,
+                                      fontSize: 10,
+                                      fontWeight: FontWeight.bold,
+                                    ),
+                                  ),
+                                ),
+                              ),
+                          ],
+                        );
+                      },
+                    )
+                  else
+                    IconButton(
+                      onPressed: () {
+                        Navigator.push(
+                          context,
+                          MaterialPageRoute(
+                            builder: (_) => const NotificationsPage(),
+                          ),
+                        );
+                      },
+                      icon: const Icon(
+                        Icons.notifications,
+                        color: Color(0xFF0C1B4D),
+                        size: 28,
+                      ),
                     ),
-                  ),
 
                   IconButton(
                     onPressed: () {},
                     icon: const Icon(
                       Icons.chat_bubble_outline,
-                      color: Color(0xFF0C1B4D), // ✅ navy
+                      color: Color(0xFF0C1B4D),
                       size: 28,
                     ),
                   ),

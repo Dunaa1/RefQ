@@ -169,7 +169,6 @@ class _BoardingBookingPageState extends State<BoardingBookingPage> {
         });
       }
 
-      // ✅ 1. Save the booking request
       DocumentReference bookingRef =
       await FirebaseFirestore.instance.collection('Boarding_Service').add({
         'userId': widget.userId,
@@ -181,21 +180,20 @@ class _BoardingBookingPageState extends State<BoardingBookingPage> {
         'numberOfDays': _calculateNumberOfDays(),
         'totalPrice': _calculateTotalPrice(),
 
-        // ✅ هذه الحقول الجديدة المهمة:
-        'status': 'pending', // بدال request_status و booking_status
+        'is_paid' : false,
         'request_status': 'pending',
         'booking_status': 'pending',
-        'notification_sent': false, // نقدر نحدثها لاحقاً لما نرسل إشعار
+        'notification_sent': false,
         'createdAt': FieldValue.serverTimestamp(),
       });
 
 
 
-      // ✅ 2. Add in-app notification
+
       await FirebaseFirestore.instance.collection('notifications').add({
         'receiverId': widget.sitter.id,
         'title': 'New Boarding Request',
-        'body': 'You received a new boarding request from a user',
+        'body': 'You received a new boarding request',
         'relatedBookingId': bookingRef.id,
         'isRead': false,
         'timestamp': FieldValue.serverTimestamp(),
@@ -213,7 +211,7 @@ class _BoardingBookingPageState extends State<BoardingBookingPage> {
           sitterToken,
           title: 'New Boarding Request',
           body: 'You received a new boarding request!',
-          bookingId: bookingRef.id, // 🆕 هذا مهم
+          bookingId: bookingRef.id,
         );
       }
 

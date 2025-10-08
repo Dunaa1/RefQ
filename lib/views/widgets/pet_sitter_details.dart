@@ -70,6 +70,35 @@ class PetSitterDetailPage extends StatelessWidget {
                       ),
                     ],
                   ),
+                  
+                  // Rating Display
+                  if (sitter.totalRatings > 0) ...[
+                    const SizedBox(height: 12),
+                    Row(
+                      children: [
+                        Row(
+                          children: List.generate(5, (index) {
+                            return Icon(
+                              index < sitter.averageRating.round()
+                                  ? Icons.star
+                                  : Icons.star_border,
+                              size: 20,
+                              color: Colors.amber,
+                            );
+                          }),
+                        ),
+                        const SizedBox(width: 8),
+                        Text(
+                          '${sitter.averageRating.toStringAsFixed(1)} (${sitter.totalRatings} ${sitter.totalRatings == 1 ? 'review' : 'reviews'})',
+                          style: TextStyle(
+                            fontSize: 16,
+                            color: Colors.grey[700],
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
                   const SizedBox(height: 20),
 
                   // Availability Status

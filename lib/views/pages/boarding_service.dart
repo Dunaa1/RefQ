@@ -1,3 +1,4 @@
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:refq_app/views/pages/pet_sitter_models.dart';
@@ -22,7 +23,7 @@ class _BoardingServicePageState extends State<BoardingServicePage> {
 
   // Filter states
   String? selectedSpecies;
-  String? selectedDistrict;
+  String? districtSearchQuery;
   double? maxPrice;
   bool showAvailableOnly = false;
 
@@ -46,6 +47,9 @@ class _BoardingServicePageState extends State<BoardingServicePage> {
     try {
       final FirebaseFirestore firestore = FirebaseFirestore.instance;
 
+      // Get current logged-in user ID
+      final currentUserId = FirebaseAuth.instance.currentUser?.uid;
+
       // Get all pet sitters
       QuerySnapshot petSitterSnapshot = await firestore.collection('petSitter').get();
 
@@ -62,6 +66,9 @@ class _BoardingServicePageState extends State<BoardingServicePage> {
         if (!petSitterData.containsKey('user_id')) continue;
 
         String userId = petSitterData['user_id'];
+
+        // Skip if this is the current logged-in user
+        if (userId == currentUserId) continue;
 
         // Get corresponding user document
         DocumentSnapshot userDoc =
@@ -107,7 +114,6 @@ class _BoardingServicePageState extends State<BoardingServicePage> {
     }
   }
 
-  // Apply filters
   void _applyFilters() {
     setState(() {
       filteredPetSitters = petSitters.where((sitter) {
@@ -126,9 +132,9 @@ class _BoardingServicePageState extends State<BoardingServicePage> {
           }
         }
 
-        // Filter by district
-        if (selectedDistrict != null) {
-          if (sitter.location != selectedDistrict) {
+        // Filter by district search
+        if (districtSearchQuery != null && districtSearchQuery!.isNotEmpty) {
+          if (!sitter.location.toLowerCase().contains(districtSearchQuery!.toLowerCase())) {
             return false;
           }
         }
@@ -158,11 +164,131 @@ class _BoardingServicePageState extends State<BoardingServicePage> {
   void _clearFilters() {
     setState(() {
       selectedSpecies = null;
-      selectedDistrict = null;
+      districtSearchQuery = null;
       maxPrice = null;
       showAvailableOnly = false;
       filteredPetSitters = petSitters;
     });
+  }
+
+  // Show district selection sheet
+  void _showDistrictSheet() {
+    String searchQuery = '';
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+      ),
+      builder: (context) => StatefulBuilder(
+        builder: (context, setModalState) {
+          return DraggableScrollableSheet(
+            initialChildSize: 0.7,
+            minChildSize: 0.5,
+            maxChildSize: 0.95,
+            expand: false,
+            builder: (context, scrollController) {
+              return Column(
+                children: [
+                  Container(
+                    color: const Color(0xFFB3D9F2),
+                    padding: const EdgeInsets.all(20),
+                    child: Column(
+                      children: [
+                        // Header with close button
+                        Row(
+                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                          children: [
+                            IconButton(
+                              icon: const Icon(Icons.close, size: 28),
+                              onPressed: () => Navigator.pop(context),
+                            ),
+                            const Text(
+                              'Select Neighborhood',
+                              style: TextStyle(
+                                fontSize: 20,
+                                fontWeight: FontWeight.bold,
+                              ),
+                            ),
+                            const SizedBox(width: 48),
+                          ],
+                        ),
+                        const SizedBox(height: 16),
+                        // Search field
+                        TextField(
+                          decoration: InputDecoration(
+                            hintText: 'Search neighborhood',
+                            prefixIcon: const Icon(Icons.search),
+                            border: OutlineInputBorder(
+                              borderRadius: BorderRadius.circular(12),
+                              borderSide: BorderSide.none,
+                            ),
+                            filled: true,
+                            fillColor: Colors.white,
+                            contentPadding: const EdgeInsets.symmetric(
+                              horizontal: 16,
+                              vertical: 14,
+                            ),
+                          ),
+                          onChanged: (value) {
+                            setModalState(() {
+                              searchQuery = value;
+                            });
+                          },
+                        ),
+                      ],
+                    ),
+                  ),
+                  // District list
+                  Expanded(
+                    child: ListView(
+                      controller: scrollController,
+                      children: availableDistricts
+                          .where((district) {
+                        if (searchQuery.isEmpty) {
+                          return true;
+                        }
+                        return district.toLowerCase().contains(searchQuery.toLowerCase());
+                      }).map((district) {
+                        final isSelected = districtSearchQuery == district;
+                        return ListTile(
+                          contentPadding: const EdgeInsets.symmetric(
+                            horizontal: 20,
+                            vertical: 8,
+                          ),
+                          title: Text(
+                            district,
+                            style: TextStyle(
+                              fontSize: 16,
+                              fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
+                              color: isSelected ? const Color(0xFF0C1B4D) : Colors.black,
+                            ),
+                          ),
+                          trailing: isSelected
+                              ? const Icon(
+                            Icons.check,
+                            color: Color(0xFF0C1B4D),
+                            size: 24,
+                          )
+                              : const Icon(Icons.chevron_right, color: Colors.grey),
+                          onTap: () {
+                            setState(() {
+                              districtSearchQuery = district;
+                            });
+                            _applyFilters();
+                            Navigator.pop(context);
+                          },
+                        );
+                      }).toList(),
+                    ),
+                  ),
+                ],
+              );
+            },
+          );
+        },
+      ),
+    );
   }
 
   // Show filter bottom sheet
@@ -200,7 +326,7 @@ class _BoardingServicePageState extends State<BoardingServicePage> {
                           onPressed: () {
                             setModalState(() {
                               selectedSpecies = null;
-                              selectedDistrict = null;
+                              districtSearchQuery = null;
                               maxPrice = null;
                               showAvailableOnly = false;
                             });
@@ -224,7 +350,7 @@ class _BoardingServicePageState extends State<BoardingServicePage> {
                                 showAvailableOnly = value;
                               });
                             },
-                            activeThumbColor: const Color(0xFF429FF2),
+                            activeColor: const Color(0xFF429FF2),
                           ),
 
                           const SizedBox(height: 16),
@@ -239,7 +365,7 @@ class _BoardingServicePageState extends State<BoardingServicePage> {
                           ),
                           const SizedBox(height: 8),
                           DropdownButtonFormField<String>(
-                            initialValue: selectedSpecies,
+                            value: selectedSpecies,
                             decoration: InputDecoration(
                               hintText: 'Select species',
                               border: OutlineInputBorder(
@@ -276,42 +402,41 @@ class _BoardingServicePageState extends State<BoardingServicePage> {
 
                           // District filter
                           const Text(
-                            'District',
+                            'Neighborhood',
                             style: TextStyle(
                               fontSize: 16,
                               fontWeight: FontWeight.w600,
                             ),
                           ),
                           const SizedBox(height: 8),
-                          DropdownButtonFormField<String>(
-                            initialValue: selectedDistrict,
-                            decoration: InputDecoration(
-                              hintText: 'Select district',
-                              border: OutlineInputBorder(
-                                borderRadius: BorderRadius.circular(10),
-                              ),
-                              contentPadding: const EdgeInsets.symmetric(
+                          InkWell(
+                            onTap: _showDistrictSheet,
+                            child: Container(
+                              padding: const EdgeInsets.symmetric(
                                 horizontal: 16,
                                 vertical: 12,
                               ),
-                            ),
-                            items: [
-                              const DropdownMenuItem(
-                                value: null,
-                                child: Text('All Districts'),
+                              decoration: BoxDecoration(
+                                border: Border.all(color: Colors.grey[400]!),
+                                borderRadius: BorderRadius.circular(10),
                               ),
-                              ...availableDistricts.map((district) {
-                                return DropdownMenuItem(
-                                  value: district,
-                                  child: Text(district),
-                                );
-                              }),
-                            ],
-                            onChanged: (value) {
-                              setModalState(() {
-                                selectedDistrict = value;
-                              });
-                            },
+                              child: Row(
+                                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                                children: [
+                                  Text(
+                                    districtSearchQuery ?? 'All Neighborhoods',
+                                    style: const TextStyle(
+                                      fontSize: 16,
+                                      color: Colors.black,
+                                    ),
+                                  ),
+                                  Icon(
+                                    Icons.chevron_right,
+                                    color: Colors.grey[600],
+                                  ),
+                                ],
+                              ),
+                            ),
                           ),
 
                           const SizedBox(height: 16),
@@ -357,9 +482,6 @@ class _BoardingServicePageState extends State<BoardingServicePage> {
                       height: 50,
                       child: ElevatedButton(
                         onPressed: () {
-                          setState(() {
-                            // Copy filter values to main state
-                          });
                           _applyFilters();
                           Navigator.pop(context);
                         },
@@ -392,48 +514,87 @@ class _BoardingServicePageState extends State<BoardingServicePage> {
   @override
   Widget build(BuildContext context) {
     final hasActiveFilters = selectedSpecies != null ||
-        selectedDistrict != null ||
+        districtSearchQuery != null ||
         maxPrice != null ||
         showAvailableOnly;
 
     return Scaffold(
       backgroundColor: Colors.grey[50],
-      appBar: AppBar(
-        title: const Text(
-          'Pet Boarding Service',
-          style: TextStyle(fontWeight: FontWeight.bold),
-        ),
-        backgroundColor: Colors.white,
-        foregroundColor: Colors.black87,
-        elevation: 0,
-        actions: [
-          Stack(
-            children: [
-              IconButton(
-                icon: const Icon(Icons.filter_list),
-                onPressed: _showFilterSheet,
-              ),
-              if (hasActiveFilters)
-                Positioned(
-                  right: 8,
-                  top: 8,
-                  child: Container(
-                    width: 8,
-                    height: 8,
-                    decoration: const BoxDecoration(
-                      color: Color(0xFF429FF2),
-                      shape: BoxShape.circle,
+      appBar: PreferredSize(
+        preferredSize: Size.fromHeight(MediaQuery.of(context).padding.top + 80),
+        child: Container(
+          height: MediaQuery.of(context).padding.top + 80,
+          decoration: const BoxDecoration(
+            gradient: LinearGradient(
+              colors: [
+                Color(0xFF64ADEF),
+                Color(0xFFC2EBFF),
+                Color(0xFF64ADEF),
+              ],
+              begin: Alignment.topLeft,
+              end: Alignment.bottomRight,
+            ),
+            borderRadius: BorderRadius.only(
+              bottomLeft: Radius.circular(25),
+              bottomRight: Radius.circular(25),
+            ),
+          ),
+          child: SafeArea(
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 16),
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  // Left side - Back arrow
+                  IconButton(
+                    onPressed: () {
+                      Navigator.pop(context);
+                    },
+                    icon: const Icon(
+                      Icons.arrow_back,
+                      color: Color(0xFF0C1B4D),
+                      size: 28,
                     ),
                   ),
-                ),
-            ],
-          ),
-        ],
-        bottom: PreferredSize(
-          preferredSize: const Size.fromHeight(1),
-          child: Container(
-            color: Colors.grey[200],
-            height: 1,
+                  // Center - Title
+                  Expanded(
+                    child: Text(
+                      'Pet Boarding Service',
+                      textAlign: TextAlign.center,
+                      style: const TextStyle(
+                        fontSize: 24,
+                        fontWeight: FontWeight.bold,
+                        color: Color(0xFF0C1B4D),
+                      ),
+                    ),
+                  ),
+                  // Right side - Filter icon with badge
+                  Stack(
+                    children: [
+                      IconButton(
+                        icon: const Icon(Icons.filter_list),
+                        color: const Color(0xFF0C1B4D),
+                        iconSize: 28,
+                        onPressed: _showFilterSheet,
+                      ),
+                      if (hasActiveFilters)
+                        Positioned(
+                          right: 8,
+                          top: 8,
+                          child: Container(
+                            width: 8,
+                            height: 8,
+                            decoration: const BoxDecoration(
+                              color: Color(0xFF429FF2),
+                              shape: BoxShape.circle,
+                            ),
+                          ),
+                        ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
           ),
         ),
       ),
@@ -474,14 +635,14 @@ class _BoardingServicePageState extends State<BoardingServicePage> {
                         _applyFilters();
                       },
                     ),
-                  if (selectedDistrict != null)
+                  if (districtSearchQuery != null && districtSearchQuery!.isNotEmpty)
                     Chip(
-                      label: Text(selectedDistrict!),
+                      label: Text(districtSearchQuery!),
                       backgroundColor: const Color(0xFF429FF2).withOpacity(0.1),
                       deleteIcon: const Icon(Icons.close, size: 18),
                       onDeleted: () {
                         setState(() {
-                          selectedDistrict = null;
+                          districtSearchQuery = null;
                         });
                         _applyFilters();
                       },

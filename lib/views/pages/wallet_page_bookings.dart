@@ -16,54 +16,6 @@ class WalletPage extends StatefulWidget {
 }
 
 class _WalletPageState extends State<WalletPage> {
-  @override
-  void initState() {
-    super.initState();
-    _checkAndUpdateBookingStatuses();
-  }
-
-  // Check and update booking statuses based on conditions
-  Future<void> _checkAndUpdateBookingStatuses() async {
-    try {
-      final now = DateTime.now();
-
-      // Get all accepted bookings for the current user
-      final bookingsSnapshot = await FirebaseFirestore.instance
-          .collection('Boarding_Service')
-          .where('userId', isEqualTo: widget.userId)
-          .where('request_status', isEqualTo: 'accepted')
-          .get();
-
-      for (var doc in bookingsSnapshot.docs) {
-        final data = doc.data();
-        final endDate = (data['endDate'] as Timestamp).toDate();
-        final bookingStatus = data['booking_status'] as String?;
-        final createdAt = (data['createdAt'] as Timestamp).toDate();
-
-        // If end date has passed and status is still pending, mark as completed
-        if (now.isAfter(endDate) && bookingStatus == 'pending') {
-          await FirebaseFirestore.instance
-              .collection('Boarding_Service')
-              .doc(doc.id)
-              .update({'booking_status': 'completed'});
-        }
-
-        // If payment not completed within 24 hours, mark as expired
-        if (bookingStatus == 'pending') {
-          final hoursSinceCreation = now.difference(createdAt).inHours;
-          if (hoursSinceCreation >= 24) {
-            await FirebaseFirestore.instance
-                .collection('Boarding_Service')
-                .doc(doc.id)
-                .update({'booking_status': 'expired'});
-          }
-        }
-      }
-    } catch (e) {
-      print('Error updating booking statuses: $e');
-    }
-  }
-
   String _getStatusText(String status) {
     switch (status) {
       case 'completed':
@@ -84,11 +36,11 @@ class _WalletPageState extends State<WalletPage> {
       case 'completed':
         return Colors.green;
       case 'pending':
-        return Colors.orange;
+        return const Color(0xFF64ADEF);
       case 'expired':
         return Colors.red;
       case 'paid':
-        return Color(0xFF0C1B4D);
+        return const Color(0xFF0C1B4D);
       default:
         return Colors.grey;
     }
@@ -109,10 +61,81 @@ class _WalletPageState extends State<WalletPage> {
     }
   }
 
-  void _handleBookingTap(Map<String, dynamic> booking, String bookingId) {
-    final status = booking['booking_status'] as String;
+  // Calculate status on-the-fly based on booking data
+  String _calculateCurrentStatus(Map<String, dynamic> booking) {
+    final bookingStatus = booking['booking_status'] as String? ?? 'pending';
+    final isPaid = booking['is_paid'] as bool? ?? false; // Payment status (boolean)
+    final now = DateTime.now();
+    final endDate = (booking['endDate'] as Timestamp).toDate();
+    final createdAt = (booking['createdAt'] as Timestamp).toDate();
 
-    if (status == 'completed') {
+    // If already completed or expired, return as-is
+    if (bookingStatus == 'completed' || bookingStatus == 'expired') {
+      return bookingStatus;
+    }
+
+    // Check if payment was completed (is_paid is true)
+    if (isPaid && bookingStatus != 'paid' && bookingStatus != 'completed') {
+      // Update booking_status to 'paid' if payment is completed
+      _updateBookingStatus(booking['id'] ?? '', 'paid');
+      return 'paid';
+    }
+
+    // For PENDING bookings (not yet paid)
+    if (bookingStatus == 'pending' && !isPaid) {
+      // Check if 24 hours have passed since creation - should be expired
+      final hoursSinceCreation = now.difference(createdAt).inHours;
+      if (hoursSinceCreation >= 24) {
+        // Update in Firestore asynchronously (non-blocking)
+        _updateBookingStatus(booking['id'] ?? '', 'expired');
+        return 'expired';
+      }
+    }
+
+    // For PAID bookings only - check if service is completed
+    if ((bookingStatus == 'paid' || isPaid) && bookingStatus != 'completed') {
+      // Check if end date has passed - service is completed
+      if (now.isAfter(endDate)) {
+        // Update in Firestore asynchronously (non-blocking)
+        _updateBookingStatus(booking['id'] ?? '', 'completed');
+        return 'completed';
+      }
+    }
+
+    return bookingStatus;
+  }
+
+  // Update status without blocking UI
+  Future<void> _updateBookingStatus(String bookingId, String newStatus) async {
+    if (bookingId.isEmpty) return;
+
+    try {
+      await FirebaseFirestore.instance
+          .collection('Boarding_Service')
+          .doc(bookingId)
+          .update({'booking_status': newStatus});
+    } catch (e) {
+      print('Error updating booking status: $e');
+    }
+  }
+
+  void _handleBookingTap(Map<String, dynamic> booking, String bookingId, String currentStatus) {
+    if (currentStatus == 'completed') {
+      // Check if already rated
+      final hasRated = booking['hasRated'] ?? false;
+
+      if (hasRated) {
+        // Show message that pet sitter has already been rated
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('You have already rated this pet sitter for this booking.'),
+            backgroundColor: Colors.green,
+            duration: Duration(seconds: 2),
+          ),
+        );
+        return;
+      }
+
       // Navigate to rating page
       Navigator.push(
         context,
@@ -124,8 +147,8 @@ class _WalletPageState extends State<WalletPage> {
             userId: widget.userId,
           ),
         ),
-      ).then((_) => setState(() {}));
-    } else if (status == 'pending') {
+      );
+    } else if (currentStatus == 'pending') {
       // Navigate to payment page
       Navigator.push(
         context,
@@ -136,13 +159,21 @@ class _WalletPageState extends State<WalletPage> {
             userId: widget.userId,
           ),
         ),
-      ).then((_) => setState(() {}));
-    } else if (status == 'expired') {
+      );
+    } else if (currentStatus == 'expired') {
       // Show expired message
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
           content: Text('This booking has expired. Payment was not completed within 24 hours.'),
           backgroundColor: Colors.red,
+        ),
+      );
+    } else if (currentStatus == 'paid') {
+      // Show message that service is in progress
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Service is in progress. You can rate after the service is completed.'),
+          backgroundColor: Color(0xFF0C1B4D),
         ),
       );
     }
@@ -161,7 +192,8 @@ class _WalletPageState extends State<WalletPage> {
                   .collection('Boarding_Service')
                   .where('userId', isEqualTo: widget.userId)
                   .where('request_status', isEqualTo: 'accepted')
-                  .orderBy('createdAt', descending: true)
+              // Temporarily removed orderBy until index is created
+              // .orderBy('createdAt', descending: true)
                   .snapshots(),
               builder: (context, snapshot) {
                 if (snapshot.connectionState == ConnectionState.waiting) {
@@ -169,6 +201,12 @@ class _WalletPageState extends State<WalletPage> {
                     child: CircularProgressIndicator(
                       color: Color(0xFF429FF2),
                     ),
+                  );
+                }
+
+                if (snapshot.hasError) {
+                  return Center(
+                    child: Text('Error: ${snapshot.error}'),
                   );
                 }
 
@@ -204,13 +242,18 @@ class _WalletPageState extends State<WalletPage> {
                   );
                 }
 
+                final docs = snapshot.data!.docs;
+
                 return ListView.builder(
                   padding: const EdgeInsets.all(16),
-                  itemCount: snapshot.data!.docs.length,
+                  itemCount: docs.length,
                   itemBuilder: (context, index) {
-                    final doc = snapshot.data!.docs[index];
+                    final doc = docs[index];
                     final booking = doc.data() as Map<String, dynamic>;
                     final bookingId = doc.id;
+
+                    // Add the document ID to the booking data for status updates
+                    booking['id'] = bookingId;
 
                     return _buildBookingSummaryCard(booking, bookingId);
                   },
@@ -228,7 +271,10 @@ class _WalletPageState extends State<WalletPage> {
   }
 
   Widget _buildBookingSummaryCard(Map<String, dynamic> booking, String bookingId) {
-    final status = booking['booking_status'] as String? ?? 'pending';
+    // Calculate the current status dynamically
+    final currentStatus = _calculateCurrentStatus(booking);
+    final hasRated = booking['hasRated'] ?? false;
+
     final startDate = (booking['startDate'] as Timestamp).toDate();
     final endDate = (booking['endDate'] as Timestamp).toDate();
     final totalPrice = booking['totalPrice'];
@@ -239,7 +285,7 @@ class _WalletPageState extends State<WalletPage> {
     final dateFormat = DateFormat('MMM dd, yyyy');
 
     return GestureDetector(
-      onTap: () => _handleBookingTap(booking, bookingId),
+      onTap: () => _handleBookingTap(booking, bookingId, currentStatus),
       child: Container(
         margin: const EdgeInsets.only(bottom: 16),
         decoration: BoxDecoration(
@@ -253,7 +299,7 @@ class _WalletPageState extends State<WalletPage> {
             ),
           ],
           border: Border.all(
-            color: _getStatusColor(status).withOpacity(0.3),
+            color: _getStatusColor(currentStatus).withOpacity(0.3),
             width: 2,
           ),
         ),
@@ -263,7 +309,7 @@ class _WalletPageState extends State<WalletPage> {
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
               decoration: BoxDecoration(
-                color: _getStatusColor(status).withOpacity(0.1),
+                color: _getStatusColor(currentStatus).withOpacity(0.1),
                 borderRadius: const BorderRadius.vertical(
                   top: Radius.circular(14),
                 ),
@@ -271,25 +317,49 @@ class _WalletPageState extends State<WalletPage> {
               child: Row(
                 children: [
                   Icon(
-                    _getStatusIcon(status),
-                    color: _getStatusColor(status),
+                    _getStatusIcon(currentStatus),
+                    color: _getStatusColor(currentStatus),
                     size: 24,
                   ),
                   const SizedBox(width: 8),
                   Text(
-                    _getStatusText(status),
+                    _getStatusText(currentStatus),
                     style: TextStyle(
                       fontSize: 16,
                       fontWeight: FontWeight.bold,
-                      color: _getStatusColor(status),
+                      color: _getStatusColor(currentStatus),
                     ),
                   ),
                   const Spacer(),
-                  if (status == 'pending' || status == 'completed')
+                  if (currentStatus == 'pending' || currentStatus == 'completed')
                     Icon(
                       Icons.arrow_forward_ios,
                       size: 16,
-                      color: _getStatusColor(status),
+                      color: _getStatusColor(currentStatus),
+                    ),
+                  // Show rated badge if already rated
+                  if (currentStatus == 'completed' && hasRated)
+                    Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                      decoration: BoxDecoration(
+                        color: Colors.amber,
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: const [
+                          Icon(Icons.star, size: 14, color: Colors.white),
+                          SizedBox(width: 4),
+                          Text(
+                            'Rated',
+                            style: TextStyle(
+                              color: Colors.white,
+                              fontSize: 12,
+                              fontWeight: FontWeight.bold,
+                            ),
+                          ),
+                        ],
+                      ),
                     ),
                 ],
               ),
@@ -306,12 +376,14 @@ class _WalletPageState extends State<WalletPage> {
                     children: [
                       const Icon(Icons.person, color: Color(0xFF0C1B4D), size: 20),
                       const SizedBox(width: 8),
-                      Text(
-                        'Pet Sitter: $petSitterName',
-                        style: const TextStyle(
-                          fontSize: 16,
-                          fontWeight: FontWeight.w600,
-                          color: Color(0xFF0C1B4D),
+                      Expanded(
+                        child: Text(
+                          'Pet Sitter: $petSitterName',
+                          style: const TextStyle(
+                            fontSize: 16,
+                            fontWeight: FontWeight.w600,
+                            color: Color(0xFF0C1B4D),
+                          ),
                         ),
                       ),
                     ],
@@ -391,9 +463,11 @@ class _WalletPageState extends State<WalletPage> {
                         children: [
                           const Icon(Icons.pets, size: 16, color: Color(0xFF429FF2)),
                           const SizedBox(width: 8),
-                          Text(
-                            '${pet['petName']} (${pet['petType']}) - ${pet['pricePerDay']} SAR/day',
-                            style: const TextStyle(fontSize: 13),
+                          Expanded(
+                            child: Text(
+                              '${pet['petName']} (${pet['petType']}) - ${pet['pricePerDay']} SAR/day',
+                              style: const TextStyle(fontSize: 13),
+                            ),
                           ),
                         ],
                       ),
@@ -432,16 +506,16 @@ class _WalletPageState extends State<WalletPage> {
                   ),
 
                   // Action hint
-                  if (status == 'completed' || status == 'pending') ...[
+                  if (currentStatus == 'completed' || currentStatus == 'pending') ...[
                     const SizedBox(height: 12),
                     Center(
                       child: Text(
-                        status == 'completed'
-                            ? 'Tap to rate pet sitter'
+                        currentStatus == 'completed'
+                            ? (hasRated ? 'Already rated ⭐' : 'Tap to rate pet sitter')
                             : 'Tap to complete payment',
                         style: TextStyle(
                           fontSize: 13,
-                          color: _getStatusColor(status),
+                          color: _getStatusColor(currentStatus),
                           fontStyle: FontStyle.italic,
                         ),
                       ),
