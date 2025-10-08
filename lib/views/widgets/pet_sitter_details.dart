@@ -9,19 +9,24 @@ class PetSitterDetailPage extends StatelessWidget {
   final String userId;
 
   const PetSitterDetailPage({
-    super.key,
+    Key? key,
     required this.sitter,
     required this.userId,
-  });
+  }) : super(key: key);
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: Colors.grey[50],
-      appBar: PreferredSize(
-        preferredSize: Size.fromHeight(MediaQuery.of(context).padding.top + 80),
-        child: Container(
-          height: MediaQuery.of(context).padding.top + 80,
+      appBar: AppBar(
+        title: const Text(
+          'Sitter Profile',
+          style: TextStyle(
+            fontWeight: FontWeight.bold,
+            color: Color(0xFF0C1B4D),
+          ),
+        ),
+        flexibleSpace: Container(
           decoration: const BoxDecoration(
             gradient: LinearGradient(
               colors: [
@@ -32,48 +37,10 @@ class PetSitterDetailPage extends StatelessWidget {
               begin: Alignment.topLeft,
               end: Alignment.bottomRight,
             ),
-            borderRadius: BorderRadius.only(
-              bottomLeft: Radius.circular(25),
-              bottomRight: Radius.circular(25),
-            ),
-          ),
-          child: SafeArea(
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 16),
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  // Left side - Back arrow
-                  IconButton(
-                    onPressed: () {
-                      Navigator.pop(context);
-                    },
-                    icon: const Icon(
-                      Icons.arrow_back,
-                      color: Color(0xFF0C1B4D),
-                      size: 28,
-                    ),
-                  ),
-                  // Center - Title
-                  Expanded(
-                    child: Text(
-                      sitter.name,
-                      textAlign: TextAlign.center,
-                      style: const TextStyle(
-                        fontSize: 24,
-                        fontWeight: FontWeight.bold,
-                        color: Color(0xFF0C1B4D),
-                      ),
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                  ),
-                  // Right side - Spacer for symmetry
-                  const SizedBox(width: 48),
-                ],
-              ),
-            ),
           ),
         ),
+        elevation: 0,
+        iconTheme: const IconThemeData(color: Color(0xFF0C1B4D)),
       ),
       body: SingleChildScrollView(
         child: Column(
@@ -192,58 +159,53 @@ class PetSitterDetailPage extends StatelessWidget {
                   ],
                   const SizedBox(height: 24),
 
-                  // Availability Status
-                  Container(
-                    width: double.infinity,
-                    padding: const EdgeInsets.all(16),
-                    decoration: BoxDecoration(
-                      color: sitter.isAvailable
-                          ? const Color(0xFF429FF2).withOpacity(0.15)
-                          : Colors.red[50],
-                      borderRadius: BorderRadius.circular(16),
-                      border: Border.all(
-                        color: sitter.isAvailable
-                            ? const Color(0xFF429FF2).withOpacity(0.3)
-                            : Colors.red[200]!,
-                        width: 1.5,
+                  // Availability Status - Elegant Badge
+                  Center(
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 20,
+                        vertical: 10,
                       ),
-                    ),
-                    child: Row(
-                      children: [
-                        Container(
-                          padding: const EdgeInsets.all(8),
-                          decoration: BoxDecoration(
-                            color: sitter.isAvailable
-                                ? const Color(0xFF429FF2).withOpacity(0.2)
-                                : Colors.red[100],
-                            borderRadius: BorderRadius.circular(10),
-                          ),
-                          child: Icon(
-                            sitter.isAvailable
-                                ? Icons.check_circle
-                                : Icons.cancel,
-                            color: sitter.isAvailable
-                                ? const Color(0xFF429FF2)
-                                : Colors.red[700],
-                            size: 28,
-                          ),
+                      decoration: BoxDecoration(
+                        color: sitter.isAvailable
+                            ? Colors.green[50]
+                            : Colors.red[50],
+                        borderRadius: BorderRadius.circular(25),
+                        border: Border.all(
+                          color: sitter.isAvailable
+                              ? Colors.green[400]!
+                              : Colors.red[300]!,
+                          width: 1.5,
                         ),
-                        const SizedBox(width: 12),
-                        Expanded(
-                          child: Text(
+                      ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Container(
+                            width: 8,
+                            height: 8,
+                            decoration: BoxDecoration(
+                              color: sitter.isAvailable
+                                  ? Colors.green[600]
+                                  : Colors.red[600],
+                              shape: BoxShape.circle,
+                            ),
+                          ),
+                          const SizedBox(width: 10),
+                          Text(
                             sitter.isAvailable
                                 ? 'Available for Boarding'
                                 : 'Currently Unavailable',
                             style: TextStyle(
-                              fontSize: 16,
-                              fontWeight: FontWeight.bold,
+                              fontSize: 14,
+                              fontWeight: FontWeight.w600,
                               color: sitter.isAvailable
-                                  ? const Color(0xFF429FF2)
+                                  ? Colors.green[700]
                                   : Colors.red[700],
                             ),
                           ),
-                        ),
-                      ],
+                        ],
+                      ),
                     ),
                   ),
                   const SizedBox(height: 28),
