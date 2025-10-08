@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
-import 'package:refq_app/views/pages/pets_repository.dart';
 import 'package:refq_app/views/pages/create_pet_screen.dart';
 import 'package:refq_app/views/pages/pet.dart';
 import 'package:refq_app/views/pages/pet_card.dart';
@@ -10,6 +9,8 @@ import 'package:refq_app/views/pages/edit_user_profile_view.dart';
 import 'package:refq_app/views/pages/custom_top_bar.dart';
 import 'package:refq_app/views/pages/custom_bottom_nav_bar.dart';
 import 'package:refq_app/views/pages/edit_pet_details_page.dart';
+import 'package:refq_app/views/pages/stripe_webview_page.dart';
+import 'package:cloud_functions/cloud_functions.dart';
 
 class ProfilePage extends StatefulWidget {
   final String currentUserId;
@@ -385,6 +386,31 @@ class _ProfilePageState extends State<ProfilePage> {
       ),
     );
   }
+// *********************** dashboard
+  Future<void> _openStripeDashboard() async {
+    try {
+      final callable = FirebaseFunctions.instance.httpsCallable('createDashboardLoginLink');
+      final result = await callable.call();
+      final data = result.data as Map<String, dynamic>;
+      final dashboardUrl = data['url'] as String?;
+
+      if (dashboardUrl == null || dashboardUrl.isEmpty) {
+        throw Exception('No dashboard URL returned');
+      }
+
+      await Navigator.push(
+        context,
+        MaterialPageRoute(builder: (_) => StripeWebViewPage(url: dashboardUrl)),
+      );
+    } catch (e) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('Failed to open dashboard: $e'),
+          backgroundColor: Colors.red,
+        ),
+      );
+    }
+  }
 
   Widget _buildPetSitterInfoCard() {
     if (petSitterData == null) return const SizedBox.shrink();
@@ -489,8 +515,36 @@ class _ProfilePageState extends State<ProfilePage> {
                   ],
                 ),
               );
-            }).toList(),
+            }),
           ],
+          // Stripe Dashboard Button (if connected)
+          if (petSitterData!['stripeAccountId'] != null &&
+              petSitterData!['stripeAccountId'].toString().isNotEmpty) ...[
+            const SizedBox(height: 20),
+            SizedBox(
+              width: double.infinity,
+              child: ElevatedButton.icon(
+                onPressed: _openStripeDashboard,
+                icon: const Icon(Icons.open_in_new, color: Colors.white),
+                label: const Text(
+                  'Open Stripe Dashboard',
+                  style: TextStyle(
+                    color: Colors.white,
+                    fontWeight: FontWeight.bold,
+                    fontSize: 16,
+                  ),
+                ),
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: const Color(0xFF0C1B4D),
+                  padding: const EdgeInsets.symmetric(vertical: 14),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(8),
+                  ),
+                ),
+              ),
+            ),
+          ],
+
         ],
       ),
     );

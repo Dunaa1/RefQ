@@ -66,7 +66,7 @@ class _BoardingBookingPageState extends State<BoardingBookingPage> {
   double _getPriceForPet(Pet pet) {
     // Find the price for this pet's species
     final speciesPricing = widget.sitter.speciesPricing.firstWhere(
-          (pricing) => pricing.species.toLowerCase() == pet.species?.toLowerCase(),
+          (pricing) => pricing.species.toLowerCase() == pet.species.toLowerCase(),
       orElse: () => SpeciesPricing(species: '', icon: '', pricePerDay: 0),
     );
     return speciesPricing.pricePerDay;
@@ -93,7 +93,7 @@ class _BoardingBookingPageState extends State<BoardingBookingPage> {
   bool _isPetAllowed(Pet pet) {
     // Check if the pet's type is in the allowed species
     return widget.sitter.speciesPricing.any(
-          (pricing) => pricing.species.toLowerCase() == pet.species?.toLowerCase(),
+          (pricing) => pricing.species.toLowerCase() == pet.species.toLowerCase(),
     );
   }
 
@@ -366,7 +366,7 @@ class _BoardingBookingPageState extends State<BoardingBookingPage> {
                         ],
                       ),
                     );
-                  }).toList(),
+                  }),
                 ],
               ),
             ),
@@ -540,7 +540,7 @@ class _BoardingBookingPageState extends State<BoardingBookingPage> {
                         '${pet.name} (${pet.species}) × $numberOfDays days',
                         '${petTotal.toStringAsFixed(0)} SAR',
                       );
-                    }).toList(),
+                    }),
                     const Divider(height: 24),
                     Row(
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,

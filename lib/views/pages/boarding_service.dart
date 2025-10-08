@@ -224,7 +224,7 @@ class _BoardingServicePageState extends State<BoardingServicePage> {
                                 showAvailableOnly = value;
                               });
                             },
-                            activeColor: const Color(0xFF429FF2),
+                            activeThumbColor: const Color(0xFF429FF2),
                           ),
 
                           const SizedBox(height: 16),
@@ -239,7 +239,7 @@ class _BoardingServicePageState extends State<BoardingServicePage> {
                           ),
                           const SizedBox(height: 8),
                           DropdownButtonFormField<String>(
-                            value: selectedSpecies,
+                            initialValue: selectedSpecies,
                             decoration: InputDecoration(
                               hintText: 'Select species',
                               border: OutlineInputBorder(
@@ -284,7 +284,7 @@ class _BoardingServicePageState extends State<BoardingServicePage> {
                           ),
                           const SizedBox(height: 8),
                           DropdownButtonFormField<String>(
-                            value: selectedDistrict,
+                            initialValue: selectedDistrict,
                             decoration: InputDecoration(
                               hintText: 'Select district',
                               border: OutlineInputBorder(

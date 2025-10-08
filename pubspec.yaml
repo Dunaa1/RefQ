@@ -58,6 +58,10 @@ dependencies:
   google_maps_flutter: ^2.5.0
   intl: ^0.18.0
   geolocator: ^14.0.2
+  cloud_functions: ^5.6.2
+  url_launcher: ^6.3.2
+  webview_flutter: ^4.4.2
+
 
 
 dev_dependencies:

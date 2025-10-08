@@ -10,12 +10,12 @@ class RatePetSitterPage extends StatefulWidget {
   final String userId;
 
   const RatePetSitterPage({
-    Key? key,
+    super.key,
     required this.bookingId,
     required this.petSitterId,
     required this.petSitterName,
     required this.userId,
-  }) : super(key: key);
+  });
 
   @override
   State<RatePetSitterPage> createState() => _RatePetSitterPageState();

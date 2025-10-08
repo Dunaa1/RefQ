@@ -3,93 +3,266 @@ import * as admin from "firebase-admin";
 import Stripe from "stripe";
 
 admin.initializeApp();
+const db = admin.firestore();
 
-// 🗝️ تهيئة Stripe باستخدام المفتاح السري من Firebase Config
-const stripe = new Stripe(functions.config().stripe.secret);
+// ✅ دالة مساعدة لجلب Stripe API بشكل آمن
+function getStripe(): Stripe {
+  const stripeSecret = process.env.STRIPE_SECRET;
+  if (!stripeSecret) {
+    throw new functions.https.HttpsError(
+      "failed-precondition",
+      "❌ Stripe secret key is not configured"
+    );
+  }
+
+  return new Stripe(stripeSecret, {
+    apiVersion: "2024-06-20", // ✅ استخدم آخر إصدار مستقر فقط
+  });
+}
 
 /**
- * ✅ 1. إنشاء PaymentIntent
- * المستخدم يستدعيها عند الدفع (مثلاً بعد قبول الطلب)
+ * 1️⃣ إنشاء حساب Stripe Connect (Express) للمستخدم إذا ما عنده
  */
-export const createPaymentIntent = functions.https.onCall(
-  async (data: any, context: any) => {
+export const createConnectAccountIfNeeded = functions
+  .runWith({ secrets: ["STRIPE_SECRET"] })
+  .https.onCall(async (_data, context) => {
+    if (!context.auth?.uid) {
+      throw new functions.https.HttpsError(
+        "unauthenticated",
+        "🔐 User must be authenticated to create a Connect account"
+      );
+    }
+
+    const userId = context.auth.uid;
+    const stripe = getStripe();
+
     try {
-      const amount = data.amount; // المبلغ بالسنت (مثلاً 1000 = 10.00 ريال)
-      if (!amount) {
+      const userDoc = await db.collection("users").doc(userId).get();
+      const userData = userDoc.data();
+
+      if (userData?.stripeConnectAccountId) {
+        return {
+          accountId: userData.stripeConnectAccountId,
+          message: "✅ Account already exists",
+        };
+      }
+
+      const account = await stripe.accounts.create({
+        type: "express",
+        country: "US",
+        email: userData?.email || undefined,
+        capabilities: {
+          card_payments: { requested: true },
+          transfers: { requested: true },
+        },
+        business_type: "individual",
+        metadata: { firebaseUID: userId },
+      });
+
+      await db.collection("users").doc(userId).set(
+        {
+          stripeConnectAccountId: account.id,
+          stripeConnectCreatedAt: admin.firestore.FieldValue.serverTimestamp(),
+        },
+        { merge: true }
+      );
+
+      return {
+        accountId: account.id,
+        message: "🎉 Connect account created successfully",
+      };
+    } catch (error: any) {
+      console.error("❌ Error creating Connect account:", error);
+      throw new functions.https.HttpsError(
+        "internal",
+        `Failed to create Connect account: ${error.message}`
+      );
+    }
+  });
+
+/**
+ * 2️⃣ إنشاء رابط Onboarding لإكمال بيانات الحساب البنكي والهوية
+ */
+export const createOnboardingLink = functions
+  .runWith({ secrets: ["STRIPE_SECRET"] })
+  .https.onCall(async (data, context) => {
+    if (!context.auth?.uid) {
+      throw new functions.https.HttpsError(
+        "unauthenticated",
+        "🔐 User must be authenticated to create an onboarding link"
+      );
+    }
+
+    const userId = context.auth.uid;
+    const { refreshUrl, returnUrl } = data;
+
+    if (!refreshUrl || !returnUrl) {
+      throw new functions.https.HttpsError(
+        "invalid-argument",
+        "⚠️ refreshUrl and returnUrl are required"
+      );
+    }
+
+    const stripe = getStripe();
+
+    try {
+      const userDoc = await db.collection("users").doc(userId).get();
+      const userData = userDoc.data();
+
+      if (!userData?.stripeConnectAccountId) {
         throw new functions.https.HttpsError(
-          "invalid-argument",
-          "Amount is required"
+          "failed-precondition",
+          "⚠️ No Connect account. Call createConnectAccountIfNeeded first."
         );
       }
 
-      const paymentIntent = await stripe.paymentIntents.create({
-        amount,
-        currency: "sar",
-        automatic_payment_methods: { enabled: true },
+      const accountId = userData.stripeConnectAccountId;
+
+      const accountLink = await stripe.accountLinks.create({
+        account: accountId,
+        refresh_url: refreshUrl,
+        return_url: returnUrl,
+        type: "account_onboarding",
       });
 
-      return { clientSecret: paymentIntent.client_secret };
+      return { url: accountLink.url };
     } catch (error: any) {
-      console.error("Error creating payment intent:", error);
-      throw new functions.https.HttpsError("internal", error.message);
+      console.error("❌ Error creating onboarding link:", error);
+      throw new functions.https.HttpsError(
+        "internal",
+        `Failed to create onboarding link: ${error.message}`
+      );
     }
-  }
-);
+  });
 
 /**
- * ✅ 2. إنشاء SetupIntent
- * pet sitter يستخدمها لإضافة بيانات بطاقته
+ * 3️⃣ التحقق من حالة الحساب البنكي (هل مفعل للسحب أو لا)
  */
-export const createSetupIntent = functions.https.onCall(
-  async (data: any, context: any) => {
-    try {
-      const setupIntent = await stripe.setupIntents.create({
-        payment_method_types: ["card"],
-      });
-
-      return { clientSecret: setupIntent.client_secret };
-    } catch (error: any) {
-      console.error("Error creating setup intent:", error);
-      throw new functions.https.HttpsError("internal", error.message);
+export const getPayoutStatus = functions
+  .runWith({ secrets: ["STRIPE_SECRET"] })
+  .https.onCall(async (_data, context) => {
+    if (!context.auth?.uid) {
+      throw new functions.https.HttpsError(
+        "unauthenticated",
+        "🔐 User must be authenticated to check payout status"
+      );
     }
-  }
-);
+
+    const userId = context.auth.uid;
+    const stripe = getStripe();
+
+    try {
+      const userDoc = await db.collection("users").doc(userId).get();
+      const userData = userDoc.data();
+
+      if (!userData?.stripeConnectAccountId) {
+        return {
+          chargesEnabled: false,
+          payoutsEnabled: false,
+          message: "⚠️ No Connect account found. Please connect your account first.",
+        };
+      }
+
+      const accountId = userData.stripeConnectAccountId;
+      const account = await stripe.accounts.retrieve(accountId);
+
+      return {
+        chargesEnabled: account.charges_enabled,
+        payoutsEnabled: account.payouts_enabled,
+        requirements: account.requirements ?? null,
+        message: account.payouts_enabled
+          ? "✅ Account is fully connected and ready for payouts."
+          : "🚧 Please complete onboarding to enable payouts.",
+      };
+    } catch (error: any) {
+      console.error("❌ Error getting payout status:", error);
+      throw new functions.https.HttpsError(
+        "internal",
+        `Failed to get payout status: ${error.message}`
+      );
+    }
+  });
 
 /**
- * ✅ 3. إنشاء Stripe Customer إذا ما كان موجود
- * ينشئ حساب للـ user داخل Stripe ويربطه مع Firestore
+ * 4️⃣ رابط دخول للـ Dashboard الخاص بـ Stripe Express
  */
-export const createStripeCustomerIfNeeded = functions.https.onCall(
-  async (data: any, context: any) => {
+export const createDashboardLoginLink = functions
+  .runWith({ secrets: ["STRIPE_SECRET"] })
+  .https.onCall(async (_data, context) => {
+    if (!context.auth?.uid) {
+      throw new functions.https.HttpsError(
+        "unauthenticated",
+        "🔐 User must be authenticated to access the dashboard"
+      );
+    }
+
+    const userId = context.auth.uid;
+    const stripe = getStripe();
+
     try {
-      const uid = context.auth?.uid;
-      if (!uid) {
+      const userDoc = await db.collection("users").doc(userId).get();
+      const userData = userDoc.data();
+
+      if (!userData?.stripeConnectAccountId) {
         throw new functions.https.HttpsError(
-          "unauthenticated",
-          "User must be authenticated."
+          "failed-precondition",
+          "⚠️ User does not have a Connect account."
         );
       }
 
-      const userRef = admin.firestore().collection("users").doc(uid);
-      const userDoc = await userRef.get();
+      const accountId = userData.stripeConnectAccountId;
+      const loginLink = await stripe.accounts.createLoginLink(accountId);
 
-      // إذا عنده Stripe ID مسبقًا
-      if (userDoc.exists && userDoc.data()?.stripeCustomerId) {
-        return { stripeCustomerId: userDoc.data()?.stripeCustomerId };
-      }
-
-      // إنشاء عميل جديد في Stripe
-      const customer = await stripe.customers.create({
-        metadata: { firebaseUID: uid },
-      });
-
-      // حفظ Stripe Customer ID في Firestore
-      await userRef.set({ stripeCustomerId: customer.id }, { merge: true });
-
-      return { stripeCustomerId: customer.id };
+      return { url: loginLink.url };
     } catch (error: any) {
-      console.error("Error creating stripe customer:", error);
-      throw new functions.https.HttpsError("internal", error.message);
+      console.error("❌ Error creating dashboard login link:", error);
+      throw new functions.https.HttpsError(
+        "internal",
+        `Failed to create dashboard login link: ${error.message}`
+      );
     }
+  });
+
+/**
+ * 5️⃣ حفظ stripeAccountId داخل مستند petSitter
+ */
+export const saveStripeAccountId = functions.https.onCall(async (data, context) => {
+  const userId = context.auth?.uid;
+  const stripeAccountId = data.stripeAccountId;
+
+  if (!userId) {
+    throw new functions.https.HttpsError("unauthenticated", "🔐 User must be logged in");
   }
-);
+
+  if (!stripeAccountId) {
+    throw new functions.https.HttpsError("invalid-argument", "⚠️ Missing stripeAccountId");
+  }
+
+  try {
+    const petSitterSnap = await db
+      .collection("petSitter")
+      .where("user_id", "==", userId)
+      .limit(1)
+      .get();
+
+    if (petSitterSnap.empty) {
+      throw new functions.https.HttpsError("not-found", "⚠️ No pet sitter record found");
+    }
+
+    const docRef = petSitterSnap.docs[0].ref;
+
+    await docRef.update({
+      stripeAccountId,
+      stripeConnected: true,
+      updatedAt: admin.firestore.FieldValue.serverTimestamp(),
+    });
+
+    return { success: true, message: "✅ Stripe Account ID saved successfully" };
+  } catch (error: any) {
+    console.error("❌ Error saving stripeAccountId:", error);
+    throw new functions.https.HttpsError(
+      "internal",
+      `Failed to save Stripe account ID: ${error.message}`
+    );
+  }
+});

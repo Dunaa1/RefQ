@@ -10,7 +10,7 @@ import 'service_card.dart';
 class ServicesPage extends StatefulWidget {
   final String currentUserId;
 
-  const ServicesPage({Key? key, required this.currentUserId}) : super(key: key);
+  const ServicesPage({super.key, required this.currentUserId});
 
   @override
   State<ServicesPage> createState() => _ServicesPageState();

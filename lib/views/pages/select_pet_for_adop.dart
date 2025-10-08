@@ -11,8 +11,7 @@ const _kNavy = Color(0xFF0C1B4D);
 class SelectPetForAdop extends StatefulWidget {
   final String currentUserId;
 
-  const SelectPetForAdop({required this.currentUserId, Key? key})
-      : super(key: key);
+  const SelectPetForAdop({required this.currentUserId, super.key});
 
   @override
   _SelectPetForAdopState createState() => _SelectPetForAdopState();

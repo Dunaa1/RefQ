@@ -7,6 +7,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:refq_app/views/pages/user_profile_controller.dart';
 import 'package:refq_app/views/pages/custom_top_bar.dart';
 import 'package:refq_app/views/pages/user_profile_model.dart';
+import 'package:refq_app/views/pages/stripe_connect_page.dart';
 
 class EditProfilePage extends StatefulWidget {
   const EditProfilePage({super.key});
@@ -27,6 +28,8 @@ class _EditProfilePageState extends State<EditProfilePage> {
   bool _isVolunteer = false;
   bool _isPetSitter = false;
   bool _isAvailable = false;
+  bool _isStripeConnected = false;
+
   final ImagePicker _picker = ImagePicker();
 
   // Pet Sitter specific fields
@@ -87,7 +90,9 @@ class _EditProfilePageState extends State<EditProfilePage> {
     _nameController.dispose();
     _districtController.dispose();
     _searchController.dispose();
-    speciesPriceControllers.values.forEach((controller) => controller.dispose());
+    for (var controller in speciesPriceControllers.values) {
+      controller.dispose();
+    }
     super.dispose();
   }
 
@@ -160,6 +165,7 @@ class _EditProfilePageState extends State<EditProfilePage> {
               speciesPriceControllers[species] = TextEditingController(text: price.toString());
             });
           }
+          _isStripeConnected = data['stripeAccountId'] != null && data['stripeAccountId'].toString().isNotEmpty;
         });
       }
     } catch (e) {
@@ -574,13 +580,13 @@ class _EditProfilePageState extends State<EditProfilePage> {
 
   Map<String, dynamic> _getSpeciesPrices() {
     Map<String, dynamic> prices = {};
-    selectedSpeciesNames.forEach((species) {
+    for (var species in selectedSpeciesNames) {
       String priceText = speciesPriceControllers[species]?.text ?? '0';
       priceText = priceText.replaceAll(RegExp(r'[^0-9.]'), '');
       // Convert to double instead of keeping as string
       double priceValue = double.tryParse(priceText) ?? 0.0;
       prices[species] = priceValue;
-    });
+    }
     return prices;
   }
 
@@ -789,7 +795,7 @@ class _EditProfilePageState extends State<EditProfilePage> {
               Switch(
                 value: _isVolunteer,
                 onChanged: (val) => setState(() => _isVolunteer = val),
-                activeColor: const Color(0xFF429FF2),
+                activeThumbColor: const Color(0xFF429FF2),
               ),
             ],
           ),
@@ -813,7 +819,7 @@ class _EditProfilePageState extends State<EditProfilePage> {
                     });
                   }
                 },
-                activeColor: const Color(0xFF429FF2),
+                activeThumbColor: const Color(0xFF429FF2),
               ),
             ],
           ),
@@ -859,7 +865,7 @@ class _EditProfilePageState extends State<EditProfilePage> {
                           });
                         },
                       );
-                    }).toList(),
+                    }),
                 ],
               ),
             ),
@@ -895,7 +901,7 @@ class _EditProfilePageState extends State<EditProfilePage> {
                           const SizedBox(height: 10),
                         ],
                       );
-                    }).toList(),
+                    }),
                   ],
                 ),
               ),
@@ -956,8 +962,44 @@ class _EditProfilePageState extends State<EditProfilePage> {
                   _isAvailable = value;
                 });
               },
-              activeColor: Color(0xFF429FF2),
+              activeThumbColor: Color(0xFF429FF2),
             ),
+            //عشان يربط حساب ال pet sitter*****************************************
+            const SizedBox(height: 20),
+
+            ElevatedButton.icon(
+              onPressed: () {
+                Navigator.push(
+                  context,
+                  MaterialPageRoute(builder: (_) => const StripeConnectPage()),
+                );
+              },
+              icon: Icon(
+                _isStripeConnected ? Icons.check_circle : Icons.link,
+                color: Colors.white,
+              ),
+              label: Text(
+                _isStripeConnected
+                    ? 'Stripe Account Connected'
+                    : 'Connect Stripe Account',
+                style: const TextStyle(
+                  fontSize: 16,
+                  fontWeight: FontWeight.bold,
+                  color: Colors.white,
+                ),
+              ),
+              style: ElevatedButton.styleFrom(
+                backgroundColor:
+                _isStripeConnected ? Colors.green : const Color(0xFF429FF2),
+                foregroundColor: Colors.white,
+                padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 14),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(10),
+                ),
+              ),
+            ),
+
+
           ],
 
           const SizedBox(height: 32),

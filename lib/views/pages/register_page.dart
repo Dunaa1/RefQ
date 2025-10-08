@@ -4,7 +4,6 @@ import 'package:email_validator/email_validator.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 
 import '../../auth_services.dart';
-import '../../data/theme_colors.dart';
 import 'login_page.dart';
 import 'services_page.dart';
 

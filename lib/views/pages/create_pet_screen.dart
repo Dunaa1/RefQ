@@ -243,7 +243,7 @@ class _CreatePetViewState extends State<_CreatePetView> {
                                     )
                                         : DropdownButtonFormField<String>(
                                       isExpanded: true,
-                                      value: (c.species != null && c.species!.isNotEmpty)
+                                      initialValue: (c.species != null && c.species!.isNotEmpty)
                                           ? c.species
                                           : null,
                                       onChanged: (value) => c.updateSpecies(value ?? ''),
@@ -291,7 +291,7 @@ class _CreatePetViewState extends State<_CreatePetView> {
                               label: 'Gender *',
                               error: c.errors['gender'],
                               child: DropdownButtonFormField<String>(
-                                value: (c.gender != null &&
+                                initialValue: (c.gender != null &&
                                     c.gender!.isNotEmpty)
                                     ? c.gender
                                     : null,

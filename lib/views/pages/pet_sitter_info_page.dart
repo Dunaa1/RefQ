@@ -1,11 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
-import 'dart:ui';
 
 class PetSitterInfoPage extends StatefulWidget {
   final String userId;
 
-  const PetSitterInfoPage({Key? key, required this.userId}) : super(key: key);
+  const PetSitterInfoPage({super.key, required this.userId});
 
   @override
   State<PetSitterInfoPage> createState() => _PetSitterInfoPageState();
@@ -66,7 +65,9 @@ class _PetSitterInfoPageState extends State<PetSitterInfoPage> {
   void dispose() {
     _searchController.dispose();
     _districtController.dispose();
-    speciesPriceControllers.values.forEach((controller) => controller.dispose());
+    for (var controller in speciesPriceControllers.values) {
+      controller.dispose();
+    }
     super.dispose();
   }
 
@@ -315,13 +316,13 @@ class _PetSitterInfoPageState extends State<PetSitterInfoPage> {
 
   Map<String, dynamic> _getSpeciesPrices() {
     Map<String, dynamic> prices = {};
-    selectedSpeciesNames.forEach((species) {
+    for (var species in selectedSpeciesNames) {
       String priceText = speciesPriceControllers[species]?.text ?? '0';
       priceText = priceText.replaceAll(RegExp(r'[^0-9.]'), '');
       // Convert to double instead of keeping as string
       double priceValue = double.tryParse(priceText) ?? 0.0;
       prices[species] = priceValue;
-    });
+    }
     return prices;
   }
   @override
@@ -368,7 +369,7 @@ class _PetSitterInfoPageState extends State<PetSitterInfoPage> {
                             });
                           },
                         );
-                      }).toList(),
+                      }),
                     if (fieldErrors['Species'] != null)
                       Text(fieldErrors['Species'] ?? '', style: TextStyle(color: Colors.red)),
                   ],
@@ -401,7 +402,7 @@ class _PetSitterInfoPageState extends State<PetSitterInfoPage> {
                           const SizedBox(height: 10),
                         ],
                       );
-                    }).toList(),
+                    }),
                   ],
                 ),
               ),
@@ -458,7 +459,7 @@ class _PetSitterInfoPageState extends State<PetSitterInfoPage> {
                     isAvailable = value;
                   });
                 },
-                activeColor: black,
+                activeThumbColor: black,
               ),
 
               const SizedBox(height: 20),
