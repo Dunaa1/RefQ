@@ -10,11 +10,11 @@ class PaymentPage extends StatefulWidget {
   final String userId;
 
   const PaymentPage({
-    Key? key,
+    super.key,
     required this.bookingId,
     required this.totalPrice,
     required this.userId,
-  }) : super(key: key);
+  });
 
   @override
   State<PaymentPage> createState() => _PaymentPageState();

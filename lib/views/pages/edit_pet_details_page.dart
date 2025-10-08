@@ -120,7 +120,7 @@ class EditPetController extends ChangeNotifier {
   /// Removes any picked image and deletes from Firebase Storage if exists.
   Future<void> removeImage() async {
     final url = pet.imageUrl;
-    if (url != null && url.isNotEmpty) {
+    if (url.isNotEmpty) {
       try {
         await FirebaseStorage.instance.refFromURL(url).delete();
       } catch (_) {}
@@ -215,7 +215,7 @@ class EditPetController extends ChangeNotifier {
       await ref.putFile(pickedImage!);
       imageUrl = await ref.getDownloadURL();
     } else {
-      if (pet.imageUrl == null || pet.imageUrl!.isEmpty) {
+      if (pet.imageUrl.isEmpty) {
         imageUrl = null;
       }
     }
@@ -334,7 +334,7 @@ class _EditPetView extends StatelessWidget {
                                               context, ImageSource.camera),
                                         ),
                                         if (c.pickedImage != null ||
-                                            (c.pet.imageUrl?.isNotEmpty ?? false))
+                                            (c.pet.imageUrl.isNotEmpty ?? false))
                                           ListTile(
                                             leading: const Icon(Icons.delete,
                                                 color: Colors.red),
@@ -483,7 +483,7 @@ class _EditPetView extends StatelessWidget {
                                 c.loadingSpecies
                                     ? const CircularProgressIndicator()
                                     : DropdownButtonFormField<String>(
-                                  value: c.selectedSpecies,
+                                  initialValue: c.selectedSpecies,
                                   items: c.speciesList
                                       .map((s) => DropdownMenuItem(
                                     value: s,
@@ -515,7 +515,7 @@ class _EditPetView extends StatelessWidget {
                                 ),
                                 const SizedBox(height: 12),
                                 DropdownButtonFormField<String>(
-                                  value: c.selectedGender,
+                                  initialValue: c.selectedGender,
                                   items: const ['Male', 'Female', 'Unknown']
                                       .map((g) => DropdownMenuItem(
                                     value: g,
@@ -658,8 +658,8 @@ class _EditPetView extends StatelessWidget {
     );
 
     try {
-      final raw = c.pet.imageUrl?.trim();
-      if (raw != null && raw.isNotEmpty) {
+      final raw = c.pet.imageUrl.trim();
+      if (raw.isNotEmpty) {
         try {
           if (raw.startsWith('http') || raw.startsWith('gs://')) {
             await FirebaseStorage.instance.refFromURL(raw).delete();

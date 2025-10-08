@@ -9,7 +9,7 @@ import 'custom_bottom_nav_bar.dart';
 class WalletPage extends StatefulWidget {
   final String userId;
 
-  const WalletPage({Key? key, required this.userId}) : super(key: key);
+  const WalletPage({super.key, required this.userId});
 
   @override
   State<WalletPage> createState() => _WalletPageState();
@@ -472,7 +472,7 @@ class _WalletPageState extends State<WalletPage> {
                         ],
                       ),
                     );
-                  }).toList(),
+                  }),
 
                   const SizedBox(height: 16),
 

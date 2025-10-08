@@ -4,7 +4,7 @@ import 'package:refq_app/views/pages/select_pet_for_adop.dart';
 class AddPetButton extends StatelessWidget {
   final String currentUserId;
 
-  AddPetButton({required this.currentUserId});
+  const AddPetButton({super.key, required this.currentUserId});
 
   @override
   Widget build(BuildContext context) {
