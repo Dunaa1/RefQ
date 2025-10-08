@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:intl/intl.dart';
+import 'package:refq_app/data/notifications_helper.dart';
 
 class BookingRequestDetailsPage extends StatefulWidget {
   final String bookingId;
@@ -16,6 +17,7 @@ class _BookingRequestDetailsPageState extends State<BookingRequestDetailsPage> {
   DocumentSnapshot? bookingDoc;
   Map<String, dynamic>? userData;
   bool isLoading = true;
+  bool isSubmitting = false;
 
   @override
   void initState() {
@@ -31,49 +33,113 @@ class _BookingRequestDetailsPageState extends State<BookingRequestDetailsPage> {
           .get();
 
       if (!doc.exists) {
-        if (mounted) setState(() => isLoading = false);
+        setState(() => isLoading = false);
         return;
       }
 
       final userId = doc['userId'];
-      final userSnapshot = await FirebaseFirestore.instance
-          .collection('users')
-          .doc(userId)
-          .get();
+      final userSnapshot =
+      await FirebaseFirestore.instance.collection('users').doc(userId).get();
 
-      if (mounted) {
-        setState(() {
-          bookingDoc = doc;
-          userData = userSnapshot.data();
-          isLoading = false;
-        });
-      }
+      setState(() {
+        bookingDoc = doc;
+        userData = userSnapshot.data();
+        isLoading = false;
+      });
     } catch (e) {
       print('Error loading booking: $e');
-      if (mounted) setState(() => isLoading = false);
+      setState(() => isLoading = false);
     }
   }
 
   Future<void> _updateStatus(String status) async {
+    if (isSubmitting) return;
+    setState(() => isSubmitting = true);
+
     try {
-      await FirebaseFirestore.instance
+      final bookingRef = FirebaseFirestore.instance
           .collection('Boarding_Service')
-          .doc(widget.bookingId)
-          .update({'request_status': status});
+          .doc(widget.bookingId);
+
+      // ✅ تحديث حالة الطلب في قاعدة البيانات
+      await bookingRef.update({'request_status': status});
+
+      // ✅ جلب بيانات الطلب بعد التحديث
+      final bookingSnapshot = await bookingRef.get();
+      final bookingData = bookingSnapshot.data() as Map<String, dynamic>?;
+      final userId = bookingData?['userId'];
+      final sitterName = bookingData?['petSitterName'] ?? 'Your sitter';
+
+      if (userId == null) {
+        print('⚠️ userId is null, cannot send notification');
+        return;
+      }
+
+      // ✅ إنشاء إشعار داخلي جديد لكل عملية قبول أو رفض
+      await FirebaseFirestore.instance.collection('notifications').add({
+        'receiverId': userId,
+        'title': status == 'accepted'
+            ? 'Request Accepted'
+            : 'Request Rejected',
+        'body': status == 'accepted'
+            ? '$sitterName has accepted your boarding request.'
+            : '$sitterName has rejected your boarding request.',
+        'relatedBookingId': widget.bookingId,
+        'type': 'boarding_status_update', // 👈 نوع الإشعار للتمييز
+        'isRead': false,
+        'timestamp': FieldValue.serverTimestamp(),
+      });
+
+      print('✅ Notification added successfully for booking: ${widget.bookingId}');
+
+      // ✅ إرسال إشعار خارجي عبر FCM
+      final userDoc = await FirebaseFirestore.instance
+          .collection('users')
+          .doc(userId)
+          .get();
+
+      final userToken = userDoc.data()?['fcmToken'];
+      if (userToken != null) {
+        await sendPushNotification(
+          userToken,
+          title: status == 'accepted'
+              ? 'Request Accepted'
+              : 'Request Rejected',
+          body: status == 'accepted'
+              ? '$sitterName has accepted your boarding request.'
+              : '$sitterName has rejected your boarding request.',
+          bookingId: widget.bookingId,
+        );
+        print('📩 Push notification sent!');
+      } else {
+        print('⚠️ No FCM token found for user $userId');
+      }
 
       await _loadBooking();
 
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Request $status successfully')),
+          SnackBar(
+            content: Text(
+              status == 'accepted'
+                  ? 'Request accepted successfully!'
+                  : 'Request rejected successfully!',
+            ),
+            backgroundColor:
+            status == 'accepted' ? Colors.green : Colors.red,
+          ),
         );
       }
-    } catch (e) {
+    } catch (e, s) {
+      print('❌ Error updating status: $e');
+      print(s);
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(content: Text('Failed to update: $e')),
         );
       }
+    } finally {
+      setState(() => isSubmitting = false);
     }
   }
 
@@ -106,9 +172,9 @@ class _BookingRequestDetailsPageState extends State<BookingRequestDetailsPage> {
             decoration: const BoxDecoration(
               gradient: LinearGradient(
                 colors: [
-                  Color(0xFF64ADEF), // bright sky blue
-                  Color(0xFFC2EBFF), // very light blue
-                  Color(0xFF64ADEF), // bright sky blue
+                  Color(0xFF64ADEF),
+                  Color(0xFFC2EBFF),
+                  Color(0xFF64ADEF),
                 ],
                 begin: Alignment.topLeft,
                 end: Alignment.bottomRight,
@@ -142,9 +208,7 @@ class _BookingRequestDetailsPageState extends State<BookingRequestDetailsPage> {
               ),
             ),
           ),
-
           const SizedBox(height: 50),
-
           Expanded(
             child: SingleChildScrollView(
               child: Center(
@@ -161,7 +225,6 @@ class _BookingRequestDetailsPageState extends State<BookingRequestDetailsPage> {
                       padding: const EdgeInsets.symmetric(
                           horizontal: 20, vertical: 25),
                       child: Column(
-                        mainAxisSize: MainAxisSize.min,
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Row(
@@ -180,7 +243,6 @@ class _BookingRequestDetailsPageState extends State<BookingRequestDetailsPage> {
                             ],
                           ),
                           const SizedBox(height: 20),
-
                           Row(
                             children: [
                               const Icon(Icons.date_range,
@@ -197,8 +259,6 @@ class _BookingRequestDetailsPageState extends State<BookingRequestDetailsPage> {
                             ],
                           ),
                           const SizedBox(height: 16),
-
-
                           Row(
                             children: [
                               const Icon(Icons.attach_money,
@@ -215,8 +275,6 @@ class _BookingRequestDetailsPageState extends State<BookingRequestDetailsPage> {
                             ],
                           ),
                           const SizedBox(height: 20),
-
-
                           const Text(
                             'Pets:',
                             style: TextStyle(
@@ -243,9 +301,7 @@ class _BookingRequestDetailsPageState extends State<BookingRequestDetailsPage> {
                           )
                               .toList(),
                           const SizedBox(height: 20),
-
-
-                          if (status == 'pending') ...[
+                          if (status == 'pending')
                             Row(
                               children: [
                                 Expanded(
@@ -295,8 +351,8 @@ class _BookingRequestDetailsPageState extends State<BookingRequestDetailsPage> {
                                   ),
                                 ),
                               ],
-                            ),
-                          ] else ...[
+                            )
+                          else
                             Container(
                               width: double.infinity,
                               padding: const EdgeInsets.all(14),
@@ -317,7 +373,6 @@ class _BookingRequestDetailsPageState extends State<BookingRequestDetailsPage> {
                                 ),
                               ),
                             ),
-                          ],
                         ],
                       ),
                     ),

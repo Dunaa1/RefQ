@@ -88,7 +88,6 @@ class NotificationsPage extends StatelessWidget {
             ),
           ),
 
-
           Expanded(
             child: StreamBuilder<QuerySnapshot>(
               stream: notificationsStream,
@@ -118,7 +117,9 @@ class NotificationsPage extends StatelessWidget {
                     return Container(
                       margin: const EdgeInsets.only(bottom: 18),
                       decoration: BoxDecoration(
-                        color: Colors.white,
+                        color: (data['isRead'] == true)
+                            ? Colors.white
+                            : Colors.grey.shade300,
                         borderRadius: BorderRadius.circular(18),
                         boxShadow: [
                           BoxShadow(
@@ -162,40 +163,63 @@ class NotificationsPage extends StatelessWidget {
                               ),
                             ),
                             const SizedBox(height: 14),
-                            Align(
-                              alignment: Alignment.centerRight,
-                              child: SizedBox(
-                                height: 38,
-                                child: ElevatedButton(
-                                  style: ElevatedButton.styleFrom(
-                                    backgroundColor: const Color(0xFF0C1B4D),
-                                    foregroundColor: Colors.white,
-                                    shape: RoundedRectangleBorder(
-                                      borderRadius: BorderRadius.circular(12),
-                                    ),
-                                    padding: const EdgeInsets.symmetric(
-                                        horizontal: 20, vertical: 8),
-                                  ),
-                                  onPressed: () {
-                                    Navigator.push(
-                                      context,
-                                      MaterialPageRoute(
-                                        builder: (_) => BookingRequestDetailsPage(
-                                          bookingId: data['relatedBookingId'],
-                                        ),
+
+                            // ✅ عرض الزر فقط في إشعارات "New Boarding Request"
+                            if ((data['title'] ?? '')
+                                .contains('New Boarding Request')) ...[
+                              Align(
+                                alignment: Alignment.centerRight,
+                                child: SizedBox(
+                                  height: 38,
+                                  child: ElevatedButton(
+                                    style: ElevatedButton.styleFrom(
+                                      backgroundColor: const Color(0xFF0C1B4D),
+                                      foregroundColor: Colors.white,
+                                      shape: RoundedRectangleBorder(
+                                        borderRadius: BorderRadius.circular(12),
                                       ),
-                                    );
-                                  },
-                                  child: const Text(
-                                    'View Request',
-                                    style: TextStyle(
-                                      fontSize: 14,
-                                      fontWeight: FontWeight.w600,
+                                      padding: const EdgeInsets.symmetric(
+                                          horizontal: 20, vertical: 8),
+                                    ),
+                                    onPressed: () async {
+                                      try {
+                                        // 🔹 أولاً: تحديث حالة الإشعار إلى مقروء
+                                        await FirebaseFirestore.instance
+                                            .collection('notifications')
+                                            .doc(notifications[index].id)
+                                            .update({'isRead': true});
+
+                                        // 🔹 بعدها: الانتقال لصفحة تفاصيل الطلب
+                                        Navigator.push(
+                                          context,
+                                          MaterialPageRoute(
+                                            builder: (_) =>
+                                                BookingRequestDetailsPage(
+                                                  bookingId:
+                                                  data['relatedBookingId'],
+                                                ),
+                                          ),
+                                        );
+                                      } catch (e) {
+                                        ScaffoldMessenger.of(context)
+                                            .showSnackBar(
+                                          SnackBar(
+                                              content: Text(
+                                                  'Error updating notification: $e')),
+                                        );
+                                      }
+                                    },
+                                    child: const Text(
+                                      'View Request',
+                                      style: TextStyle(
+                                        fontSize: 14,
+                                        fontWeight: FontWeight.w600,
+                                      ),
                                     ),
                                   ),
                                 ),
                               ),
-                            ),
+                            ],
                           ],
                         ),
                       ),
