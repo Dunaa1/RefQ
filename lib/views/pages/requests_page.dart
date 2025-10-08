@@ -257,8 +257,6 @@ class _RequestsPageState extends State<RequestsPage> {
               colors: [
                 Color(0xFF0C1B4D),
                 Color(0xFF64ADEF),
-
-
               ],
               begin: Alignment.topLeft,
               end: Alignment.bottomRight,
