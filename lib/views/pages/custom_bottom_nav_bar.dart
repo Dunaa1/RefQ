@@ -3,8 +3,9 @@ import 'package:refq_app/views/pages/user_profile_view.dart';
 import 'package:refq_app/views/pages/services_page.dart';
 import 'package:refq_app/views/pages/location_page.dart';
 import 'package:refq_app/views/pages/wallet_page_bookings.dart';
+import 'package:refq_app/views/pages/requests_page.dart';
 
-enum NavBarPage { none, services, location, wallet, profile }
+enum NavBarPage { none, services, location, requests, wallet, profile }
 
 class CustomBottomNavBar extends StatelessWidget {
   final String? currentUserId;
@@ -23,7 +24,7 @@ class CustomBottomNavBar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return SafeArea(
-      bottom: true, // Prevents overlap with OS navigation bar
+      bottom: true,
       child: Container(
         padding: const EdgeInsets.symmetric(vertical: 10),
         decoration: const BoxDecoration(
@@ -44,7 +45,7 @@ class CustomBottomNavBar extends StatelessWidget {
             BoxShadow(
               color: Colors.black26,
               blurRadius: 8,
-              offset: Offset(0, -2), // soft shadow above navbar
+              offset: Offset(0, -2),
             ),
           ],
         ),
@@ -72,7 +73,28 @@ class CustomBottomNavBar extends StatelessWidget {
               ),
             ),
 
-            // Location Page
+            // Requests Page
+            IconButton(
+              onPressed: () {
+                if (currentUserId != null &&
+                    currentPage != NavBarPage.requests) {
+                  Navigator.pushReplacement(
+                    context,
+                    MaterialPageRoute(
+                      builder: (context) =>
+                          RequestsPage(currentUserId: currentUserId!),
+                    ),
+                  );
+                }
+              },
+              icon: Icon(
+                Icons.assignment,
+                color: _iconColor(NavBarPage.requests),
+                size: 38,
+              ),
+            ),
+
+            // Location Page (CENTER)
             IconButton(
               onPressed: () {
                 if (currentUserId != null &&

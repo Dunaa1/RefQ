@@ -19,8 +19,8 @@ class PetSitterCard extends StatelessWidget {
       child: Material(
         color: Colors.white,
         borderRadius: BorderRadius.circular(16),
-        elevation: 2,
-        shadowColor: Colors.black.withOpacity(0.1),
+        elevation: 3,
+        shadowColor: const Color(0xFF429FF2).withOpacity(0.15),
         child: InkWell(
           onTap: onTap,
           borderRadius: BorderRadius.circular(16),
@@ -28,15 +28,29 @@ class PetSitterCard extends StatelessWidget {
             padding: const EdgeInsets.all(16),
             child: Row(
               children: [
-                // Profile Image
+                // Profile Image with circular gradient border
                 Container(
-                  width: 80,
-                  height: 80,
+                  width: 84,
+                  height: 84,
+                  padding: const EdgeInsets.all(2),
                   decoration: BoxDecoration(
-                    borderRadius: BorderRadius.circular(12),
-                    image: DecorationImage(
-                      image: NetworkImage(sitter.imageUrl),
-                      fit: BoxFit.cover,
+                    shape: BoxShape.circle,
+                    gradient: const LinearGradient(
+                      colors: [
+                        Color(0xFF64ADEF),
+                        Color(0xFFC2EBFF),
+                      ],
+                      begin: Alignment.topLeft,
+                      end: Alignment.bottomRight,
+                    ),
+                  ),
+                  child: Container(
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      image: DecorationImage(
+                        image: NetworkImage(sitter.imageUrl),
+                        fit: BoxFit.cover,
+                      ),
                     ),
                   ),
                 ),
@@ -56,29 +70,39 @@ class PetSitterCard extends StatelessWidget {
                               style: const TextStyle(
                                 fontSize: 18,
                                 fontWeight: FontWeight.bold,
-                                color: Colors.black87,
+                                color: Color(0xFF0C1B4D),
                               ),
                             ),
                           ),
                           if (sitter.totalRatings > 0) ...[
                             const SizedBox(width: 8),
-                            Row(
-                              children: [
-                                const Icon(
-                                  Icons.star,
-                                  size: 16,
-                                  color: Colors.amber,
-                                ),
-                                const SizedBox(width: 4),
-                                Text(
-                                  sitter.averageRating.toStringAsFixed(1),
-                                  style: const TextStyle(
-                                    fontSize: 14,
-                                    fontWeight: FontWeight.w600,
-                                    color: Colors.black87,
+                            Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 8,
+                                vertical: 4,
+                              ),
+                              decoration: BoxDecoration(
+                                color: const Color(0xFF429FF2).withOpacity(0.1),
+                                borderRadius: BorderRadius.circular(8),
+                              ),
+                              child: Row(
+                                children: [
+                                  const Icon(
+                                    Icons.star,
+                                    size: 16,
+                                    color: Colors.amber,
                                   ),
-                                ),
-                              ],
+                                  const SizedBox(width: 4),
+                                  Text(
+                                    sitter.averageRating.toStringAsFixed(1),
+                                    style: const TextStyle(
+                                      fontSize: 14,
+                                      fontWeight: FontWeight.w600,
+                                      color: Color(0xFF0C1B4D),
+                                    ),
+                                  ),
+                                ],
+                              ),
                             ),
                           ],
                         ],
@@ -91,15 +115,15 @@ class PetSitterCard extends StatelessWidget {
                           Icon(
                             Icons.location_on,
                             size: 16,
-                            color: Colors.grey[600],
+                            color: const Color(0xFF429FF2),
                           ),
                           const SizedBox(width: 4),
                           Expanded(
                             child: Text(
                               sitter.location,
-                              style: TextStyle(
+                              style: const TextStyle(
                                 fontSize: 14,
-                                color: Colors.grey[600],
+                                color: Colors.black54,
                               ),
                               overflow: TextOverflow.ellipsis,
                             ),
@@ -116,9 +140,15 @@ class PetSitterCard extends StatelessWidget {
                         ),
                         decoration: BoxDecoration(
                           color: sitter.isAvailable
-                              ? Colors.green[50]
+                              ? const Color(0xFF429FF2).withOpacity(0.15)
                               : Colors.red[50],
                           borderRadius: BorderRadius.circular(12),
+                          border: Border.all(
+                            color: sitter.isAvailable
+                                ? const Color(0xFF429FF2).withOpacity(0.3)
+                                : Colors.red[200]!,
+                            width: 1,
+                          ),
                         ),
                         child: Text(
                           sitter.isAvailable ? 'Available' : 'Unavailable',
@@ -126,7 +156,7 @@ class PetSitterCard extends StatelessWidget {
                             fontSize: 12,
                             fontWeight: FontWeight.w600,
                             color: sitter.isAvailable
-                                ? Colors.green[700]
+                                ? const Color(0xFF429FF2)
                                 : Colors.red[700],
                           ),
                         ),
@@ -138,7 +168,7 @@ class PetSitterCard extends StatelessWidget {
                 // Arrow Icon
                 Icon(
                   Icons.chevron_right,
-                  color: Colors.grey[400],
+                  color: const Color(0xFF429FF2).withOpacity(0.5),
                 ),
               ],
             ),
