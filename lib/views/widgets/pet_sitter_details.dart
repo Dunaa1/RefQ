@@ -18,24 +18,93 @@ class PetSitterDetailPage extends StatelessWidget {
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: Colors.grey[50],
-      appBar: AppBar(
-        title: Text(sitter.name),
-        backgroundColor: ThemeColors.white,
-        foregroundColor: Colors.black87,
-        elevation: 0,
+      appBar: PreferredSize(
+        preferredSize: Size.fromHeight(MediaQuery.of(context).padding.top + 80),
+        child: Container(
+          height: MediaQuery.of(context).padding.top + 80,
+          decoration: const BoxDecoration(
+            gradient: LinearGradient(
+              colors: [
+                Color(0xFF64ADEF),
+                Color(0xFFC2EBFF),
+                Color(0xFF64ADEF),
+              ],
+              begin: Alignment.topLeft,
+              end: Alignment.bottomRight,
+            ),
+            borderRadius: BorderRadius.only(
+              bottomLeft: Radius.circular(25),
+              bottomRight: Radius.circular(25),
+            ),
+          ),
+          child: SafeArea(
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 16),
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  // Left side - Back arrow
+                  IconButton(
+                    onPressed: () {
+                      Navigator.pop(context);
+                    },
+                    icon: const Icon(
+                      Icons.arrow_back,
+                      color: Color(0xFF0C1B4D),
+                      size: 28,
+                    ),
+                  ),
+                  // Center - Title
+                  Expanded(
+                    child: Text(
+                      sitter.name,
+                      textAlign: TextAlign.center,
+                      style: const TextStyle(
+                        fontSize: 24,
+                        fontWeight: FontWeight.bold,
+                        color: Color(0xFF0C1B4D),
+                      ),
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ),
+                  // Right side - Spacer for symmetry
+                  const SizedBox(width: 48),
+                ],
+              ),
+            ),
+          ),
+        ),
       ),
       body: SingleChildScrollView(
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            // Profile Image
-            Container(
-              width: double.infinity,
-              height: 300,
-              decoration: BoxDecoration(
-                image: DecorationImage(
-                  image: NetworkImage(sitter.imageUrl),
-                  fit: BoxFit.cover,
+            // Profile Image - Circular
+            Center(
+              child: Container(
+                margin: const EdgeInsets.symmetric(vertical: 24),
+                width: 150,
+                height: 150,
+                padding: const EdgeInsets.all(3),
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  gradient: const LinearGradient(
+                    colors: [
+                      Color(0xFF64ADEF),
+                      Color(0xFFC2EBFF),
+                    ],
+                    begin: Alignment.topLeft,
+                    end: Alignment.bottomRight,
+                  ),
+                ),
+                child: Container(
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    image: DecorationImage(
+                      image: NetworkImage(sitter.imageUrl),
+                      fit: BoxFit.cover,
+                    ),
+                  ),
                 ),
               ),
             ),
@@ -46,98 +115,116 @@ class PetSitterDetailPage extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   // Name and Rating Section
-                  Text(
-                    sitter.name,
-                    style: const TextStyle(
-                      fontSize: 28,
-                      fontWeight: FontWeight.bold,
+                  Center(
+                    child: Text(
+                      sitter.name,
+                      style: const TextStyle(
+                        fontSize: 28,
+                        fontWeight: FontWeight.bold,
+                        color: Color(0xFF0C1B4D),
+                      ),
                     ),
                   ),
                   const SizedBox(height: 12),
 
-                  Row(
-                    children: [
-                      Icon(Icons.location_on, size: 22, color: Colors.grey[700]),
-                      const SizedBox(width: 6),
-                      Expanded(
-                        child: Text(
-                          sitter.location,
-                          style: TextStyle(
-                            fontSize: 16,
-                            color: Colors.grey[700],
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                  
-                  // Rating Display
-                  if (sitter.totalRatings > 0) ...[
-                    const SizedBox(height: 12),
-                    Row(
+                  // Location
+                  Center(
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
                       children: [
-                        Row(
-                          children: List.generate(5, (index) {
-                            return Icon(
-                              index < sitter.averageRating.round()
-                                  ? Icons.star
-                                  : Icons.star_border,
-                              size: 20,
-                              color: Colors.amber,
-                            );
-                          }),
+                        const Icon(
+                          Icons.location_on,
+                          size: 20,
+                          color: Color(0xFF429FF2),
                         ),
-                        const SizedBox(width: 8),
+                        const SizedBox(width: 6),
                         Text(
-                          '${sitter.averageRating.toStringAsFixed(1)} (${sitter.totalRatings} ${sitter.totalRatings == 1 ? 'review' : 'reviews'})',
-                          style: TextStyle(
+                          sitter.location,
+                          style: const TextStyle(
                             fontSize: 16,
-                            color: Colors.grey[700],
-                            fontWeight: FontWeight.w600,
+                            color: Colors.black54,
                           ),
                         ),
                       ],
                     ),
+                  ),
+
+                  // Rating Display
+                  if (sitter.totalRatings > 0) ...[
+                    const SizedBox(height: 12),
+                    Center(
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 16,
+                          vertical: 8,
+                        ),
+                        decoration: BoxDecoration(
+                          color: const Color(0xFF429FF2).withOpacity(0.1),
+                          borderRadius: BorderRadius.circular(20),
+                        ),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Row(
+                              children: List.generate(5, (index) {
+                                return Icon(
+                                  index < sitter.averageRating.round()
+                                      ? Icons.star
+                                      : Icons.star_border,
+                                  size: 18,
+                                  color: Colors.amber,
+                                );
+                              }),
+                            ),
+                            const SizedBox(width: 8),
+                            Text(
+                              '${sitter.averageRating.toStringAsFixed(1)} (${sitter.totalRatings} ${sitter.totalRatings == 1 ? 'review' : 'reviews'})',
+                              style: const TextStyle(
+                                fontSize: 14,
+                                color: Color(0xFF0C1B4D),
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
                   ],
-                  const SizedBox(height: 20),
+                  const SizedBox(height: 24),
 
                   // Availability Status
                   Container(
                     width: double.infinity,
                     padding: const EdgeInsets.all(16),
                     decoration: BoxDecoration(
-                      gradient: LinearGradient(
-                        colors: sitter.isAvailable
-                            ? [Colors.green[400]!, Colors.green[600]!]
-                            : [Colors.red[400]!, Colors.red[600]!],
-                        begin: Alignment.topLeft,
-                        end: Alignment.bottomRight,
-                      ),
+                      color: sitter.isAvailable
+                          ? const Color(0xFF429FF2).withOpacity(0.15)
+                          : Colors.red[50],
                       borderRadius: BorderRadius.circular(16),
-                      boxShadow: [
-                        BoxShadow(
-                          color: (sitter.isAvailable
-                              ? Colors.green[300]!
-                              : Colors.red[300]!)
-                              .withOpacity(0.3),
-                          blurRadius: 8,
-                          offset: const Offset(0, 4),
-                        ),
-                      ],
+                      border: Border.all(
+                        color: sitter.isAvailable
+                            ? const Color(0xFF429FF2).withOpacity(0.3)
+                            : Colors.red[200]!,
+                        width: 1.5,
+                      ),
                     ),
                     child: Row(
                       children: [
                         Container(
                           padding: const EdgeInsets.all(8),
                           decoration: BoxDecoration(
-                            color: Colors.white.withOpacity(0.3),
+                            color: sitter.isAvailable
+                                ? const Color(0xFF429FF2).withOpacity(0.2)
+                                : Colors.red[100],
                             borderRadius: BorderRadius.circular(10),
                           ),
                           child: Icon(
                             sitter.isAvailable
-                                ? Icons.check_circle_outline
-                                : Icons.cancel_outlined,
-                            color: Colors.white,
+                                ? Icons.check_circle
+                                : Icons.cancel,
+                            color: sitter.isAvailable
+                                ? const Color(0xFF429FF2)
+                                : Colors.red[700],
                             size: 28,
                           ),
                         ),
@@ -147,10 +234,12 @@ class PetSitterDetailPage extends StatelessWidget {
                             sitter.isAvailable
                                 ? 'Available for Boarding'
                                 : 'Currently Unavailable',
-                            style: const TextStyle(
-                              fontSize: 17,
+                            style: TextStyle(
+                              fontSize: 16,
                               fontWeight: FontWeight.bold,
-                              color: Colors.white,
+                              color: sitter.isAvailable
+                                  ? const Color(0xFF429FF2)
+                                  : Colors.red[700],
                             ),
                           ),
                         ),
@@ -165,6 +254,7 @@ class PetSitterDetailPage extends StatelessWidget {
                     style: TextStyle(
                       fontSize: 22,
                       fontWeight: FontWeight.bold,
+                      color: Color(0xFF0C1B4D),
                     ),
                   ),
                   const SizedBox(height: 4),
@@ -208,17 +298,10 @@ class PetSitterDetailPage extends StatelessWidget {
                       final pricing = sitter.speciesPricing[index];
                       return Container(
                         decoration: BoxDecoration(
-                          gradient: LinearGradient(
-                            colors: [
-                              Colors.blue[50]!,
-                              Colors.blue[100]!,
-                            ],
-                            begin: Alignment.topLeft,
-                            end: Alignment.bottomRight,
-                          ),
+                          color: const Color(0xFFC2EBFF).withOpacity(0.3),
                           borderRadius: BorderRadius.circular(16),
                           border: Border.all(
-                            color: Colors.blue[200]!,
+                            color: const Color(0xFF429FF2).withOpacity(0.3),
                             width: 1,
                           ),
                         ),
@@ -241,7 +324,7 @@ class PetSitterDetailPage extends StatelessWidget {
                                       style: const TextStyle(
                                         fontSize: 16,
                                         fontWeight: FontWeight.bold,
-                                        color: Colors.black87,
+                                        color: Color(0xFF0C1B4D),
                                       ),
                                       overflow: TextOverflow.ellipsis,
                                     ),
@@ -249,26 +332,36 @@ class PetSitterDetailPage extends StatelessWidget {
                                 ],
                               ),
                               const Spacer(),
-                              Row(
-                                crossAxisAlignment:
-                                CrossAxisAlignment.end,
-                                children: [
-                                  Text(
-                                    'SAR ${pricing.pricePerDay.toStringAsFixed(0)}',
-                                    style: TextStyle(
-                                      fontSize: 20,
-                                      fontWeight: FontWeight.bold,
-                                      color: Colors.blue[800],
+                              Container(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 10,
+                                  vertical: 4,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: const Color(0xFF0C1B4D).withOpacity(0.1),
+                                  borderRadius: BorderRadius.circular(8),
+                                ),
+                                child: Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  crossAxisAlignment: CrossAxisAlignment.end,
+                                  children: [
+                                    Text(
+                                      '${pricing.pricePerDay.toStringAsFixed(0)} SAR',
+                                      style: const TextStyle(
+                                        fontSize: 16,
+                                        fontWeight: FontWeight.bold,
+                                        color: Color(0xFF0C1B4D),
+                                      ),
                                     ),
-                                  ),
-                                  Text(
-                                    '/day',
-                                    style: TextStyle(
-                                      fontSize: 13,
-                                      color: Colors.grey[700],
+                                    const Text(
+                                      '/day',
+                                      style: TextStyle(
+                                        fontSize: 11,
+                                        color: Colors.black54,
+                                      ),
                                     ),
-                                  ),
-                                ],
+                                  ],
+                                ),
                               ),
                             ],
                           ),
@@ -289,7 +382,7 @@ class PetSitterDetailPage extends StatelessWidget {
           color: ThemeColors.white,
           boxShadow: [
             BoxShadow(
-              color: Colors.black.withOpacity(0.08),
+              color: const Color(0xFF429FF2).withOpacity(0.1),
               blurRadius: 10,
               offset: const Offset(0, -5),
             ),
@@ -311,7 +404,7 @@ class PetSitterDetailPage extends StatelessWidget {
             }
                 : null,
             style: ElevatedButton.styleFrom(
-              backgroundColor: Colors.blue[600],
+              backgroundColor: const Color(0xFF0C1B4D),
               disabledBackgroundColor: Colors.grey[300],
               padding: const EdgeInsets.symmetric(vertical: 16),
               shape: RoundedRectangleBorder(
