@@ -9,8 +9,7 @@
         <!-- صورة البداية -->
         <item name="android:windowBackground">@drawable/launch_background</item>
 
-        <!-- إيقاف الوضع الليلي الإجباري -->
-        <item name="android:forceDarkAllowed">false</item>
+
 
         <!-- منع التطبيق من العمل بكامل الشاشة -->
         <item name="android:windowFullscreen">false</item>
