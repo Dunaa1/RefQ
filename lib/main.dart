@@ -8,8 +8,6 @@ import 'package:firebase_core/firebase_core.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_messaging/firebase_messaging.dart';
-import 'package:overlay_support/overlay_support.dart';
-
 import 'package:refq_app/data/constants.dart';
 import 'package:refq_app/data/notifier.dart';
 import 'package:refq_app/data/theme_colors.dart';
@@ -18,16 +16,10 @@ import 'package:refq_app/views/pages/user_profile_view.dart';
 import 'package:refq_app/views/pages/welcome_page.dart';
 import 'package:refq_app/views/pages/login_page.dart';
 import 'firebase_options.dart';
-
-// ✅ لازم يكون خارج الـ class لتعامل مع background messages
-Future<void> _firebaseMessagingBackgroundHandler(RemoteMessage message) async {
-  await Firebase.initializeApp();
-  debugPrint("🔔 Background message received: ${message.notification?.title}");
-}
+import 'package:overlay_support/overlay_support.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
-
   try {
     await Firebase.initializeApp(
       options: DefaultFirebaseOptions.currentPlatform,
@@ -35,18 +27,12 @@ void main() async {
   } catch (e) {
     debugPrint("Firebase init failed or already initialized: $e");
   }
-
   await FirebaseMessaging.instance.requestPermission();
-
-  // ✅ إعداد استقبال الرسائل بالخلفية
-  FirebaseMessaging.onBackgroundMessage(_firebaseMessagingBackgroundHandler);
-
   runApp(const MyApp());
 }
 
 class MyApp extends StatefulWidget {
   const MyApp({super.key});
-
   @override
   State<MyApp> createState() => _MyAppState();
 }
@@ -57,39 +43,17 @@ class _MyAppState extends State<MyApp> {
     super.initState();
     initThemeMode();
     getFCMToken();
-    initFirebaseMessagingListeners();
-  }
-
-  /// ✅ إعداد المستمعين للإشعارات داخل التطبيق
-  void initFirebaseMessagingListeners() {
-    FirebaseMessaging.onMessage.listen((RemoteMessage message) {
-      debugPrint("📩 Foreground message received: ${message.notification?.title}");
-
-      // 🔹 عرض بانر داخل التطبيق
-      showSimpleNotification(
-        Text(message.notification?.title ?? "New Notification",
-            style: const TextStyle(fontWeight: FontWeight.bold, color: Colors.white)),
-        subtitle: Text(message.notification?.body ?? "",
-            style: const TextStyle(color: Colors.white70)),
-        background: Colors.blueAccent,
-        duration: const Duration(seconds: 4),
-      );
-    });
-
-    FirebaseMessaging.onMessageOpenedApp.listen((RemoteMessage message) {
-      debugPrint("🔗 Notification clicked: ${message.data}");
-      // هنا تقدر توديه مثلاً لصفحة معينة لو فيها bookingId
-    });
   }
 
   void getFCMToken() async {
     final user = FirebaseAuth.instance.currentUser;
     if (user == null) return;
-
     try {
+      // Get the FCM token for this device
       String? token = await FirebaseMessaging.instance.getToken();
       debugPrint('🔹 FCM Token: $token');
 
+      // Save it to Firestore under this user's document
       if (token != null) {
         await FirebaseFirestore.instance
             .collection('users')
@@ -109,15 +73,14 @@ class _MyAppState extends State<MyApp> {
 
   @override
   Widget build(BuildContext context) {
-    return OverlaySupport.global( // ✅ عشان تظهر البانرات داخل التطبيق
-      child: ValueListenableBuilder(
-        valueListenable: isDarkModeNotifier,
-        builder: (context, value, child) {
-          return MultiProvider(
-            providers: [
-              ChangeNotifierProvider(create: (_) => UserProfileController()),
-            ],
-            child: MaterialApp(
+    return ValueListenableBuilder(
+      valueListenable: isDarkModeNotifier,
+      builder: (context, value, child) {
+        return MultiProvider(
+          providers: [
+            ChangeNotifierProvider(create: (_) => UserProfileController()),
+          ],
+          child: MaterialApp(
               debugShowCheckedModeBanner: false,
               theme: ThemeData(
                 colorScheme: ColorScheme.fromSeed(
@@ -125,37 +88,41 @@ class _MyAppState extends State<MyApp> {
                   brightness: value ? Brightness.dark : Brightness.light,
                 ),
               ),
+              // 🔹 Decide landing page
               home: _buildLandingPage(),
               routes: {
                 '/menu': (context) {
-                  final uid = ModalRoute.of(context)!.settings.arguments as String;
+                  final uid =
+                  ModalRoute.of(context)!.settings.arguments as String;
                   return ServicesPage(currentUserId: uid);
                 },
                 '/location': (context) {
-                  final uid = ModalRoute.of(context)!.settings.arguments as String;
+                  final uid =
+                  ModalRoute.of(context)!.settings.arguments as String;
                   return LocationPage(userId: uid);
                 },
                 '/wallet': (context) {
-                  final uid = ModalRoute.of(context)!.settings.arguments as String;
+                  final uid =
+                  ModalRoute.of(context)!.settings.arguments as String;
                   return WalletPage(userId: uid);
                 },
                 '/profile': (context) {
-                  final uid = ModalRoute.of(context)!.settings.arguments as String;
+                  final uid =
+                  ModalRoute.of(context)!.settings.arguments as String;
                   return ProfilePage(currentUserId: uid);
                 },
                 '/login': (context) => const LoginPage(),
-              },
-            ),
-          );
-        },
-      ),
+              }),
+        );
+      },
     );
   }
 
+  /// 🔹 Show Profile if logged in, else WelcomePage
   Widget _buildLandingPage() {
     final user = FirebaseAuth.instance.currentUser;
     if (user != null) {
-      return ProfilePage(currentUserId: user.uid);
+      return ProfilePage(currentUserId: user.uid); // ✅ pass UID correctly
     } else {
       return const WelcomePage();
     }

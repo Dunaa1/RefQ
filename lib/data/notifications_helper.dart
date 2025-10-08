@@ -9,17 +9,17 @@ Future<void> sendPushNotification(
       required String bookingId,
     }) async {
   try {
-    // ✅ 1. اقرأ ملف المفاتيح من الـ assets بشكل صحيح
+    // ✅ 1. قراءة ملف مفاتيح الخدمة
     final jsonString = await rootBundle.loadString('assets/keys/service_account.json');
     final credentials = ServiceAccountCredentials.fromJson(jsonDecode(jsonString));
 
-    // ✅ 2. النطاق الخاص بـ FCM API
+    // ✅ 2. النطاق الخاص بـ FCM
     const scopes = ['https://www.googleapis.com/auth/firebase.messaging'];
 
-    // ✅ 3. الحصول على client مصدق
+    // ✅ 3. إنشاء عميل مصدق
     final client = await clientViaServiceAccount(credentials, scopes);
 
-    // ✅ 4. إرسال الإشعار عبر FCM v1 API
+    // ✅ 4. إرسال الإشعار
     final response = await client.post(
       Uri.parse('https://fcm.googleapis.com/v1/projects/refq-e43ce/messages:send'),
       headers: {'Content-Type': 'application/json'},
@@ -29,15 +29,14 @@ Future<void> sendPushNotification(
           'notification': {
             'title': title,
             'body': body,
-            'icon': 'ic_notification', // ✅ يحدد الأيقونة من مجلد drawable
+            'icon': 'ic_notification', // 👈 شعار التطبيق
           },
           'android': {
             'notification': {
-              'icon': 'ic_notification', // ✅ نفس الأيقونة
-              'color': '#64ADEF',        // (اختياري) يضيف لون للجانب الأيسر من الإشعار
+              'icon': 'ic_notification', // 👈 شعار الإشعار
+              'color': '#64ADEF',        // 👈 لون جانبي جميل
             },
           },
-
           'data': {
             'bookingId': bookingId,
             'click_action': 'FLUTTER_NOTIFICATION_CLICK',
