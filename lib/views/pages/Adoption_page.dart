@@ -32,7 +32,7 @@ class _AdoptionPageState extends State<AdoptionPage> {
       .limit(100)
       .snapshots()
       .map((snap) => snap.docs
-      .map((d) => Pet.fromMap(d.id, d.data() as Map<String, dynamic>))
+      .map((d) => Pet.fromMap(d.id, d.data()))
       .toList());
 
   bool get _isFiltering => _species != null;

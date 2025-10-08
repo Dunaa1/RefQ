@@ -7,7 +7,7 @@ import 'package:refq_app/views/pages/notification_center.dart';
 class CustomTopBar extends StatelessWidget {
   final String title;
 
-  const CustomTopBar({Key? key, required this.title}) : super(key: key);
+  const CustomTopBar({super.key, required this.title});
 
   @override
   Widget build(BuildContext context) {

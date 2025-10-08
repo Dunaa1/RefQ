@@ -3,7 +3,6 @@ import 'package:refq_app/views/pages/login_page.dart';
 import 'package:refq_app/views/pages/register_page.dart';
 import 'package:animated_text_kit/animated_text_kit.dart';
 
-import '../../data/theme_colors.dart';
 
 class WelcomePage extends StatefulWidget {
   const WelcomePage({super.key});

@@ -8,13 +8,13 @@ class ServiceCard extends StatefulWidget {
   final VoidCallback? onTap;
 
   const ServiceCard({
-    Key? key,
+    super.key,
     required this.title,
     required this.imageAsset,
     this.textColor = const Color(0xFF0C1B4D),
     this.pawColor = const Color(0xFF64ADEF),
     this.onTap,
-  }) : super(key: key);
+  });
 
   @override
   State<ServiceCard> createState() => _ServiceCardState();

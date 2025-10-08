@@ -18,8 +18,8 @@ class PetCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final url = pet.imageUrl?.trim();
-    final hasImage = (url != null && url.isNotEmpty);
+    final url = pet.imageUrl.trim();
+    final hasImage = (url.isNotEmpty);
 
     return InkWell(
       borderRadius: BorderRadius.circular(18),
@@ -48,7 +48,7 @@ class PetCard extends StatelessWidget {
                 borderRadius: const BorderRadius.vertical(top: Radius.circular(18)),
                 child: hasImage
                     ? Image.network(
-                  url!,
+                  url,
                   fit: BoxFit.cover,
                   filterQuality: FilterQuality.high,
                   errorBuilder: (_, __, ___) => _placeholder(),

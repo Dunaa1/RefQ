@@ -108,7 +108,7 @@ class _FilterSheetState extends State<FilterSheet> {
               const SizedBox(height: 14),
 
               DropdownButtonFormField<String>(
-                value: _tempSpecies ?? 'All',
+                initialValue: _tempSpecies ?? 'All',
                 items: options.map((s) {
                   final isAll = s == 'All';
                   final value = isAll ? 'All' : s;

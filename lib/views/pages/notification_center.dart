@@ -1,35 +1,56 @@
 import 'package:flutter/material.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
+import 'package:intl/intl.dart';
 import 'package:refq_app/views/pages/booking_request_details.dart';
 
-class NotificationsPage extends StatelessWidget {
+class NotificationsPage extends StatefulWidget {
   const NotificationsPage({super.key});
 
-  Future<void> _updateRequestStatus(
-      BuildContext context, String bookingId, String newStatus) async {
+  @override
+  State<NotificationsPage> createState() => _NotificationsPageState();
+}
+
+class _NotificationsPageState extends State<NotificationsPage> {
+  String? userId;
+
+  @override
+  void initState() {
+    super.initState();
+    userId = FirebaseAuth.instance.currentUser?.uid;
+  }
+
+  /// ✅ Mark accepted/rejected notifications as read when leaving the page
+  Future<void> _markAcceptedRejectedAsRead() async {
+    if (userId == null) return;
     try {
-      final docRef =
-      FirebaseFirestore.instance.collection('Boarding_Service').doc(bookingId);
+      final snapshot = await FirebaseFirestore.instance
+          .collection('notifications')
+          .where('receiverId', isEqualTo: userId)
+          .where('isRead', isEqualTo: false)
+          .get();
 
-      await docRef.update({'request_status': newStatus});
-
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Request $newStatus successfully')),
-      );
+      for (var doc in snapshot.docs) {
+        final title = (doc.data()['title'] ?? '').toString();
+        if (title.contains('Request Accepted') ||
+            title.contains('Request Rejected')) {
+          await doc.reference.update({'isRead': true});
+        }
+      }
     } catch (e) {
-      print('Error updating request status: $e');
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Failed to update status: $e')),
-      );
+      debugPrint('Error marking accepted/rejected notifications as read: $e');
     }
   }
 
   @override
-  Widget build(BuildContext context) {
-    final user = FirebaseAuth.instance.currentUser;
-    final userId = user?.uid;
+  void dispose() {
+    // When user exits the notifications page
+    _markAcceptedRejectedAsRead();
+    super.dispose();
+  }
 
+  @override
+  Widget build(BuildContext context) {
     if (userId == null) {
       return const Scaffold(
         body: Center(child: Text("Not logged in")),
@@ -80,7 +101,9 @@ class NotificationsPage extends StatelessWidget {
                     child: IconButton(
                       icon: const Icon(Icons.arrow_back,
                           color: Color(0xFF0C1B4D), size: 26),
-                      onPressed: () => Navigator.pop(context),
+                      onPressed: () {
+                        Navigator.pop(context);
+                      },
                     ),
                   ),
                 ],
@@ -88,7 +111,7 @@ class NotificationsPage extends StatelessWidget {
             ),
           ),
 
-
+          // 🔹 Notifications list
           Expanded(
             child: StreamBuilder<QuerySnapshot>(
               stream: notificationsStream,
@@ -105,7 +128,15 @@ class NotificationsPage extends StatelessWidget {
                   );
                 }
 
-                final notifications = snapshot.data!.docs;
+                // ✅ Sort notifications locally (by timestamp descending)
+                final notifications = snapshot.data!.docs.toList();
+                notifications.sort((a, b) {
+                  final tsA =
+                      (a['timestamp'] as Timestamp?)?.toDate() ?? DateTime(0);
+                  final tsB =
+                      (b['timestamp'] as Timestamp?)?.toDate() ?? DateTime(0);
+                  return tsB.compareTo(tsA); // newest first
+                });
 
                 return ListView.builder(
                   padding:
@@ -115,85 +146,155 @@ class NotificationsPage extends StatelessWidget {
                     final data =
                     notifications[index].data() as Map<String, dynamic>;
 
+                    final bool isRead = data['isRead'] == true;
+                    final Timestamp? ts = data['timestamp'] as Timestamp?;
+                    final DateTime? dateTime = ts?.toDate();
+                    final String timeText = dateTime != null
+                        ? DateFormat('MMM d, h:mm a').format(dateTime)
+                        : '';
+
                     return Container(
                       margin: const EdgeInsets.only(bottom: 18),
                       decoration: BoxDecoration(
-                        color: Colors.white,
+                        color: isRead
+                            ? Colors.white
+                            : Colors.grey.shade200, // unread background
                         borderRadius: BorderRadius.circular(18),
                         boxShadow: [
                           BoxShadow(
-                            color: Colors.blue.withOpacity(0.15),
+                            color: Colors.blue.withOpacity(0.12),
                             blurRadius: 8,
                             offset: const Offset(0, 2),
                           ),
                         ],
                         border: Border.all(
-                            color: Colors.blue.withOpacity(0.1), width: 1),
+                          color: Colors.blue.withOpacity(0.1),
+                          width: 1,
+                        ),
                       ),
                       child: Padding(
                         padding: const EdgeInsets.symmetric(
                             horizontal: 18, vertical: 14),
-                        child: Column(
+                        child: Row(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            Row(
-                              children: [
-                                const Icon(Icons.notifications_active,
-                                    color: Color(0xFF0C1B4D), size: 22),
-                                const SizedBox(width: 8),
-                                Expanded(
-                                  child: Text(
-                                    data['title'] ?? 'No Title',
+                            // ✅ Blue dot for unread
+                            if (!isRead)
+                              Container(
+                                width: 10,
+                                height: 10,
+                                margin:
+                                const EdgeInsets.only(top: 6, right: 10),
+                                decoration: const BoxDecoration(
+                                  color: Colors.blue,
+                                  shape: BoxShape.circle,
+                                ),
+                              )
+                            else
+                              const SizedBox(width: 20),
+
+                            // ✅ Notification content
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Row(
+                                    children: [
+                                      const Icon(Icons.notifications_active,
+                                          color: Color(0xFF0C1B4D), size: 22),
+                                      const SizedBox(width: 8),
+                                      Expanded(
+                                        child: Text(
+                                          data['title'] ?? 'No Title',
+                                          style: TextStyle(
+                                            fontWeight: isRead
+                                                ? FontWeight.normal
+                                                : FontWeight.bold,
+                                            fontSize: 16,
+                                            color: const Color(0xFF0C1B4D),
+                                          ),
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                  const SizedBox(height: 8),
+                                  Text(
+                                    data['body'] ?? '',
                                     style: const TextStyle(
-                                      fontWeight: FontWeight.bold,
-                                      fontSize: 16,
+                                      fontSize: 14,
                                       color: Color(0xFF0C1B4D),
                                     ),
                                   ),
-                                ),
-                              ],
-                            ),
-                            const SizedBox(height: 8),
-                            Text(
-                              data['body'] ?? '',
-                              style: const TextStyle(
-                                fontSize: 14,
-                                color: Color(0xFF0C1B4D),
-                              ),
-                            ),
-                            const SizedBox(height: 14),
-                            Align(
-                              alignment: Alignment.centerRight,
-                              child: SizedBox(
-                                height: 38,
-                                child: ElevatedButton(
-                                  style: ElevatedButton.styleFrom(
-                                    backgroundColor: const Color(0xFF0C1B4D),
-                                    foregroundColor: Colors.white,
-                                    shape: RoundedRectangleBorder(
-                                      borderRadius: BorderRadius.circular(12),
+                                  const SizedBox(height: 8),
+                                  // ✅ Timestamp in grey
+                                  if (timeText.isNotEmpty)
+                                    Text(
+                                      timeText,
+                                      style: TextStyle(
+                                        fontSize: 12,
+                                        color: Colors.grey.shade600,
+                                      ),
                                     ),
-                                    padding: const EdgeInsets.symmetric(
-                                        horizontal: 20, vertical: 8),
-                                  ),
-                                  onPressed: () {
-                                    Navigator.push(
-                                      context,
-                                      MaterialPageRoute(
-                                        builder: (_) => BookingRequestDetailsPage(
-                                          bookingId: data['relatedBookingId'],
+                                  const SizedBox(height: 10),
+
+                                  // ✅ Only show “View Request” for new boarding requests
+                                  if ((data['title'] ?? '')
+                                      .contains('New Boarding Request')) ...[
+                                    Align(
+                                      alignment: Alignment.centerRight,
+                                      child: SizedBox(
+                                        height: 38,
+                                        child: ElevatedButton(
+                                          style: ElevatedButton.styleFrom(
+                                            backgroundColor:
+                                            const Color(0xFF0C1B4D),
+                                            foregroundColor: Colors.white,
+                                            shape: RoundedRectangleBorder(
+                                              borderRadius:
+                                              BorderRadius.circular(12),
+                                            ),
+                                            padding: const EdgeInsets.symmetric(
+                                                horizontal: 20, vertical: 8),
+                                          ),
+                                          onPressed: () async {
+                                            try {
+                                              await FirebaseFirestore.instance
+                                                  .collection('notifications')
+                                                  .doc(notifications[index].id)
+                                                  .update({'isRead': true});
+
+                                              Navigator.push(
+                                                context,
+                                                MaterialPageRoute(
+                                                  builder: (_) =>
+                                                      BookingRequestDetailsPage(
+                                                        bookingId:
+                                                        data['relatedBookingId'],
+                                                      ),
+                                                ),
+                                              );
+                                            } catch (e) {
+                                              ScaffoldMessenger.of(context)
+                                                  .showSnackBar(
+                                                SnackBar(
+                                                  content: Text(
+                                                      'Error updating notification: $e'),
+                                                ),
+                                              );
+                                            }
+                                          },
+                                          child: const Text(
+                                            'View Request',
+                                            style: TextStyle(
+                                              fontSize: 14,
+                                              fontWeight: FontWeight.w600,
+                                            ),
+                                          ),
                                         ),
                                       ),
-                                    );
-                                  },
-                                  child: const Text(
-                                    'View Request',
-                                    style: TextStyle(
-                                      fontSize: 14,
-                                      fontWeight: FontWeight.w600,
                                     ),
-                                  ),
-                                ),
+                                  ],
+                                ],
                               ),
                             ),
                           ],

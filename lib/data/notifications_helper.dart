@@ -1,5 +1,4 @@
 import 'dart:convert';
-import 'package:http/http.dart' as http;
 import 'package:googleapis_auth/auth_io.dart';
 import 'package:flutter/services.dart' show rootBundle;
 
@@ -27,7 +26,18 @@ Future<void> sendPushNotification(
       body: jsonEncode({
         'message': {
           'token': token,
-          'notification': {'title': title, 'body': body},
+          'notification': {
+            'title': title,
+            'body': body,
+            'icon': 'ic_notification', // ✅ يحدد الأيقونة من مجلد drawable
+          },
+          'android': {
+            'notification': {
+              'icon': 'ic_notification', // ✅ نفس الأيقونة
+              'color': '#64ADEF',        // (اختياري) يضيف لون للجانب الأيسر من الإشعار
+            },
+          },
+
           'data': {
             'bookingId': bookingId,
             'click_action': 'FLUTTER_NOTIFICATION_CLICK',

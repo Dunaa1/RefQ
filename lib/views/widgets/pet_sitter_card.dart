@@ -7,10 +7,10 @@ class PetSitterCard extends StatelessWidget {
   final VoidCallback onTap;
 
   const PetSitterCard({
-    Key? key,
+    super.key,
     required this.sitter,
     required this.onTap,
-  }) : super(key: key);
+  });
 
   @override
   Widget build(BuildContext context) {

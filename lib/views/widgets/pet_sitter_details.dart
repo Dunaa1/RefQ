@@ -9,10 +9,10 @@ class PetSitterDetailPage extends StatelessWidget {
   final String userId;
 
   const PetSitterDetailPage({
-    Key? key,
+    super.key,
     required this.sitter,
     required this.userId,
-  }) : super(key: key);
+  });
 
   @override
   Widget build(BuildContext context) {

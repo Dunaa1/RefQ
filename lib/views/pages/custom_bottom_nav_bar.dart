@@ -14,8 +14,8 @@ class CustomBottomNavBar extends StatelessWidget {
   const CustomBottomNavBar({
     this.currentUserId,
     required this.currentPage,
-    Key? key,
-  }) : super(key: key);
+    super.key,
+  });
 
   Color _iconColor(NavBarPage page) {
     return page == currentPage ? Colors.yellow : const Color(0xFF0C1B4D); // navy
