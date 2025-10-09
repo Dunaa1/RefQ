@@ -17,10 +17,13 @@ import 'package:refq_app/views/pages/welcome_page.dart';
 import 'package:refq_app/views/pages/login_page.dart';
 import 'firebase_options.dart';
 import 'package:overlay_support/overlay_support.dart';
+Future<void> _firebaseMessagingBackgroundHandler(RemoteMessage message) async {
+  await Firebase.initializeApp();
+  print('🔹 رسالة بالخلفية: ${message.messageId}');
+}
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
-
   try {
     await Firebase.initializeApp(
       options: DefaultFirebaseOptions.currentPlatform,
@@ -28,16 +31,14 @@ void main() async {
   } catch (e) {
     debugPrint("Firebase init failed or already initialized: $e");
   }
+  FirebaseMessaging.onBackgroundMessage(_firebaseMessagingBackgroundHandler);
 
   await FirebaseMessaging.instance.requestPermission();
-
-  // ✅ نلف التطبيق بـ OverlaySupport لتفعيل البانرات
-  runApp(const OverlaySupport.global(child: MyApp()));
+  runApp(const MyApp());
 }
 
 class MyApp extends StatefulWidget {
   const MyApp({super.key});
-
   @override
   State<MyApp> createState() => _MyAppState();
 }
@@ -48,18 +49,17 @@ class _MyAppState extends State<MyApp> {
     super.initState();
     initThemeMode();
     getFCMToken();
-    setupFirebaseMessaging(); // ✅ تفعيل عرض الإشعارات داخل التطبيق
   }
 
-  /// ✅ حفظ FCM token في قاعدة البيانات
   void getFCMToken() async {
     final user = FirebaseAuth.instance.currentUser;
     if (user == null) return;
-
     try {
+      // Get the FCM token for this device
       String? token = await FirebaseMessaging.instance.getToken();
       debugPrint('🔹 FCM Token: $token');
 
+      // Save it to Firestore under this user's document
       if (token != null) {
         await FirebaseFirestore.instance
             .collection('users')
@@ -71,52 +71,10 @@ class _MyAppState extends State<MyApp> {
     }
   }
 
-  /// ✅ إعداد الوضع الليلي من SharedPreferences
   void initThemeMode() async {
     final prefs = await SharedPreferences.getInstance();
     final bool? darkMode = prefs.getBool(SharedData.isDarkMode);
     isDarkModeNotifier.value = darkMode ?? false;
-  }
-
-  /// ✅ إعداد استقبال إشعارات FCM داخل التطبيق
-  void setupFirebaseMessaging() {
-    FirebaseMessaging.onMessage.listen((RemoteMessage message) {
-      final notification = message.notification;
-      if (notification != null) {
-        showSimpleNotification(
-          Row(
-            children: [
-              const Icon(Icons.notifications_active, color: Colors.white),
-              const SizedBox(width: 10),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      notification.title ?? 'New Notification',
-                      style: const TextStyle(
-                        fontWeight: FontWeight.bold,
-                        color: Colors.white,
-                        fontSize: 16,
-                      ),
-                    ),
-                    const SizedBox(height: 2),
-                    Text(
-                      notification.body ?? '',
-                      style: const TextStyle(color: Colors.white, fontSize: 14),
-                    ),
-                  ],
-                ),
-              ),
-            ],
-          ),
-          background: const Color(0xFF0C1B4D),
-          autoDismiss: true,
-          duration: const Duration(seconds: 4),
-          slideDismissDirection: DismissDirection.up,
-        );
-      }
-    });
   }
 
   @override
@@ -129,48 +87,48 @@ class _MyAppState extends State<MyApp> {
             ChangeNotifierProvider(create: (_) => UserProfileController()),
           ],
           child: MaterialApp(
-            debugShowCheckedModeBanner: false,
-            theme: ThemeData(
-              colorScheme: ColorScheme.fromSeed(
-                seedColor: ThemeColors.babyBlue,
-                brightness: value ? Brightness.dark : Brightness.light,
+              debugShowCheckedModeBanner: false,
+              theme: ThemeData(
+                colorScheme: ColorScheme.fromSeed(
+                  seedColor: ThemeColors.babyBlue,
+                  brightness: value ? Brightness.dark : Brightness.light,
+                ),
               ),
-            ),
-            home: _buildLandingPage(),
-            routes: {
-              '/menu': (context) {
-                final uid =
-                ModalRoute.of(context)!.settings.arguments as String;
-                return ServicesPage(currentUserId: uid);
-              },
-              '/location': (context) {
-                final uid =
-                ModalRoute.of(context)!.settings.arguments as String;
-                return LocationPage(userId: uid);
-              },
-              '/wallet': (context) {
-                final uid =
-                ModalRoute.of(context)!.settings.arguments as String;
-                return WalletPage(userId: uid);
-              },
-              '/profile': (context) {
-                final uid =
-                ModalRoute.of(context)!.settings.arguments as String;
-                return ProfilePage(currentUserId: uid);
-              },
-              '/login': (context) => const LoginPage(),
-            },
-          ),
+              // 🔹 Decide landing page
+              home: _buildLandingPage(),
+              routes: {
+                '/menu': (context) {
+                  final uid =
+                  ModalRoute.of(context)!.settings.arguments as String;
+                  return ServicesPage(currentUserId: uid);
+                },
+                '/location': (context) {
+                  final uid =
+                  ModalRoute.of(context)!.settings.arguments as String;
+                  return LocationPage(userId: uid);
+                },
+                '/wallet': (context) {
+                  final uid =
+                  ModalRoute.of(context)!.settings.arguments as String;
+                  return WalletPage(userId: uid);
+                },
+                '/profile': (context) {
+                  final uid =
+                  ModalRoute.of(context)!.settings.arguments as String;
+                  return ProfilePage(currentUserId: uid);
+                },
+                '/login': (context) => const LoginPage(),
+              }),
         );
       },
     );
   }
 
-  /// ✅ تحديد الصفحة عند التشغيل
+  /// 🔹 Show Profile if logged in, else WelcomePage
   Widget _buildLandingPage() {
     final user = FirebaseAuth.instance.currentUser;
     if (user != null) {
-      return ProfilePage(currentUserId: user.uid);
+      return ProfilePage(currentUserId: user.uid); // ✅ pass UID correctly
     } else {
       return const WelcomePage();
     }
