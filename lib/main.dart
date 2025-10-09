@@ -17,6 +17,10 @@ import 'package:refq_app/views/pages/welcome_page.dart';
 import 'package:refq_app/views/pages/login_page.dart';
 import 'firebase_options.dart';
 import 'package:overlay_support/overlay_support.dart';
+Future<void> _firebaseMessagingBackgroundHandler(RemoteMessage message) async {
+  await Firebase.initializeApp();
+  print('🔹 رسالة بالخلفية: ${message.messageId}');
+}
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -27,6 +31,8 @@ void main() async {
   } catch (e) {
     debugPrint("Firebase init failed or already initialized: $e");
   }
+  FirebaseMessaging.onBackgroundMessage(_firebaseMessagingBackgroundHandler);
+
   await FirebaseMessaging.instance.requestPermission();
   runApp(const MyApp());
 }

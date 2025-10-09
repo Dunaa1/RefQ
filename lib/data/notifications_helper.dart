@@ -26,17 +26,7 @@ Future<void> sendPushNotification(
       body: jsonEncode({
         'message': {
           'token': token,
-          'notification': {
-            'title': title,
-            'body': body,
-            'icon': 'ic_notification', // 👈 شعار التطبيق
-          },
-          'android': {
-            'notification': {
-              'icon': 'ic_notification', // 👈 شعار الإشعار
-              'color': '#64ADEF',        // 👈 لون جانبي جميل
-            },
-          },
+          'notification': {'title': title, 'body': body},
           'data': {
             'bookingId': bookingId,
             'click_action': 'FLUTTER_NOTIFICATION_CLICK',

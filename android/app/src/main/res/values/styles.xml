@@ -1,8 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
 
-    <!-- اسم التطبيق -->
-    <string name="app_name">RefQ</string>
+
 
     <!-- الثيم المستخدم أثناء الإقلاع (Splash screen) -->
     <style name="LaunchTheme" parent="@android:style/Theme.Light.NoTitleBar">
