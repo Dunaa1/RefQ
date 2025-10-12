@@ -266,3 +266,33 @@ export const saveStripeAccountId = functions.https.onCall(async (data, context) 
     );
   }
 });
+
+export const createPaymentIntent = functions
+  .runWith({ secrets: ["STRIPE_SECRET"] })
+  .https.onCall(async (data, context) => {
+    const { bookingId, amount, currency = "sar" } = data || {};
+
+    if (!context.auth?.uid) {
+      throw new functions.https.HttpsError("unauthenticated", "User must be logged in");
+    }
+    if (!bookingId || typeof amount !== "number") {
+      throw new functions.https.HttpsError("invalid-argument", "bookingId and amount are required");
+    }
+
+    const stripe = getStripe();
+
+    try {
+      const pi = await stripe.paymentIntents.create({
+        amount, // بالهللة/السنت
+        currency,
+        automatic_payment_methods: { enabled: true },
+        metadata: { bookingId, uid: context.auth.uid },
+      });
+
+      return { clientSecret: pi.client_secret, paymentIntentId: pi.id };
+    } catch (err: any) {
+      console.error("❌ createPaymentIntent error:", err);
+      throw new functions.https.HttpsError("internal", err.message ?? "Stripe error");
+    }
+  });
+
