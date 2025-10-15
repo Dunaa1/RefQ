@@ -250,7 +250,7 @@ class _LoginPageState extends State<LoginPage>
                                   const SizedBox(height: 40),
 
                                   Image.asset(
-                                    "assets/images/logo.png",
+                                    "assets/images/logo2.png",
                                     height: 120,
                                   ),
                                   const SizedBox(height: 16),

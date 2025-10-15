@@ -301,7 +301,7 @@ class _RegisterPageState extends State<RegisterPage>
                                   children: [
                                     const SizedBox(height: 20),
                                     Image.asset(
-                                      "assets/images/logo.png",
+                                      "assets/images/logo2.png",
                                       height: 120,
                                     ),
                                     const SizedBox(height: 16),

@@ -15,6 +15,7 @@ import 'package:refq_app/views/pages/user_profile_controller.dart';
 import 'package:refq_app/views/pages/user_profile_view.dart';
 import 'package:refq_app/views/pages/welcome_page.dart';
 import 'package:refq_app/views/pages/login_page.dart';
+import 'package:refq_app/views/pages/on_boarding_screan.dart';
 import 'firebase_options.dart';
 import 'package:overlay_support/overlay_support.dart';
 Future<void> _firebaseMessagingBackgroundHandler(RemoteMessage message) async {
@@ -130,7 +131,7 @@ class _MyAppState extends State<MyApp> {
     if (user != null) {
       return ProfilePage(currentUserId: user.uid); // ✅ pass UID correctly
     } else {
-      return const WelcomePage();
+      return const  OnboardingScreen();
     }
   }
 }

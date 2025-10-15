@@ -236,9 +236,35 @@ class _PetSitterInfoPageState extends State<PetSitterInfoPage> {
   }
 
   Future<void> _fetchUserData() async {
-    setState(() {
-      userName = 'John Doe';
-    });
+    try {
+      // Fetch user data from Firestore using the userId
+      DocumentSnapshot userDoc = await FirebaseFirestore.instance
+          .collection('users') // Replace 'users' with your actual collection name
+          .doc(widget.userId)
+          .get();
+
+      if (userDoc.exists) {
+        var userData = userDoc.data() as Map<String, dynamic>?;
+        if (userData != null && userData['name'] != null) {
+          setState(() {
+            userName = userData['name'].toString();
+          });
+        } else {
+          setState(() {
+            userName = 'User'; // Fallback if name field doesn't exist
+          });
+        }
+      } else {
+        setState(() {
+          userName = 'User'; // Fallback if document doesn't exist
+        });
+      }
+    } catch (e) {
+      print('Error fetching user data: $e');
+      setState(() {
+        userName = 'User'; // Fallback on error
+      });
+    }
   }
 
   Future<void> _fetchSpeciesData() async {
