@@ -296,3 +296,38 @@ export const createPaymentIntent = functions
     }
   });
 
+  export const createCheckoutSession = functions
+    .runWith({ secrets: ["STRIPE_SECRET"] })
+    .https.onCall(async (data, context) => {
+      if (!context.auth?.uid) {
+        throw new functions.https.HttpsError("unauthenticated", "User must be logged in");
+      }
+
+      const { amountHalalas, currency = "sar", bookingId, userId, customerEmail } = data || {};
+      if (!amountHalalas || !bookingId || !userId) {
+        throw new functions.https.HttpsError("invalid-argument", "amountHalalas, bookingId, userId are required");
+      }
+
+      const stripe = getStripe();
+
+      const session = await stripe.checkout.sessions.create({
+        mode: "payment",
+        payment_method_types: ["card"],
+        customer_email: customerEmail,
+        line_items: [
+          {
+            price_data: {
+              currency,
+              product_data: { name: "Boarding payment", metadata: { bookingId, userId } },
+              unit_amount: amountHalalas, // مثال: 15000 = 150.00 SAR
+            },
+            quantity: 1,
+          },
+        ],
+        success_url: "https://refq-e43ce.web.app/stripe-success?cs={CHECKOUT_SESSION_ID}",
+        cancel_url: "https://refq-e43ce.web.app/stripe-cancel",
+        metadata: { bookingId, userId },
+      });
+
+      return { url: session.url };
+    });
