@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'custom_top_bar.dart';
 import 'custom_bottom_nav_bar.dart';
-/////////////
+
 class RatePetSitterPage extends StatefulWidget {
   final String bookingId;
   final String petSitterId;
@@ -25,6 +25,7 @@ class _RatePetSitterPageState extends State<RatePetSitterPage> {
   int _rating = 0;
   bool _isSubmitting = false;
   bool _hasAlreadyRated = false;
+  bool _isLoading = true;
 
   @override
   void initState() {
@@ -41,14 +42,26 @@ class _RatePetSitterPageState extends State<RatePetSitterPage> {
 
       if (bookingDoc.exists) {
         final data = bookingDoc.data();
-        if (data != null && data['has_been_rated'] == true) {
+        if (mounted) {
           setState(() {
-            _hasAlreadyRated = true;
+            _hasAlreadyRated = data != null && data['hasRated'] == true;
+            _isLoading = false;
+          });
+        }
+      } else {
+        if (mounted) {
+          setState(() {
+            _isLoading = false;
           });
         }
       }
     } catch (e) {
       print('Error checking rating status: $e');
+      if (mounted) {
+        setState(() {
+          _isLoading = false;
+        });
+      }
     }
   }
 
@@ -81,7 +94,7 @@ class _RatePetSitterPageState extends State<RatePetSitterPage> {
           .collection('Boarding_Service')
           .doc(widget.bookingId)
           .update({
-        'has_been_rated': true,
+        'hasRated': true,
         'rated_at': FieldValue.serverTimestamp(),
       });
 
@@ -152,53 +165,17 @@ class _RatePetSitterPageState extends State<RatePetSitterPage> {
 
   @override
   Widget build(BuildContext context) {
-    if (_hasAlreadyRated) {
+    // Show loading while checking rating status
+    if (_isLoading) {
       return Scaffold(
         backgroundColor: Colors.white,
         body: Column(
           children: [
             const CustomTopBar(title: 'Rate Pet Sitter'),
-            Expanded(
+            const Expanded(
               child: Center(
-                child: Column(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    Icon(
-                      Icons.check_circle,
-                      size: 100,
-                      color: Colors.green.shade400,
-                    ),
-                    const SizedBox(height: 24),
-                    const Text(
-                      'Already Rated',
-                      style: TextStyle(
-                        fontSize: 24,
-                        fontWeight: FontWeight.bold,
-                        color: Color(0xFF0C1B4D),
-                      ),
-                    ),
-                    const SizedBox(height: 12),
-                    const Padding(
-                      padding: EdgeInsets.symmetric(horizontal: 40),
-                      child: Text(
-                        'You have already submitted a rating for this booking.',
-                        textAlign: TextAlign.center,
-                        style: TextStyle(
-                          fontSize: 16,
-                          color: Colors.grey,
-                        ),
-                      ),
-                    ),
-                    const SizedBox(height: 32),
-                    ElevatedButton(
-                      onPressed: () => Navigator.pop(context),
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: const Color(0xFF0C1B4D),
-                        padding: const EdgeInsets.symmetric(horizontal: 32, vertical: 12),
-                      ),
-                      child: const Text('Go Back'),
-                    ),
-                  ],
+                child: CircularProgressIndicator(
+                  color: Color(0xFF429FF2),
                 ),
               ),
             ),
@@ -211,128 +188,202 @@ class _RatePetSitterPageState extends State<RatePetSitterPage> {
       );
     }
 
+    // Show already rated screen
+    if (_hasAlreadyRated) {
+      return Scaffold(
+        backgroundColor: Colors.white,
+        body: Column(
+          children: [
+            const CustomTopBar(title: 'Rate Pet Sitter'),
+            Expanded(
+              child: Center(
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 24),
+                  child: Column(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      Icon(
+                        Icons.check_circle,
+                        size: 100,
+                        color: Colors.green.shade400,
+                      ),
+                      const SizedBox(height: 24),
+                      const Text(
+                        'Already Rated',
+                        style: TextStyle(
+                          fontSize: 24,
+                          fontWeight: FontWeight.bold,
+                          color: Color(0xFF0C1B4D),
+                        ),
+                      ),
+                      const SizedBox(height: 12),
+                      const Text(
+                        'You have already submitted a rating for this booking.',
+                        textAlign: TextAlign.center,
+                        style: TextStyle(
+                          fontSize: 16,
+                          color: Colors.grey,
+                        ),
+                      ),
+                      const SizedBox(height: 32),
+                      ElevatedButton(
+                        onPressed: () => Navigator.pop(context),
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: const Color(0xFF0C1B4D),
+                          padding: const EdgeInsets.symmetric(horizontal: 32, vertical: 12),
+                        ),
+                        child: const Text('Go Back'),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ],
+        ),
+        bottomNavigationBar: CustomBottomNavBar(
+          currentUserId: widget.userId,
+          currentPage: NavBarPage.wallet,
+        ),
+      );
+    }
+
+    // Show rating form
     return Scaffold(
       backgroundColor: Colors.white,
       body: Column(
         children: [
           const CustomTopBar(title: 'Rate Pet Sitter'),
           Expanded(
-            child: SingleChildScrollView(
-              padding: const EdgeInsets.all(24),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.center,
-                children: [
-                  // Header
-                  Column(
-                    children: [
-                      Container(
-                        padding: const EdgeInsets.all(20),
-                        decoration: BoxDecoration(
-                          color: const Color(0xFFC2EBFF).withOpacity(0.3),
-                          shape: BoxShape.circle,
-                        ),
-                        child: const Icon(
-                          Icons.person,
-                          size: 60,
-                          color: Color(0xFF0C1B4D),
-                        ),
-                      ),
-                      const SizedBox(height: 16),
-                      Text(
-                        widget.petSitterName,
-                        style: const TextStyle(
-                          fontSize: 24,
-                          fontWeight: FontWeight.bold,
-                          color: Color(0xFF0C1B4D),
-                        ),
-                      ),
-                      const SizedBox(height: 8),
-                      const Text(
-                        'How was your experience?',
-                        style: TextStyle(
-                          fontSize: 16,
-                          color: Colors.grey,
-                        ),
-                      ),
-                    ],
-                  ),
-
-                  const SizedBox(height: 40),
-
-                  // Rating Stars
-                  const Text(
-                    'Your Rating',
-                    style: TextStyle(
-                      fontSize: 18,
-                      fontWeight: FontWeight.bold,
-                      color: Color(0xFF0C1B4D),
+            child: LayoutBuilder(
+              builder: (context, constraints) {
+                return SingleChildScrollView(
+                  padding: const EdgeInsets.all(24),
+                  child: ConstrainedBox(
+                    constraints: BoxConstraints(
+                      minHeight: constraints.maxHeight,
                     ),
-                  ),
-                  const SizedBox(height: 16),
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: List.generate(5, (index) {
-                      return GestureDetector(
-                        onTap: () {
-                          setState(() {
-                            _rating = index + 1;
-                          });
-                        },
-                        child: Padding(
-                          padding: const EdgeInsets.symmetric(horizontal: 8),
-                          child: Icon(
-                            index < _rating ? Icons.star : Icons.star_border,
-                            size: 50,
-                            color: index < _rating
-                                ? Colors.amber
-                                : Colors.grey.shade400,
+                    child: IntrinsicHeight(
+                      child: Column(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        crossAxisAlignment: CrossAxisAlignment.center,
+                        children: [
+                          const Spacer(),
+                          // Header
+                          Column(
+                            children: [
+                              Container(
+                                padding: const EdgeInsets.all(20),
+                                decoration: BoxDecoration(
+                                  color: const Color(0xFFC2EBFF).withOpacity(0.3),
+                                  shape: BoxShape.circle,
+                                ),
+                                child: const Icon(
+                                  Icons.person,
+                                  size: 60,
+                                  color: Color(0xFF0C1B4D),
+                                ),
+                              ),
+                              const SizedBox(height: 16),
+                              Text(
+                                widget.petSitterName,
+                                style: const TextStyle(
+                                  fontSize: 24,
+                                  fontWeight: FontWeight.bold,
+                                  color: Color(0xFF0C1B4D),
+                                ),
+                                textAlign: TextAlign.center,
+                              ),
+                              const SizedBox(height: 8),
+                              const Text(
+                                'How was your experience?',
+                                style: TextStyle(
+                                  fontSize: 16,
+                                  color: Colors.grey,
+                                ),
+                              ),
+                            ],
                           ),
-                        ),
-                      );
-                    }),
-                  ),
 
-                  if (_rating > 0) ...[
-                    const SizedBox(height: 8),
-                    Text(
-                      _getRatingText(_rating),
-                      style: TextStyle(
-                        fontSize: 16,
-                        fontWeight: FontWeight.w600,
-                        color: Colors.amber.shade700,
+                          const SizedBox(height: 40),
+
+                          // Rating Stars
+                          const Text(
+                            'Your Rating',
+                            style: TextStyle(
+                              fontSize: 18,
+                              fontWeight: FontWeight.bold,
+                              color: Color(0xFF0C1B4D),
+                            ),
+                          ),
+                          const SizedBox(height: 16),
+                          Wrap(
+                            alignment: WrapAlignment.center,
+                            spacing: 8,
+                            children: List.generate(5, (index) {
+                              return GestureDetector(
+                                onTap: () {
+                                  setState(() {
+                                    _rating = index + 1;
+                                  });
+                                },
+                                child: Icon(
+                                  index < _rating ? Icons.star : Icons.star_border,
+                                  size: 50,
+                                  color: index < _rating
+                                      ? Colors.amber
+                                      : Colors.grey.shade400,
+                                ),
+                              );
+                            }),
+                          ),
+
+                          if (_rating > 0) ...[
+                            const SizedBox(height: 8),
+                            Text(
+                              _getRatingText(_rating),
+                              style: TextStyle(
+                                fontSize: 16,
+                                fontWeight: FontWeight.w600,
+                                color: Colors.amber.shade700,
+                              ),
+                            ),
+                          ],
+
+                          const SizedBox(height: 40),
+
+                          // Submit Button
+                          SizedBox(
+                            width: double.infinity,
+                            height: 48,
+                            child: ElevatedButton(
+                              onPressed: _isSubmitting ? null : _submitRating,
+                              style: ElevatedButton.styleFrom(
+                                backgroundColor: const Color(0xFF0C1B4D),
+                                foregroundColor: Colors.white,
+                                shape: RoundedRectangleBorder(
+                                  borderRadius: BorderRadius.circular(12),
+                                ),
+                                elevation: 3,
+                              ),
+                              child: _isSubmitting
+                                  ? const CircularProgressIndicator(color: Colors.white)
+                                  : const Text(
+                                'Submit Rating',
+                                style: TextStyle(
+                                  fontSize: 16,
+                                  fontWeight: FontWeight.bold,
+                                ),
+                              ),
+                            ),
+                          ),
+                          const Spacer(),
+                        ],
                       ),
                     ),
-                  ],
-
-                  const SizedBox(height: 40),
-
-                  // Submit Button
-                  SizedBox(
-                    width: 200,
-                    height: 48,
-                    child: ElevatedButton(
-                      onPressed: _isSubmitting ? null : _submitRating,
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: const Color(0xFF0C1B4D),
-                        foregroundColor: Colors.white,
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(12),
-                        ),
-                        elevation: 3,
-                      ),
-                      child: _isSubmitting
-                          ? const CircularProgressIndicator(color: Colors.white)
-                          : const Text(
-                        'Submit Rating',
-                        style: TextStyle(
-                          fontSize: 16,
-                          fontWeight: FontWeight.bold,
-                        ),
-                      ),
-                    ),
                   ),
-                ],
-              ),
+                );
+              },
             ),
           ),
         ],

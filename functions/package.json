@@ -17,8 +17,9 @@
     "stripe": "^16.0.0"
   },
   "devDependencies": {
-    "typescript": "^5.4.0",
-    "eslint": "^8.57.0"
+    "@types/node": "^24.7.1",
+    "eslint": "^8.57.0",
+    "typescript": "^5.9.3"
   },
   "private": true
 }

@@ -1,8 +1,10 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
-import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:cloud_functions/cloud_functions.dart';
+import 'package:firebase_auth/firebase_auth.dart';
+import 'stripe_webview_page.dart';
 import 'custom_top_bar.dart';
 import 'custom_bottom_nav_bar.dart';
+import 'package:cloud_firestore/cloud_firestore.dart';
 
 class PaymentPage extends StatefulWidget {
   final String bookingId;
@@ -21,68 +23,63 @@ class PaymentPage extends StatefulWidget {
 }
 
 class _PaymentPageState extends State<PaymentPage> {
-  final _formKey = GlobalKey<FormState>();
-  final _cardNumberController = TextEditingController();
-  final _cardHolderController = TextEditingController();
-  final _expiryDateController = TextEditingController();
-  final _cvvController = TextEditingController();
-  bool _isProcessing = false;
+  bool _isLoading = false;
 
-  @override
-  void dispose() {
-    _cardNumberController.dispose();
-    _cardHolderController.dispose();
-    _expiryDateController.dispose();
-    _cvvController.dispose();
-    super.dispose();
-  }
-
-  String _formatCardNumber(String value) {
-    value = value.replaceAll(' ', '');
-    String formatted = '';
-    for (int i = 0; i < value.length; i++) {
-      if (i > 0 && i % 4 == 0) {
-        formatted += ' ';
-      }
-      formatted += value[i];
-    }
-    return formatted;
-  }
-
-  String _formatExpiryDate(String value) {
-    value = value.replaceAll('/', '');
-    if (value.length >= 2) {
-      return '${value.substring(0, 2)}/${value.substring(2)}';
-    }
-    return value;
-  }
-
-  Future<void> _processPayment() async {
-    if (!_formKey.currentState!.validate()) return;
-
-    setState(() => _isProcessing = true);
+  Future<void> _startPayment() async {
+    setState(() => _isLoading = true);
 
     try {
-      // Simulate payment processing
-      await Future.delayed(const Duration(seconds: 2));
+      final user = FirebaseAuth.instance.currentUser;
+      if (user == null) throw Exception("User not logged in");
 
-      // Update booking status to paid
-      await FirebaseFirestore.instance
-          .collection('Boarding_Service')
-          .doc(widget.bookingId)
-          .update({
-        'booking_status': 'paid',
-        'payment_completed_at': FieldValue.serverTimestamp(),
+      final callable = FirebaseFunctions.instance.httpsCallable('createCheckoutSession');
+
+      final int amountHalalas = (widget.totalPrice * 100).toInt();
+
+      final result = await callable.call({
+        'amountHalalas': amountHalalas,
+        'currency': 'sar',
+        'bookingId': widget.bookingId,
+        'userId': widget.userId,
+        'customerEmail': user.email,
       });
 
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('Payment successful!'),
-            backgroundColor: Colors.green,
-          ),
-        );
-        Navigator.pop(context, true);
+      final data = result.data as Map<String, dynamic>;
+      final stripeUrl = data['url'];
+
+      if (stripeUrl == null || stripeUrl.isEmpty) {
+        throw Exception("Failed to get Stripe URL");
+      }
+
+      // افتح صفحة الدفع في WebView
+      final success = await Navigator.push(
+        context,
+        MaterialPageRoute(
+          builder: (_) => StripeWebViewPage(url: stripeUrl),
+        ),
+      );
+
+      if (success == true) {
+        // تحديث حالة الحجز بعد نجاح الدفع
+        await FirebaseFirestore.instance
+            .collection('Boarding_Service')
+            .doc(widget.bookingId)
+            .update({
+          'booking_status': 'paid',
+          'is_paid': true,
+          'payment_completed_at': FieldValue.serverTimestamp(),
+        });
+
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(
+              content: Text('✅ Payment successful!'),
+              backgroundColor: Colors.green,
+              behavior: SnackBarBehavior.floating,
+            ),
+          );
+          Navigator.pop(context, true);
+        }
       }
     } catch (e) {
       if (mounted) {
@@ -94,28 +91,27 @@ class _PaymentPageState extends State<PaymentPage> {
         );
       }
     } finally {
-      if (mounted) {
-        setState(() => _isProcessing = false);
-      }
+      if (mounted) setState(() => _isLoading = false);
     }
   }
 
   @override
   Widget build(BuildContext context) {
+    final formattedPrice = widget.totalPrice.toStringAsFixed(2);
+
     return Scaffold(
       backgroundColor: Colors.white,
       body: Column(
         children: [
           const CustomTopBar(title: 'Payment'),
           Expanded(
-            child: SingleChildScrollView(
-              padding: const EdgeInsets.all(24),
-              child: Form(
-                key: _formKey,
+            child: Center(
+              child: Padding(
+                padding: const EdgeInsets.all(24),
                 child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisAlignment: MainAxisAlignment.center,
                   children: [
-                    // Amount Card
+                    // Total amount
                     Container(
                       width: double.infinity,
                       padding: const EdgeInsets.all(20),
@@ -145,7 +141,7 @@ class _PaymentPageState extends State<PaymentPage> {
                           ),
                           const SizedBox(height: 8),
                           Text(
-                            '${widget.totalPrice.toStringAsFixed(2)} SAR',
+                            '$formattedPrice SAR',
                             style: const TextStyle(
                               color: Colors.white,
                               fontSize: 32,
@@ -155,171 +151,13 @@ class _PaymentPageState extends State<PaymentPage> {
                         ],
                       ),
                     ),
-
-                    const SizedBox(height: 32),
-
-                    const Text(
-                      'Card Information',
-                      style: TextStyle(
-                        fontSize: 20,
-                        fontWeight: FontWeight.bold,
-                        color: Color(0xFF0C1B4D),
-                      ),
-                    ),
-
-                    const SizedBox(height: 20),
-
-                    // Card Number
-                    TextFormField(
-                      controller: _cardNumberController,
-                      decoration: InputDecoration(
-                        labelText: 'Card Number',
-                        hintText: '1234 5678 9012 3456',
-                        prefixIcon: const Icon(Icons.credit_card, color: Color(0xFF0C1B4D)),
-                        border: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(12),
-                        ),
-                        focusedBorder: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(12),
-                          borderSide: const BorderSide(color: Color(0xFF0C1B4D), width: 2),
-                        ),
-                      ),
-                      keyboardType: TextInputType.number,
-                      inputFormatters: [
-                        FilteringTextInputFormatter.digitsOnly,
-                        LengthLimitingTextInputFormatter(16),
-                      ],
-                      onChanged: (value) {
-                        final formatted = _formatCardNumber(value);
-                        _cardNumberController.value = TextEditingValue(
-                          text: formatted,
-                          selection: TextSelection.collapsed(offset: formatted.length),
-                        );
-                      },
-                      validator: (value) {
-                        if (value == null || value.isEmpty) {
-                          return 'Please enter card number';
-                        }
-                        if (value.replaceAll(' ', '').length != 16) {
-                          return 'Card number must be 16 digits';
-                        }
-                        return null;
-                      },
-                    ),
-
-                    const SizedBox(height: 16),
-
-                    // Card Holder Name
-                    TextFormField(
-                      controller: _cardHolderController,
-                      decoration: InputDecoration(
-                        labelText: 'Card Holder Name',
-                        hintText: 'John Doe',
-                        prefixIcon: const Icon(Icons.person, color: Color(0xFF0C1B4D)),
-                        border: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(12),
-                        ),
-                        focusedBorder: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(12),
-                          borderSide: const BorderSide(color: Color(0xFF0C1B4D), width: 2),
-                        ),
-                      ),
-                      textCapitalization: TextCapitalization.words,
-                      validator: (value) {
-                        if (value == null || value.isEmpty) {
-                          return 'Please enter card holder name';
-                        }
-                        return null;
-                      },
-                    ),
-
-                    const SizedBox(height: 16),
-
-                    // Expiry Date and CVV
-                    Row(
-                      children: [
-                        Expanded(
-                          child: TextFormField(
-                            controller: _expiryDateController,
-                            decoration: InputDecoration(
-                              labelText: 'Expiry Date',
-                              hintText: 'MM/YY',
-                              prefixIcon: const Icon(Icons.calendar_today, color: Color(0xFF0C1B4D)),
-                              border: OutlineInputBorder(
-                                borderRadius: BorderRadius.circular(12),
-                              ),
-                              focusedBorder: OutlineInputBorder(
-                                borderRadius: BorderRadius.circular(12),
-                                borderSide: const BorderSide(color: Color(0xFF0C1B4D), width: 2),
-                              ),
-                            ),
-                            keyboardType: TextInputType.number,
-                            inputFormatters: [
-                              FilteringTextInputFormatter.digitsOnly,
-                              LengthLimitingTextInputFormatter(4),
-                            ],
-                            onChanged: (value) {
-                              final formatted = _formatExpiryDate(value);
-                              _expiryDateController.value = TextEditingValue(
-                                text: formatted,
-                                selection: TextSelection.collapsed(offset: formatted.length),
-                              );
-                            },
-                            validator: (value) {
-                              if (value == null || value.isEmpty) {
-                                return 'Required';
-                              }
-                              if (value.length != 5) {
-                                return 'Invalid';
-                              }
-                              return null;
-                            },
-                          ),
-                        ),
-                        const SizedBox(width: 16),
-                        Expanded(
-                          child: TextFormField(
-                            controller: _cvvController,
-                            decoration: InputDecoration(
-                              labelText: 'CVV',
-                              hintText: '123',
-                              prefixIcon: const Icon(Icons.lock, color: Color(0xFF0C1B4D)),
-                              border: OutlineInputBorder(
-                                borderRadius: BorderRadius.circular(12),
-                              ),
-                              focusedBorder: OutlineInputBorder(
-                                borderRadius: BorderRadius.circular(12),
-                                borderSide: const BorderSide(color: Color(0xFF0C1B4D), width: 2),
-                              ),
-                            ),
-                            keyboardType: TextInputType.number,
-                            obscureText: true,
-                            inputFormatters: [
-                              FilteringTextInputFormatter.digitsOnly,
-                              LengthLimitingTextInputFormatter(3),
-                            ],
-                            validator: (value) {
-                              if (value == null || value.isEmpty) {
-                                return 'Required';
-                              }
-                              if (value.length != 3) {
-                                return 'Invalid';
-                              }
-                              return null;
-                            },
-                          ),
-                        ),
-                      ],
-                    ),
-
-                    const SizedBox(height: 32),
-
-                    // Pay Button
+                    const SizedBox(height: 40),
+                    // Pay button
                     SizedBox(
                       width: double.infinity,
                       height: 56,
                       child: ElevatedButton(
-                        onPressed: _isProcessing ? null : _processPayment,
+                        onPressed: _isLoading ? null : _startPayment,
                         style: ElevatedButton.styleFrom(
                           backgroundColor: const Color(0xFF0C1B4D),
                           foregroundColor: Colors.white,
@@ -328,34 +166,16 @@ class _PaymentPageState extends State<PaymentPage> {
                           ),
                           elevation: 3,
                         ),
-                        child: _isProcessing
+                        child: _isLoading
                             ? const CircularProgressIndicator(color: Colors.white)
                             : Text(
-                          'Pay ${widget.totalPrice.toStringAsFixed(2)} SAR',
+                          'Pay $formattedPrice SAR',
                           style: const TextStyle(
                             fontSize: 18,
                             fontWeight: FontWeight.bold,
                           ),
                         ),
                       ),
-                    ),
-
-                    const SizedBox(height: 16),
-
-                    // Security Info
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        const Icon(Icons.lock, size: 16, color: Colors.grey),
-                        const SizedBox(width: 8),
-                        Text(
-                          'Your payment is secure and encrypted',
-                          style: TextStyle(
-                            fontSize: 12,
-                            color: Colors.grey.shade600,
-                          ),
-                        ),
-                      ],
                     ),
                   ],
                 ),

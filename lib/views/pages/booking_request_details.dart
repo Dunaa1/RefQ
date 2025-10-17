@@ -275,23 +275,27 @@ class _BookingRequestDetailsPageState extends State<BookingRequestDetailsPage> {
                             ],
                           ),
                           const SizedBox(height: 20),
-                          const Text(
-                            'Pets:',
-                            style: TextStyle(
-                              fontWeight: FontWeight.bold,
-                              fontSize: 16,
-                              color: Color(0xFF0C1B4D),
-                            ),
+                          Row(
+                            children: [
+                              const Icon(Icons.pets, color: Color(0xFF0C1B4D), size: 22),
+                              const SizedBox(width: 8),
+                              const Text(
+                                'Pets:',
+                                style: TextStyle(
+                                  fontWeight: FontWeight.bold,
+                                  fontSize: 16,
+                                  color: Color(0xFF0C1B4D),
+                                ),
+                              ),
+                            ],
                           ),
                           const SizedBox(height: 6),
-                          ...List<Map<String, dynamic>>.from(
-                              data['petDetails'] ?? [])
+                          ...List<Map<String, dynamic>>.from(data['petDetails'] ?? [])
                               .map(
                                 (pet) => Padding(
-                              padding:
-                              const EdgeInsets.symmetric(vertical: 2),
+                              padding: const EdgeInsets.symmetric(vertical: 2),
                               child: Text(
-                                '- ${pet['petName']} (${pet['petType']})',
+                                ' ${pet['petName']} (${pet['petType']})',
                                 style: const TextStyle(
                                   fontSize: 14,
                                   color: Color(0xFF0C1B4D),
@@ -300,6 +304,7 @@ class _BookingRequestDetailsPageState extends State<BookingRequestDetailsPage> {
                             ),
                           )
                               .toList(),
+
                           const SizedBox(height: 20),
                           if (status == 'pending')
                             Row(

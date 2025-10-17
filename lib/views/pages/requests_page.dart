@@ -126,8 +126,9 @@ class _RequestsPageState extends State<RequestsPage> {
           padding: const EdgeInsets.all(16),
           itemCount: snapshot.data!.docs.length,
           itemBuilder: (context, index) {
-            final data = snapshot.data!.docs[index].data() as Map<String, dynamic>;
-            return _buildRequestCard(data, isSent: true);
+            final doc = snapshot.data!.docs[index];
+            final data = doc.data() as Map<String, dynamic>;
+            return _buildRequestCard(data, isSent: true, docId: doc.id);
           },
         );
       },
@@ -175,15 +176,116 @@ class _RequestsPageState extends State<RequestsPage> {
           padding: const EdgeInsets.all(16),
           itemCount: filteredDocs.length,
           itemBuilder: (context, index) {
-            final data = filteredDocs[index].data() as Map<String, dynamic>;
-            return _buildRequestCard(data, isSent: false);
+            final doc = filteredDocs[index];
+            final data = doc.data() as Map<String, dynamic>;
+            return _buildRequestCard(data, isSent: false, docId: doc.id);
           },
         );
       },
     );
   }
 
-  Widget _buildRequestCard(Map<String, dynamic> data, {required bool isSent}) {
+  Future<void> _showCancelDialog(String docId) async {
+    return showDialog(
+      context: context,
+      builder: (BuildContext context) {
+        return AlertDialog(
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(16),
+          ),
+          title: const Text(
+            'Cancel Request',
+            style: TextStyle(
+              fontWeight: FontWeight.bold,
+              color: Color(0xFF0C1B4D),
+            ),
+          ),
+          content: const Text(
+            'Are you sure you want to cancel this request? This action cannot be undone.',
+            style: TextStyle(fontSize: 16),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(context).pop(),
+              child: const Text(
+                'No',
+                style: TextStyle(
+                  color: Colors.grey,
+                  fontSize: 16,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ),
+            Container(
+              decoration: BoxDecoration(
+                gradient: const LinearGradient(
+                  colors: [
+                    Color(0xFF0C1B4D),
+                    Color(0xFF1E3A8A),
+                  ],
+                  begin: Alignment.topLeft,
+                  end: Alignment.bottomRight,
+                ),
+                borderRadius: BorderRadius.circular(8),
+              ),
+              child: ElevatedButton(
+                onPressed: () async {
+                  Navigator.of(context).pop();
+                  await _cancelRequest(docId);
+                },
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: Colors.transparent,
+                  shadowColor: Colors.transparent,
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(8),
+                  ),
+                ),
+                child: const Text(
+                  'Yes, Cancel',
+                  style: TextStyle(
+                    fontSize: 16,
+                    fontWeight: FontWeight.bold,
+                    color: Colors.white,
+                  ),
+                ),
+              ),
+            ),
+          ],
+        );
+      },
+    );
+  }
+
+  Future<void> _cancelRequest(String docId) async {
+    try {
+      await FirebaseFirestore.instance
+          .collection('Boarding_Service')
+          .doc(docId)
+          .delete();
+
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Request cancelled successfully'),
+            backgroundColor: Colors.green,
+            duration: Duration(seconds: 2),
+          ),
+        );
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('Error cancelling request: $e'),
+            backgroundColor: Colors.red,
+            duration: const Duration(seconds: 3),
+          ),
+        );
+      }
+    }
+  }
+
+  Widget _buildRequestCard(Map<String, dynamic> data, {required bool isSent, required String docId}) {
     final petDetails = (data['petDetails'] as List?)?.isNotEmpty == true
         ? data['petDetails'][0]
         : null;
@@ -197,6 +299,11 @@ class _RequestsPageState extends State<RequestsPage> {
     final totalPrice = data['totalPrice'] ?? 0;
     final bookingStatus = data['booking_status'] ?? 'pending';
     final requestStatus = data['request_status'] ?? 'pending';
+
+    // Check if cancel button should be shown
+    // Show if: request_status is pending OR (request_status is accepted AND booking_status is pending)
+    final bool showCancelButton = requestStatus.toLowerCase() == 'pending' ||
+        (requestStatus.toLowerCase() == 'accepted' && bookingStatus.toLowerCase() == 'pending');
 
     String startDate = 'N/A';
     String endDate = 'N/A';
@@ -253,142 +360,216 @@ class _RequestsPageState extends State<RequestsPage> {
         return Container(
           margin: const EdgeInsets.only(bottom: 16),
           decoration: BoxDecoration(
-            gradient: const LinearGradient(
-              colors: [
-                Color(0xFF0C1B4D),
-                Color(0xFF64ADEF),
-
-
-              ],
-              begin: Alignment.topLeft,
-              end: Alignment.bottomRight,
-            ),
-            borderRadius: BorderRadius.circular(20),
+            color: Colors.white,
+            borderRadius: BorderRadius.circular(16),
             boxShadow: [
               BoxShadow(
-                color: Colors.black.withOpacity(0.1),
-                blurRadius: 8,
+                color: Colors.grey.withOpacity(0.15),
+                blurRadius: 10,
                 offset: const Offset(0, 4),
+                spreadRadius: 0,
               ),
             ],
           ),
-          child: Padding(
-            padding: const EdgeInsets.all(16),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
+          child: Column(
+            children: [
+              // Header with gradient
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+                decoration: BoxDecoration(
+                  gradient: LinearGradient(
+                    colors: [
+                      const Color(0xFF64ADEF).withOpacity(0.8),
+                      const Color(0xFFC2EBFF).withOpacity(0.8),
+                    ],
+                    begin: Alignment.topLeft,
+                    end: Alignment.bottomRight,
+                  ),
+                  borderRadius: const BorderRadius.only(
+                    topLeft: Radius.circular(16),
+                    topRight: Radius.circular(16),
+                  ),
+                ),
+                child: Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
                     Expanded(
-                      child: Text(
-                        displayName,
-                        style: const TextStyle(
-                          fontSize: 18,
-                          fontWeight: FontWeight.bold,
-                          color: Colors.white,
-                        ),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            displayName,
+                            style: const TextStyle(
+                              fontSize: 14,
+                              fontWeight: FontWeight.w600,
+                              color: Color(0xFF0C1B4D),
+                            ),
+                          ),
+                          const SizedBox(height: 2),
+                          Row(
+                            children: [
+                              const Icon(Icons.pets, color: Color(0xFF0C1B4D), size: 16),
+                              const SizedBox(width: 4),
+                              Text(
+                                '$petName ($petType)',
+                                style: const TextStyle(
+                                  fontSize: 16,
+                                  color: Color(0xFF0C1B4D),
+                                  fontWeight: FontWeight.bold,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ],
                       ),
                     ),
                     Container(
                       padding: const EdgeInsets.symmetric(
-                        horizontal: 12,
-                        vertical: 6,
+                        horizontal: 10,
+                        vertical: 4,
                       ),
                       decoration: BoxDecoration(
                         color: statusColor,
-                        borderRadius: BorderRadius.circular(12),
+                        borderRadius: BorderRadius.circular(20),
                       ),
                       child: Text(
                         requestStatus.toUpperCase(),
                         style: const TextStyle(
                           color: Colors.white,
                           fontWeight: FontWeight.bold,
-                          fontSize: 12,
+                          fontSize: 10,
+                          letterSpacing: 0.5,
                         ),
                       ),
                     ),
                   ],
                 ),
-                const SizedBox(height: 12),
+              ),
 
-                Row(
+              // Body content
+              Padding(
+                padding: const EdgeInsets.all(12),
+                child: Column(
                   children: [
-                    const Icon(Icons.pets, color: Colors.white, size: 20),
-                    const SizedBox(width: 8),
-                    Text(
-                      '$petName ($petType)',
-                      style: const TextStyle(
-                        fontSize: 16,
-                        color: Colors.white,
-                        fontWeight: FontWeight.w600,
-                      ),
+                    _buildInfoRow(
+                      icon: Icons.calendar_today,
+                      value: '$startDate - $endDate',
+                      iconColor: const Color(0xFF64ADEF),
                     ),
-                  ],
-                ),
-                const SizedBox(height: 8),
-
-                Row(
-                  children: [
-                    const Icon(Icons.calendar_today, color: Colors.white, size: 20),
-                    const SizedBox(width: 8),
-                    Text(
-                      '$startDate - $endDate',
-                      style: const TextStyle(fontSize: 14, color: Colors.white),
+                    const SizedBox(height: 8),
+                    _buildInfoRow(
+                      icon: Icons.access_time,
+                      value: '$numberOfDays days',
+                      iconColor: const Color(0xFF64ADEF),
                     ),
-                  ],
-                ),
-                const SizedBox(height: 8),
-
-                Row(
-                  children: [
-                    const Icon(Icons.access_time, color: Colors.white, size: 20),
-                    const SizedBox(width: 8),
-                    Text(
-                      '$numberOfDays days',
-                      style: const TextStyle(fontSize: 14, color: Colors.white),
+                    const SizedBox(height: 8),
+                    _buildInfoRow(
+                      icon: Icons.attach_money,
+                      value: 'Total: $totalPrice SAR',
+                      iconColor: Colors.green,
+                      isHighlight: true,
                     ),
-                  ],
-                ),
-                const SizedBox(height: 8),
 
-                Row(
-                  children: [
-                    const Icon(Icons.attach_money, color: Colors.white, size: 20),
-                    const SizedBox(width: 8),
-                    Text(
-                      'Total: $totalPrice SAR',
-                      style: const TextStyle(
-                        fontSize: 14,
-                        color: Colors.white,
-                        fontWeight: FontWeight.bold,
-                      ),
-                    ),
-                  ],
-                ),
-
-                if (bookingStatus != 'pending') ...[
-                  const SizedBox(height: 8),
-                  Row(
-                    children: [
-                      const Icon(Icons.info_outline, color: Colors.white, size: 20),
-                      const SizedBox(width: 8),
-                      Text(
-                        'Booking Status: ${bookingStatus.toUpperCase()}',
-                        style: const TextStyle(
-                          fontSize: 14,
-                          color: Colors.white,
-                          fontStyle: FontStyle.italic,
+                    if (bookingStatus != 'pending') ...[
+                      const SizedBox(height: 8),
+                      Container(
+                        padding: const EdgeInsets.all(8),
+                        decoration: BoxDecoration(
+                          color: const Color(0xFF0C1B4D).withOpacity(0.05),
+                          borderRadius: BorderRadius.circular(8),
+                          border: Border.all(
+                            color: const Color(0xFF0C1B4D).withOpacity(0.1),
+                            width: 1,
+                          ),
+                        ),
+                        child: Row(
+                          children: [
+                            Icon(
+                              Icons.info_outline,
+                              color: const Color(0xFF0C1B4D),
+                              size: 16,
+                            ),
+                            const SizedBox(width: 6),
+                            Text(
+                              'Booking: ${bookingStatus.toUpperCase()}',
+                              style: const TextStyle(
+                                fontSize: 12,
+                                color: Color(0xFF0C1B4D),
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                          ],
                         ),
                       ),
                     ],
-                  ),
-                ],
-              ],
-            ),
+
+                    // Cancel button - aligned to the right
+                    if (showCancelButton) ...[
+                      const SizedBox(height: 12),
+                      Align(
+                        alignment: Alignment.centerRight,
+                        child: ElevatedButton.icon(
+                          onPressed: () => _showCancelDialog(docId),
+                          icon: const Icon(Icons.cancel_outlined, size: 16),
+                          label: const Text(
+                            'Cancel Request',
+                            style: TextStyle(
+                              fontWeight: FontWeight.bold,
+                              fontSize: 13,
+                            ),
+                          ),
+                          style: ElevatedButton.styleFrom(
+                            backgroundColor: Colors.red,
+                            foregroundColor: Colors.white,
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 16,
+                              vertical: 8,
+                            ),
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(8),
+                            ),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+            ],
           ),
         );
       },
+    );
+  }
+
+  Widget _buildInfoRow({
+    required IconData icon,
+    required String value,
+    required Color iconColor,
+    bool isHighlight = false,
+  }) {
+    return Row(
+      children: [
+        Container(
+          padding: const EdgeInsets.all(6),
+          decoration: BoxDecoration(
+            color: iconColor.withOpacity(0.1),
+            borderRadius: BorderRadius.circular(6),
+          ),
+          child: Icon(icon, color: iconColor, size: 16),
+        ),
+        const SizedBox(width: 8),
+        Expanded(
+          child: Text(
+            value,
+            style: TextStyle(
+              fontSize: 14,
+              color: const Color(0xFF0C1B4D),
+              fontWeight: isHighlight ? FontWeight.bold : FontWeight.w600,
+            ),
+          ),
+        ),
+      ],
     );
   }
 }

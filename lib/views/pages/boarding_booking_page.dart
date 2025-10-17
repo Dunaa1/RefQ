@@ -25,6 +25,7 @@ class _BoardingBookingPageState extends State<BoardingBookingPage> {
   DateTime? endDate;
   List<Pet> userPets = [];
   List<String> selectedPetIds = [];
+  Map<String, List<Map<String, dynamic>>> petBookingPeriods = {};
   bool isLoadingPets = true;
   bool isSubmitting = false;
 
@@ -38,12 +39,53 @@ class _BoardingBookingPageState extends State<BoardingBookingPage> {
     try {
       final snapshot = await FirebaseFirestore.instance
           .collection('pets')
-          .where('ownerId', isEqualTo: widget.userId).get();
+          .where('ownerId', isEqualTo: widget.userId)
+          .get();
+
+      final pets = snapshot.docs
+          .map((doc) => Pet.fromMap(doc.id, doc.data()))
+          .toList();
+
+      // Get all bookings for the user
+      final bookingSnapshot = await FirebaseFirestore.instance
+          .collection('Boarding_Service')
+          .where('userId', isEqualTo: widget.userId)
+          .get();
+
+      // Store booking periods for each pet
+      final petPeriods = <String, List<Map<String, dynamic>>>{};
+
+      for (var bookingDoc in bookingSnapshot.docs) {
+        final requestStatus = bookingDoc.data()['request_status'];
+
+        // Only check bookings that are pending or accepted
+        if (requestStatus == 'pending' || requestStatus == 'accepted') {
+          final petDetails = List<Map<String, dynamic>>.from(
+              bookingDoc.data()['petDetails'] ?? []
+          );
+
+          final startTimestamp = bookingDoc.data()['startDate'] as Timestamp;
+          final endTimestamp = bookingDoc.data()['endDate'] as Timestamp;
+          final bookingStart = startTimestamp.toDate();
+          final bookingEnd = endTimestamp.toDate();
+
+          for (var detail in petDetails) {
+            final petId = detail['petId'];
+            if (!petPeriods.containsKey(petId)) {
+              petPeriods[petId] = [];
+            }
+            petPeriods[petId]!.add({
+              'start': bookingStart,
+              'end': bookingEnd,
+              'status': requestStatus,
+            });
+          }
+        }
+      }
 
       setState(() {
-        userPets = snapshot.docs
-            .map((doc) => Pet.fromMap(doc.id, doc.data()))
-            .toList();
+        userPets = pets;
+        petBookingPeriods = petPeriods;
         isLoadingPets = false;
       });
     } catch (e) {
@@ -97,6 +139,71 @@ class _BoardingBookingPageState extends State<BoardingBookingPage> {
     );
   }
 
+  bool _isPetAvailable(Pet pet) {
+    // If no dates selected yet, consider all pets available
+    if (startDate == null || endDate == null) {
+      return true;
+    }
+
+    // Check if pet has any bookings
+    if (!petBookingPeriods.containsKey(pet.id)) {
+      return true;
+    }
+
+    final bookings = petBookingPeriods[pet.id]!;
+
+    for (var booking in bookings) {
+      final bookingStart = booking['start'] as DateTime;
+      final bookingEnd = booking['end'] as DateTime;
+      final status = booking['status'] as String;
+
+      // For pending bookings, always block the pet
+      if (status == 'pending') {
+        return false;
+      }
+
+      // For accepted bookings, check if dates overlap
+      if (status == 'accepted') {
+        // Check if the new booking overlaps with existing booking
+        // Overlap occurs if: new start <= existing end AND new end >= existing start
+        if (startDate!.isBefore(bookingEnd.add(const Duration(days: 1))) &&
+            endDate!.isAfter(bookingStart.subtract(const Duration(days: 1)))) {
+          return false; // Dates overlap
+        }
+      }
+    }
+
+    return true;
+  }
+
+  String _getPetUnavailableReason(Pet pet) {
+    if (!petBookingPeriods.containsKey(pet.id)) {
+      return '';
+    }
+
+    final bookings = petBookingPeriods[pet.id]!;
+
+    for (var booking in bookings) {
+      final status = booking['status'] as String;
+
+      if (status == 'pending') {
+        return 'Pending booking';
+      }
+
+      if (status == 'accepted' && startDate != null && endDate != null) {
+        final bookingStart = booking['start'] as DateTime;
+        final bookingEnd = booking['end'] as DateTime;
+
+        if (startDate!.isBefore(bookingEnd.add(const Duration(days: 1))) &&
+            endDate!.isAfter(bookingStart.subtract(const Duration(days: 1)))) {
+          return 'Booked ${DateFormat('MMM dd').format(bookingStart)} - ${DateFormat('MMM dd').format(bookingEnd)}';
+        }
+      }
+    }
+
+    return '';
+  }
+
   Future<void> _selectDate(BuildContext context, bool isStart) async {
     final DateTime? picked = await showDatePicker(
       context: context,
@@ -114,6 +221,11 @@ class _BoardingBookingPageState extends State<BoardingBookingPage> {
           if (endDate != null && endDate!.isBefore(startDate!)) {
             endDate = null;
           }
+          // Clear selected pets that are no longer available with new dates
+          selectedPetIds.removeWhere((petId) {
+            final pet = userPets.firstWhere((p) => p.id == petId);
+            return !_isPetAvailable(pet);
+          });
         } else {
           if (startDate == null) {
             ScaffoldMessenger.of(context).showSnackBar(
@@ -132,6 +244,11 @@ class _BoardingBookingPageState extends State<BoardingBookingPage> {
             return;
           }
           endDate = picked;
+          // Clear selected pets that are no longer available with new dates
+          selectedPetIds.removeWhere((petId) {
+            final pet = userPets.firstWhere((p) => p.id == petId);
+            return !_isPetAvailable(pet);
+          });
         }
       });
     }
@@ -179,16 +296,12 @@ class _BoardingBookingPageState extends State<BoardingBookingPage> {
         'endDate': Timestamp.fromDate(endDate!),
         'numberOfDays': _calculateNumberOfDays(),
         'totalPrice': _calculateTotalPrice(),
-
-        'is_paid' : false,
+        'is_paid': false,
         'request_status': 'pending',
         'booking_status': 'pending',
         'notification_sent': false,
         'createdAt': FieldValue.serverTimestamp(),
       });
-
-
-
 
       await FirebaseFirestore.instance.collection('notifications').add({
         'receiverId': widget.sitter.id,
@@ -199,7 +312,7 @@ class _BoardingBookingPageState extends State<BoardingBookingPage> {
         'timestamp': FieldValue.serverTimestamp(),
       });
 
-      // ✅ 3. Send push notification
+      // Send push notification
       final sitterDoc = await FirebaseFirestore.instance
           .collection('users')
           .doc(widget.sitter.id)
@@ -214,7 +327,6 @@ class _BoardingBookingPageState extends State<BoardingBookingPage> {
           bookingId: bookingRef.id,
         );
       }
-
 
       if (mounted) {
         Navigator.pop(context);
@@ -238,15 +350,15 @@ class _BoardingBookingPageState extends State<BoardingBookingPage> {
     }
   }
 
-
-
-
   @override
   Widget build(BuildContext context) {
     final totalPrice = _calculateTotalPrice();
     final numberOfDays = _calculateNumberOfDays();
-    final allowedPets = userPets.where((pet) => _isPetAllowed(pet)).toList();
+
+    // Recalculate pet availability when dates change
+    final allowedPets = userPets.where((pet) => _isPetAllowed(pet) && _isPetAvailable(pet)).toList();
     final disallowedPets = userPets.where((pet) => !_isPetAllowed(pet)).toList();
+    final unavailablePets = userPets.where((pet) => _isPetAllowed(pet) && !_isPetAvailable(pet)).toList();
 
     return Scaffold(
       backgroundColor: Colors.grey[50],
@@ -482,9 +594,33 @@ class _BoardingBookingPageState extends State<BoardingBookingPage> {
                     )
                   else ...[
                     if (allowedPets.isNotEmpty)
-                      ...allowedPets.map((pet) => _buildPetCheckbox(pet, true)),
-                    if (disallowedPets.isNotEmpty) ...[
+                      ...allowedPets.map((pet) => _buildPetCheckbox(pet, true, true)),
+                    if (unavailablePets.isNotEmpty) ...[
                       if (allowedPets.isNotEmpty) const Divider(height: 24),
+                      Padding(
+                        padding: const EdgeInsets.only(bottom: 8),
+                        child: Row(
+                          children: [
+                            Icon(Icons.event_busy, size: 16, color: Colors.orange[700]),
+                            const SizedBox(width: 8),
+                            Text(
+                              startDate != null && endDate != null
+                                  ? 'Unavailable for Selected Dates'
+                                  : 'Pets with Pending/Active Bookings',
+                              style: TextStyle(
+                                fontSize: 14,
+                                color: Colors.orange[700],
+                                fontWeight: FontWeight.w500,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      ...unavailablePets.map((pet) => _buildPetCheckbox(pet, true, false)),
+                    ],
+                    if (disallowedPets.isNotEmpty) ...[
+                      if (allowedPets.isNotEmpty || unavailablePets.isNotEmpty)
+                        const Divider(height: 24),
                       Padding(
                         padding: const EdgeInsets.only(bottom: 8),
                         child: Text(
@@ -496,7 +632,7 @@ class _BoardingBookingPageState extends State<BoardingBookingPage> {
                           ),
                         ),
                       ),
-                      ...disallowedPets.map((pet) => _buildPetCheckbox(pet, false)),
+                      ...disallowedPets.map((pet) => _buildPetCheckbox(pet, false, true)),
                     ],
                   ],
                 ],
@@ -652,12 +788,14 @@ class _BoardingBookingPageState extends State<BoardingBookingPage> {
     );
   }
 
-  Widget _buildPetCheckbox(Pet pet, bool isAllowed) {
+  Widget _buildPetCheckbox(Pet pet, bool isAllowed, bool isAvailable) {
     final isSelected = selectedPetIds.contains(pet.id);
     final pricePerDay = _getPriceForPet(pet);
+    final canSelect = isAllowed && isAvailable;
+    final unavailableReason = !isAvailable ? _getPetUnavailableReason(pet) : '';
 
     return Opacity(
-      opacity: isAllowed ? 1.0 : 0.5,
+      opacity: canSelect ? 1.0 : 0.5,
       child: CheckboxListTile(
         contentPadding: EdgeInsets.zero,
         title: Text(
@@ -665,14 +803,14 @@ class _BoardingBookingPageState extends State<BoardingBookingPage> {
           style: const TextStyle(fontWeight: FontWeight.w500),
         ),
         subtitle: Text(
-          '${pet.species ?? 'Unknown'} • ${pet.breed ?? 'Unknown breed'}${isAllowed ? ' • ${pricePerDay.toStringAsFixed(0)} SAR/day' : ' • Not accepted'}',
+          '${pet.species ?? 'Unknown'} • ${pet.breed ?? 'Unknown breed'}${canSelect ? ' • ${pricePerDay.toStringAsFixed(0)} SAR/day' : !isAllowed ? ' • Not accepted' : ' • $unavailableReason'}',
           style: TextStyle(
-            color: isAllowed ? Colors.grey[600] : Colors.red[400],
+            color: canSelect ? Colors.grey[600] : !isAllowed ? Colors.red[400] : Colors.orange[600],
             fontSize: 13,
           ),
         ),
-        value: isAllowed ? isSelected : false,
-        onChanged: isAllowed
+        value: canSelect ? isSelected : false,
+        onChanged: canSelect
             ? (bool? value) {
           setState(() {
             if (value == true) {
@@ -715,4 +853,3 @@ class _BoardingBookingPageState extends State<BoardingBookingPage> {
     );
   }
 }
-

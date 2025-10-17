@@ -15,11 +15,16 @@ import 'package:refq_app/views/pages/user_profile_controller.dart';
 import 'package:refq_app/views/pages/user_profile_view.dart';
 import 'package:refq_app/views/pages/welcome_page.dart';
 import 'package:refq_app/views/pages/login_page.dart';
+import 'package:refq_app/views/pages/on_boarding_screan.dart';
 import 'firebase_options.dart';
+import 'package:overlay_support/overlay_support.dart';
+Future<void> _firebaseMessagingBackgroundHandler(RemoteMessage message) async {
+  await Firebase.initializeApp();
+  print('🔹 رسالة بالخلفية: ${message.messageId}');
+}
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
-
   try {
     await Firebase.initializeApp(
       options: DefaultFirebaseOptions.currentPlatform,
@@ -27,6 +32,7 @@ void main() async {
   } catch (e) {
     debugPrint("Firebase init failed or already initialized: $e");
   }
+  FirebaseMessaging.onBackgroundMessage(_firebaseMessagingBackgroundHandler);
 
   await FirebaseMessaging.instance.requestPermission();
   runApp(const MyApp());
@@ -34,7 +40,6 @@ void main() async {
 
 class MyApp extends StatefulWidget {
   const MyApp({super.key});
-
   @override
   State<MyApp> createState() => _MyAppState();
 }
@@ -46,10 +51,10 @@ class _MyAppState extends State<MyApp> {
     initThemeMode();
     getFCMToken();
   }
+
   void getFCMToken() async {
     final user = FirebaseAuth.instance.currentUser;
     if (user == null) return;
-
     try {
       // Get the FCM token for this device
       String? token = await FirebaseMessaging.instance.getToken();
@@ -66,7 +71,6 @@ class _MyAppState extends State<MyApp> {
       debugPrint("Failed to save FCM token: $e");
     }
   }
-
 
   void initThemeMode() async {
     final prefs = await SharedPreferences.getInstance();
@@ -95,25 +99,27 @@ class _MyAppState extends State<MyApp> {
               home: _buildLandingPage(),
               routes: {
                 '/menu': (context) {
-                  final uid = ModalRoute.of(context)!.settings.arguments as String;
+                  final uid =
+                  ModalRoute.of(context)!.settings.arguments as String;
                   return ServicesPage(currentUserId: uid);
                 },
                 '/location': (context) {
-                  final uid = ModalRoute.of(context)!.settings.arguments as String;
+                  final uid =
+                  ModalRoute.of(context)!.settings.arguments as String;
                   return LocationPage(userId: uid);
                 },
                 '/wallet': (context) {
-                  final uid = ModalRoute.of(context)!.settings.arguments as String;
+                  final uid =
+                  ModalRoute.of(context)!.settings.arguments as String;
                   return WalletPage(userId: uid);
                 },
                 '/profile': (context) {
-                  final uid = ModalRoute.of(context)!.settings.arguments as String;
+                  final uid =
+                  ModalRoute.of(context)!.settings.arguments as String;
                   return ProfilePage(currentUserId: uid);
                 },
                 '/login': (context) => const LoginPage(),
-              }
-
-          ),
+              }),
         );
       },
     );
@@ -125,9 +131,7 @@ class _MyAppState extends State<MyApp> {
     if (user != null) {
       return ProfilePage(currentUserId: user.uid); // ✅ pass UID correctly
     } else {
-      return const WelcomePage();
+      return const  OnboardingScreen();
     }
-
-
   }
 }

@@ -7,10 +7,10 @@ class PetSitterCard extends StatelessWidget {
   final VoidCallback onTap;
 
   const PetSitterCard({
-    super.key,
+    Key? key,
     required this.sitter,
     required this.onTap,
-  });
+  }) : super(key: key);
 
   @override
   Widget build(BuildContext context) {
@@ -61,53 +61,46 @@ class PetSitterCard extends StatelessWidget {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      // Name and Rating
-                      Row(
-                        children: [
-                          Expanded(
-                            child: Text(
-                              sitter.name,
-                              style: const TextStyle(
-                                fontSize: 18,
-                                fontWeight: FontWeight.bold,
-                                color: Color(0xFF0C1B4D),
-                              ),
-                            ),
-                          ),
-                          if (sitter.totalRatings > 0) ...[
-                            const SizedBox(width: 8),
-                            Container(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 8,
-                                vertical: 4,
-                              ),
-                              decoration: BoxDecoration(
-                                color: const Color(0xFF429FF2).withOpacity(0.1),
-                                borderRadius: BorderRadius.circular(8),
-                              ),
-                              child: Row(
-                                children: [
-                                  const Icon(
-                                    Icons.star,
-                                    size: 16,
-                                    color: Colors.amber,
-                                  ),
-                                  const SizedBox(width: 4),
-                                  Text(
-                                    sitter.averageRating.toStringAsFixed(1),
-                                    style: const TextStyle(
-                                      fontSize: 14,
-                                      fontWeight: FontWeight.w600,
-                                      color: Color(0xFF0C1B4D),
-                                    ),
-                                  ),
-                                ],
+                      // Name
+                      Text(
+                        sitter.name,
+                        style: const TextStyle(
+                          fontSize: 18,
+                          fontWeight: FontWeight.bold,
+                          color: Color(0xFF0C1B4D),
+                        ),
+                      ),
+                      const SizedBox(height: 8),
+
+                      // Rating Stars - only show if has ratings
+                      if (sitter.totalRatings > 0) ...[
+                        Row(
+                          children: [
+                            ...List.generate(5, (index) {
+                              return Padding(
+                                padding: const EdgeInsets.only(right: 2),
+                                child: Icon(
+                                  index < sitter.averageRating.round()
+                                      ? Icons.star
+                                      : Icons.star_border,
+                                  size: 16,
+                                  color: Colors.amber,
+                                ),
+                              );
+                            }),
+                            const SizedBox(width: 6),
+                            Text(
+                              sitter.averageRating.toStringAsFixed(1),
+                              style: TextStyle(
+                                fontSize: 12,
+                                color: Colors.grey[600],
+                                fontWeight: FontWeight.w500,
                               ),
                             ),
                           ],
-                        ],
-                      ),
-                      const SizedBox(height: 6),
+                        ),
+                        const SizedBox(height: 8),
+                      ],
 
                       // Location
                       Row(
