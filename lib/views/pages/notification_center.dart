@@ -3,6 +3,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:intl/intl.dart';
 import 'package:refq_app/views/pages/booking_request_details.dart';
+import 'package:refq_app/views/pages/request_notifications_page.dart'; // صفحة الريكوستس
 
 class NotificationsPage extends StatefulWidget {
   const NotificationsPage({super.key});
@@ -17,11 +18,10 @@ class _NotificationsPageState extends State<NotificationsPage> {
   @override
   void initState() {
     super.initState();
-    userId = FirebaseAuth.instance.currentUser?.uid;
   }
 
-  /// ✅ Mark accepted/rejected notifications as read when leaving the page
-  Future<void> _markAcceptedRejectedAsRead() async {
+  // ✅ جعل كل الإشعارات غير الطلبات مقروءة عند الخروج
+  Future<void> _markAllAsReadExceptRequests() async {
     if (userId == null) return;
     try {
       final snapshot = await FirebaseFirestore.instance
@@ -32,282 +32,329 @@ class _NotificationsPageState extends State<NotificationsPage> {
 
       for (var doc in snapshot.docs) {
         final title = (doc.data()['title'] ?? '').toString();
-        if (title.contains('Request Accepted') ||
-            title.contains('Request Rejected')) {
+        // ما نخلي "New Boarding Request" تنقرا تلقائيًا
+        if (!title.contains('New Boarding Request')) {
           await doc.reference.update({'isRead': true});
         }
       }
     } catch (e) {
-      debugPrint('Error marking accepted/rejected notifications as read: $e');
+      debugPrint('Error marking notifications as read: $e');
     }
   }
 
   @override
   void dispose() {
-    // When user exits the notifications page
-    _markAcceptedRejectedAsRead();
+    _markAllAsReadExceptRequests(); // ✅ استدعاء عند الخروج من الصفحة
     super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
-    if (userId == null) {
-      return const Scaffold(
-        body: Center(child: Text("Not logged in")),
-      );
-    }
+    return StreamBuilder<User?>(
+      stream: FirebaseAuth.instance.authStateChanges(),
+      builder: (context, snapshot) {
+        if (snapshot.connectionState == ConnectionState.waiting) {
+          return const Scaffold(
+            body: Center(child: CircularProgressIndicator()),
+          );
+        }
 
-    final notificationsStream = FirebaseFirestore.instance
-        .collection('notifications')
-        .where('receiverId', isEqualTo: userId)
-        .snapshots();
+        final user = snapshot.data;
+        if (user == null) {
+          return const Scaffold(
+            body: Center(child: Text("Not logged in")),
+          );
+        }
 
-    return Scaffold(
-      backgroundColor: Colors.white,
-      body: Column(
-        children: [
-          Container(
-            height: MediaQuery.of(context).padding.top + 80,
-            width: double.infinity,
-            decoration: const BoxDecoration(
-              gradient: LinearGradient(
-                colors: [
-                  Color(0xFF64ADEF),
-                  Color(0xFFC2EBFF),
-                  Color(0xFF64ADEF),
-                ],
-                begin: Alignment.topLeft,
-                end: Alignment.bottomRight,
-              ),
-              borderRadius: BorderRadius.only(
-                bottomLeft: Radius.circular(25),
-                bottomRight: Radius.circular(25),
-              ),
-            ),
-            child: SafeArea(
-              child: Stack(
-                alignment: Alignment.center,
-                children: [
-                  const Text(
-                    'Notifications',
-                    style: TextStyle(
-                      color: Color(0xFF0C1B4D),
-                      fontWeight: FontWeight.bold,
-                      fontSize: 22,
-                    ),
+        userId = user.uid;
+
+        final notificationsStream = FirebaseFirestore.instance
+            .collection('notifications')
+            .where('receiverId', isEqualTo: userId)
+            .snapshots();
+
+        return Scaffold(
+          backgroundColor: Colors.white,
+          body: Column(
+            children: [
+              // ✅ الهيدر
+              Container(
+                height: MediaQuery.of(context).padding.top + 80,
+                width: double.infinity,
+                decoration: const BoxDecoration(
+                  gradient: LinearGradient(
+                    colors: [
+                      Color(0xFF64ADEF),
+                      Color(0xFFC2EBFF),
+                      Color(0xFF64ADEF),
+                    ],
+                    begin: Alignment.topLeft,
+                    end: Alignment.bottomRight,
                   ),
-                  Positioned(
-                    left: 10,
-                    child: IconButton(
-                      icon: const Icon(Icons.arrow_back,
-                          color: Color(0xFF0C1B4D), size: 26),
-                      onPressed: () {
-                        Navigator.pop(context);
-                      },
-                    ),
+                  borderRadius: BorderRadius.only(
+                    bottomLeft: Radius.circular(25),
+                    bottomRight: Radius.circular(25),
                   ),
-                ],
-              ),
-            ),
-          ),
-
-          // 🔹 Notifications list
-          Expanded(
-            child: StreamBuilder<QuerySnapshot>(
-              stream: notificationsStream,
-              builder: (context, snapshot) {
-                if (snapshot.connectionState == ConnectionState.waiting) {
-                  return const Center(child: CircularProgressIndicator());
-                }
-                if (!snapshot.hasData || snapshot.data!.docs.isEmpty) {
-                  return const Center(
-                    child: Text(
-                      "No notifications yet.",
-                      style: TextStyle(color: Color(0xFF0C1B4D)),
-                    ),
-                  );
-                }
-
-                // ✅ Sort notifications locally (by timestamp descending)
-                final notifications = snapshot.data!.docs.toList();
-                notifications.sort((a, b) {
-                  final tsA =
-                      (a['timestamp'] as Timestamp?)?.toDate() ?? DateTime(0);
-                  final tsB =
-                      (b['timestamp'] as Timestamp?)?.toDate() ?? DateTime(0);
-                  return tsB.compareTo(tsA); // newest first
-                });
-
-                return ListView.builder(
-                  padding:
-                  const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
-                  itemCount: notifications.length,
-                  itemBuilder: (context, index) {
-                    final data =
-                    notifications[index].data() as Map<String, dynamic>;
-
-                    final bool isRead = data['isRead'] == true;
-                    final Timestamp? ts = data['timestamp'] as Timestamp?;
-                    final DateTime? dateTime = ts?.toDate();
-                    final String timeText = dateTime != null
-                        ? DateFormat('MMM d, h:mm a').format(dateTime)
-                        : '';
-
-                    return Container(
-                      margin: const EdgeInsets.only(bottom: 18),
-                      decoration: BoxDecoration(
-                        color: isRead
-                            ? Colors.white
-                            : Colors.grey.shade200, // unread background
-                        borderRadius: BorderRadius.circular(18),
-                        boxShadow: [
-                          BoxShadow(
-                            color: Colors.blue.withOpacity(0.12),
-                            blurRadius: 8,
-                            offset: const Offset(0, 2),
-                          ),
-                        ],
-                        border: Border.all(
-                          color: Colors.blue.withOpacity(0.1),
-                          width: 1,
+                ),
+                child: SafeArea(
+                  child: Stack(
+                    alignment: Alignment.center,
+                    children: [
+                      const Text(
+                        'Notifications',
+                        style: TextStyle(
+                          color: Color(0xFF0C1B4D),
+                          fontWeight: FontWeight.bold,
+                          fontSize: 22,
                         ),
                       ),
-                      child: Padding(
-                        padding: const EdgeInsets.symmetric(
-                            horizontal: 18, vertical: 14),
+                      Positioned(
+                        left: 10,
+                        child: IconButton(
+                          icon: const Icon(Icons.arrow_back,
+                              color: Color(0xFF0C1B4D), size: 26),
+                          onPressed: () {
+                            Navigator.pop(context);
+                          },
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+
+              // ✅ زر Requests
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
+                child: StreamBuilder<QuerySnapshot>(
+                  stream: FirebaseFirestore.instance
+                      .collection('notifications')
+                      .where('receiverId', isEqualTo: userId)
+                      .where('isRead', isEqualTo: false)
+                      .where('title', isEqualTo: 'New Boarding Request')
+                      .snapshots(),
+                  builder: (context, snapshot) {
+                    final int newRequestsCount = snapshot.data?.docs.length ?? 0;
+
+                    return InkWell(
+                      onTap: () {
+                        Navigator.push(
+                          context,
+                          MaterialPageRoute(
+                            builder: (_) => const RequestNotificationsPage(),
+                          ),
+                        );
+                      },
+                      borderRadius: BorderRadius.circular(20),
+                      splashColor: Colors.blue.withOpacity(0.1),
+                      highlightColor: Colors.blue.withOpacity(0.05),
+                      child: Container(
+                        height: 55,
+                        decoration: BoxDecoration(
+                          color: Colors.white, // خلفية بيضاء
+                          borderRadius: BorderRadius.circular(20),
+                          boxShadow: [
+                            BoxShadow(
+                              color: Colors.blue.withOpacity(0.18),
+                              blurRadius: 14,
+                              spreadRadius: 2,
+                              offset: const Offset(0, 6),
+                            ),
+                            BoxShadow(
+                              color: Colors.white.withOpacity(0.6),
+                              blurRadius: 8,
+                              offset: const Offset(-2, -2),
+                            ),
+                          ],
+                        ),
+                        padding: const EdgeInsets.symmetric(horizontal: 20),
                         child: Row(
-                          crossAxisAlignment: CrossAxisAlignment.start,
+                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
                           children: [
-                            // ✅ Blue dot for unread
-                            if (!isRead)
-                              Container(
-                                width: 10,
-                                height: 10,
-                                margin:
-                                const EdgeInsets.only(top: 6, right: 10),
-                                decoration: const BoxDecoration(
-                                  color: Colors.blue,
-                                  shape: BoxShape.circle,
+                            Row(
+                              crossAxisAlignment: CrossAxisAlignment.center,
+                              children: [
+                                if (newRequestsCount > 0)
+                                  Container(
+                                    width: 12,
+                                    height: 12,
+                                    margin: const EdgeInsets.only(right: 8),
+                                    decoration: BoxDecoration(
+                                      color: Colors.blue,
+                                      shape: BoxShape.circle,
+                                      boxShadow: [
+                                        BoxShadow(
+                                          color: Colors.blue.withOpacity(0.5),
+                                          blurRadius: 4,
+                                          offset: const Offset(0, 2),
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                const Text(
+                                  'Requests',
+                                  style: TextStyle(
+                                    fontSize: 17,
+                                    fontWeight: FontWeight.bold,
+                                    color: Color(0xFF0C1B4D),
+                                    letterSpacing: 0.3,
+                                  ),
                                 ),
-                              )
-                            else
-                              const SizedBox(width: 20),
-
-                            // ✅ Notification content
-                            Expanded(
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Row(
-                                    children: [
-                                      const Icon(Icons.notifications_active,
-                                          color: Color(0xFF0C1B4D), size: 22),
-                                      const SizedBox(width: 8),
-                                      Expanded(
-                                        child: Text(
-                                          data['title'] ?? 'No Title',
-                                          style: TextStyle(
-                                            fontWeight: isRead
-                                                ? FontWeight.normal
-                                                : FontWeight.bold,
-                                            fontSize: 16,
-                                            color: const Color(0xFF0C1B4D),
-                                          ),
-                                        ),
-                                      ),
-                                    ],
-                                  ),
-                                  const SizedBox(height: 8),
-                                  Text(
-                                    data['body'] ?? '',
-                                    style: const TextStyle(
-                                      fontSize: 14,
-                                      color: Color(0xFF0C1B4D),
-                                    ),
-                                  ),
-                                  const SizedBox(height: 8),
-                                  // ✅ Timestamp in grey
-                                  if (timeText.isNotEmpty)
-                                    Text(
-                                      timeText,
-                                      style: TextStyle(
-                                        fontSize: 12,
-                                        color: Colors.grey.shade600,
-                                      ),
-                                    ),
-                                  const SizedBox(height: 10),
-
-                                  // ✅ Only show “View Request” for new boarding requests
-                                  if ((data['title'] ?? '')
-                                      .contains('New Boarding Request')) ...[
-                                    Align(
-                                      alignment: Alignment.centerRight,
-                                      child: SizedBox(
-                                        height: 38,
-                                        child: ElevatedButton(
-                                          style: ElevatedButton.styleFrom(
-                                            backgroundColor:
-                                            const Color(0xFF0C1B4D),
-                                            foregroundColor: Colors.white,
-                                            shape: RoundedRectangleBorder(
-                                              borderRadius:
-                                              BorderRadius.circular(12),
-                                            ),
-                                            padding: const EdgeInsets.symmetric(
-                                                horizontal: 20, vertical: 8),
-                                          ),
-                                          onPressed: () async {
-                                            try {
-                                              await FirebaseFirestore.instance
-                                                  .collection('notifications')
-                                                  .doc(notifications[index].id)
-                                                  .update({'isRead': true});
-
-                                              Navigator.push(
-                                                context,
-                                                MaterialPageRoute(
-                                                  builder: (_) =>
-                                                      BookingRequestDetailsPage(
-                                                        bookingId:
-                                                        data['relatedBookingId'],
-                                                      ),
-                                                ),
-                                              );
-                                            } catch (e) {
-                                              ScaffoldMessenger.of(context)
-                                                  .showSnackBar(
-                                                SnackBar(
-                                                  content: Text(
-                                                      'Error updating notification: $e'),
-                                                ),
-                                              );
-                                            }
-                                          },
-                                          child: const Text(
-                                            'View Request',
-                                            style: TextStyle(
-                                              fontSize: 14,
-                                              fontWeight: FontWeight.w600,
-                                            ),
-                                          ),
-                                        ),
-                                      ),
-                                    ),
-                                  ],
-                                ],
-                              ),
+                              ],
+                            ),
+                            const Icon(
+                              Icons.arrow_forward_ios,
+                              size: 18,
+                              color: Color(0xFF0C1B4D),
                             ),
                           ],
                         ),
                       ),
                     );
                   },
-                );
-              },
-            ),
+                ),
+              ),
+
+              // ✅ قائمة الإشعارات
+              Expanded(
+                child: StreamBuilder<QuerySnapshot>(
+                  stream: notificationsStream,
+                  builder: (context, snapshot) {
+                    if (snapshot.connectionState == ConnectionState.waiting) {
+                      return const Center(child: CircularProgressIndicator());
+                    }
+                    if (!snapshot.hasData || snapshot.data!.docs.isEmpty) {
+                      return const Center(
+                        child: Text(
+                          "No notifications yet.",
+                          style: TextStyle(color: Color(0xFF0C1B4D)),
+                        ),
+                      );
+                    }
+
+                    final notifications = snapshot.data!.docs.toList();
+                    notifications.sort((a, b) {
+                      final tsA = (a['timestamp'] as Timestamp?)?.toDate() ?? DateTime(0);
+                      final tsB = (b['timestamp'] as Timestamp?)?.toDate() ?? DateTime(0);
+                      return tsB.compareTo(tsA);
+                    });
+
+                    return ListView.builder(
+                      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
+                      itemCount: notifications.length,
+                      itemBuilder: (context, index) {
+                        final data = notifications[index].data() as Map<String, dynamic>;
+                        final bool isRead = data['isRead'] == true;
+                        final Timestamp? ts = data['timestamp'] as Timestamp?;
+                        final DateTime? dateTime = ts?.toDate();
+                        final String timeText = dateTime != null
+                            ? DateFormat('MMM d, h:mm a').format(dateTime)
+                            : '';
+
+                        // استبعاد إشعارات New Boarding Request من هنا
+                        if ((data['title'] ?? '').contains('New Boarding Request')) {
+                          return const SizedBox.shrink();
+                        }
+
+                        return Container(
+                          margin: const EdgeInsets.only(bottom: 18),
+                          decoration: BoxDecoration(
+                            color: isRead ? Colors.white : Colors.grey.shade200,
+                            borderRadius: BorderRadius.circular(18),
+                            boxShadow: [
+                              BoxShadow(
+                                color: Colors.blue.withOpacity(0.12),
+                                blurRadius: 8,
+                                offset: const Offset(0, 2),
+                              ),
+                            ],
+                            border: Border.all(
+                              color: Colors.blue.withOpacity(0.1),
+                              width: 1,
+                            ),
+                          ),
+                          child: Padding(
+                            padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 14),
+                            child: Row(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                if (!isRead)
+                                  Container(
+                                    width: 10,
+                                    height: 10,
+                                    margin: const EdgeInsets.only(top: 6, right: 10),
+                                    decoration: const BoxDecoration(
+                                      color: Colors.blue,
+                                      shape: BoxShape.circle,
+                                    ),
+                                  )
+                                else
+                                  const SizedBox(width: 20),
+                                Expanded(
+                                  child: Column(
+                                    crossAxisAlignment: CrossAxisAlignment.start,
+                                    children: [
+                                      Row(
+                                        children: [
+                                          Icon(
+                                            (data['title'] ?? '').toString().toLowerCase().contains('cancel')
+                                                ? Icons.cancel
+                                                : Icons.notifications_active,
+                                            color: (data['title'] ?? '').toString().toLowerCase().contains('cancel')
+                                                ? Colors.red
+                                                : const Color(0xFF0C1B4D),
+                                            size: 22,
+                                          ),
+
+                                          const SizedBox(width: 8),
+                                          Expanded(
+                                            child: Text(
+                                              data['title'] ?? 'No Title',
+                                              style: TextStyle(
+                                                fontWeight: isRead
+                                                    ? FontWeight.normal
+                                                    : FontWeight.bold,
+                                                fontSize: 16,
+                                                color: const Color(0xFF0C1B4D),
+                                              ),
+                                            ),
+                                          ),
+                                        ],
+                                      ),
+                                      const SizedBox(height: 8),
+                                      Text(
+                                        data['body'] ?? '',
+                                        style: const TextStyle(
+                                          fontSize: 14,
+                                          color: Color(0xFF0C1B4D),
+                                        ),
+                                      ),
+                                      if (timeText.isNotEmpty) ...[
+                                        const SizedBox(height: 8),
+                                        Text(
+                                          timeText,
+                                          style: TextStyle(
+                                            fontSize: 12,
+                                            color: Colors.grey.shade600,
+                                          ),
+                                        ),
+                                      ],
+                                    ],
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        );
+                      },
+                    );
+                  },
+                ),
+              ),
+            ],
           ),
-        ],
-      ),
+        );
+      },
     );
   }
 }
