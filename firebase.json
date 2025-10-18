@@ -18,22 +18,21 @@
       }
     }
   },
-  "functions": {
-    "source": "functions",
-    "runtime": "nodejs20",
-    "platform": "gcfv1",
-    "codebase": "default",
-    "ignore": [
-      "node_modules",
-      ".git",
-      "firebase-debug.log",
-      "firebase-debug.*.log",
-      "*.local"
-    ],
-    "predeploy": [
-      "npm --prefix \"$RESOURCE_DIR\" run build"
-    ]
-  },
+  "functions": [
+    {
+      "codebase": "default",
+      "platform": "gcfv1",
+      "ignore": [
+        "node_modules",
+        ".git",
+        "firebase-debug.log",
+        "firebase-debug.*.log",
+        "*.local"
+      ],
+      "source": "functions",
+      "runtime": "nodejs20"
+    }
+  ],
   "extensions": {
     "firestore-stripe-payments": "stripe/firestore-stripe-payments@0.3.4"
   }

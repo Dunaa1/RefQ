@@ -67,7 +67,7 @@ class PetSitter {
       id: userId,
       name: userData['name'] ?? 'Unknown',
       location: petSitterData['district_of_residence'] ?? 'Unknown Location',
-      imageUrl: userData['profile_photo'] ?? 'https://i.pravatar.cc/150?img=1',
+      imageUrl: userData['profile_photo'] ?? '',
       isAvailable: petSitterData['availability'] ?? false,
       specialty: specialty,
       speciesPricing: speciesPricing,
@@ -89,7 +89,7 @@ class PetSitter {
       'Horse': '🐴',
       'Fish': '🐠',
       'Sheep': '🐑',
-
+      'Deer': '🦌',
     };
     return iconMap[species] ?? '🐾';
   }

@@ -364,12 +364,27 @@ class _BoardingBookingPageState extends State<BoardingBookingPage> {
       backgroundColor: Colors.grey[50],
       appBar: AppBar(
         title: const Text(
-          'Book Boarding Service',
-          style: TextStyle(fontWeight: FontWeight.bold),
+          'Boarding Request',
+          style: TextStyle(
+            fontWeight: FontWeight.bold,
+            color: Color(0xFF0C1B4D),
+          ),
         ),
-        backgroundColor: Colors.white,
-        foregroundColor: Colors.black87,
+        flexibleSpace: Container(
+          decoration: const BoxDecoration(
+            gradient: LinearGradient(
+              colors: [
+                Color(0xFF64ADEF),
+                Color(0xFFC2EBFF),
+                Color(0xFF64ADEF),
+              ],
+              begin: Alignment.topLeft,
+              end: Alignment.bottomRight,
+            ),
+          ),
+        ),
         elevation: 0,
+        iconTheme: const IconThemeData(color: Color(0xFF0C1B4D)),
       ),
       body: isLoadingPets
           ? const Center(child: CircularProgressIndicator())
@@ -423,32 +438,33 @@ class _BoardingBookingPageState extends State<BoardingBookingPage> {
             // Species Pricing Info
             Container(
               margin: const EdgeInsets.all(16),
-              padding: const EdgeInsets.all(16),
               decoration: BoxDecoration(
-                color: Colors.white,
-                borderRadius: BorderRadius.circular(12),
-                boxShadow: [
-                  BoxShadow(
-                    color: Colors.black.withOpacity(0.05),
-                    blurRadius: 10,
-                    offset: const Offset(0, 2),
-                  ),
-                ],
+                color: const Color(0xFFC2EBFF).withOpacity(0.3),
+                borderRadius: BorderRadius.circular(15),
+                border: Border.all(color: const Color(0xFF429FF2).withOpacity(0.3)),
               ),
+              padding: const EdgeInsets.all(16),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  const Text(
-                    'Pricing by Species',
-                    style: TextStyle(
-                      fontSize: 18,
-                      fontWeight: FontWeight.bold,
-                    ),
+                  Row(
+                    children: const [
+                      Icon(Icons.pets, color: Color(0xFF0C1B4D), size: 20),
+                      SizedBox(width: 8),
+                      Text(
+                        'Species & Prices',
+                        style: TextStyle(
+                          fontSize: 15,
+                          fontWeight: FontWeight.w600,
+                          color: Color(0xFF0C1B4D),
+                        ),
+                      ),
+                    ],
                   ),
                   const SizedBox(height: 12),
                   ...widget.sitter.speciesPricing.map((pricing) {
                     return Padding(
-                      padding: const EdgeInsets.symmetric(vertical: 6),
+                      padding: const EdgeInsets.only(bottom: 8),
                       child: Row(
                         mainAxisAlignment: MainAxisAlignment.spaceBetween,
                         children: [
@@ -461,16 +477,29 @@ class _BoardingBookingPageState extends State<BoardingBookingPage> {
                               const SizedBox(width: 8),
                               Text(
                                 pricing.species,
-                                style: const TextStyle(fontSize: 15),
+                                style: const TextStyle(
+                                  fontSize: 14,
+                                  color: Colors.black87,
+                                ),
                               ),
                             ],
                           ),
-                          Text(
-                            '${pricing.pricePerDay.toStringAsFixed(0)} SAR/day',
-                            style: TextStyle(
-                              fontSize: 15,
-                              fontWeight: FontWeight.w600,
-                              color: Colors.grey[700],
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 12,
+                              vertical: 4,
+                            ),
+                            decoration: BoxDecoration(
+                              color: const Color(0xFF0C1B4D).withOpacity(0.1),
+                              borderRadius: BorderRadius.circular(8),
+                            ),
+                            child: Text(
+                              '${pricing.pricePerDay.toStringAsFixed(0)} SAR/day',
+                              style: const TextStyle(
+                                fontSize: 14,
+                                fontWeight: FontWeight.w600,
+                                color: Color(0xFF0C1B4D),
+                              ),
                             ),
                           ),
                         ],
@@ -705,14 +734,13 @@ class _BoardingBookingPageState extends State<BoardingBookingPage> {
               padding: const EdgeInsets.all(16),
               child: SizedBox(
                 width: double.infinity,
-                height: 50,
                 child: ElevatedButton(
                   onPressed: isSubmitting ? null : _submitBookingRequest,
                   style: ElevatedButton.styleFrom(
-                    backgroundColor: Colors.blue,
-                    foregroundColor: Colors.white,
+                    backgroundColor: const Color(0xFF0C1B4D),
+                    padding: const EdgeInsets.symmetric(vertical: 14),
                     shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(12),
+                      borderRadius: BorderRadius.circular(8),
                     ),
                   ),
                   child: isSubmitting
@@ -721,15 +749,15 @@ class _BoardingBookingPageState extends State<BoardingBookingPage> {
                     width: 20,
                     child: CircularProgressIndicator(
                       strokeWidth: 2,
-                      valueColor: AlwaysStoppedAnimation<Color>(
-                          Colors.white),
+                      valueColor: AlwaysStoppedAnimation<Color>(Colors.white),
                     ),
                   )
                       : const Text(
                     'Send Boarding Request',
                     style: TextStyle(
-                      fontSize: 16,
+                      color: Colors.white,
                       fontWeight: FontWeight.bold,
+                      fontSize: 16,
                     ),
                   ),
                 ),
