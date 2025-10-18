@@ -310,24 +310,77 @@ export const createPaymentIntent = functions
 
       const stripe = getStripe();
 
-      const session = await stripe.checkout.sessions.create({
-        mode: "payment",
-        payment_method_types: ["card"],
-        customer_email: customerEmail,
-        line_items: [
-          {
-            price_data: {
-              currency,
-              product_data: { name: "Boarding payment", metadata: { bookingId, userId } },
-              unit_amount: amountHalalas, // مثال: 15000 = 150.00 SAR
-            },
-            quantity: 1,
-          },
-        ],
-        success_url: "https://refq-e43ce.web.app/stripe-success?cs={CHECKOUT_SESSION_ID}",
-        cancel_url: "https://refq-e43ce.web.app/stripe-cancel",
-        metadata: { bookingId, userId },
-      });
+      try {
+        // 1) الحجز
+        const bookingSnap = await db.collection("Boarding_Service").doc(bookingId).get();
+        if (!bookingSnap.exists) {
+          throw new functions.https.HttpsError("not-found", "Booking not found");
+        }
+        const booking = bookingSnap.data() as any;
 
-      return { url: session.url };
+        // ⚠️ انتبهي لاسم الحقل — عدليه لو مختلف
+        const petSitterId = booking?.petSitterId || booking?.pet_sitter_id || booking?.sitterUserId;
+        if (!petSitterId) {
+          throw new functions.https.HttpsError("failed-precondition", "petSitterId missing in booking");
+        }
+
+        // 2) وثيقة petSitter: جرّب doc() ثم where(user_id == ...)
+        let psSnap = await db.collection("petSitter").doc(petSitterId).get();
+
+        if (!psSnap.exists) {
+          const query = await db
+            .collection("petSitter")
+            .where("user_id", "==", petSitterId)
+            .limit(1)
+            .get();
+
+          if (query.empty) {
+            throw new functions.https.HttpsError("not-found", "Pet sitter not found (by docId nor user_id).");
+          }
+          psSnap = query.docs[0];
+        }
+
+        const ps = psSnap.data() as any;
+        const destinationAccount = ps?.stripeAccountId;
+        if (!destinationAccount) {
+          throw new functions.https.HttpsError(
+            "failed-precondition",
+            "Pet sitter has no Stripe account connected"
+          );
+        }
+
+        // (اختياري) عمولة المنصة
+        const applicationFee = 0; // مثال: Math.floor(amountHalalas * 0.10)
+
+        // 3) إنشاء Session مع تحويل مباشر للمزوّد
+        const session = await stripe.checkout.sessions.create({
+          mode: "payment",
+          customer_email: customerEmail,
+          line_items: [
+            {
+              price_data: {
+                currency,
+                product_data: {
+                  name: "Boarding payment",
+                  metadata: { bookingId, userId, petSitterId, petSitterDoc: psSnap.id },
+                },
+                unit_amount: amountHalalas,
+              },
+              quantity: 1,
+            },
+          ],
+          success_url: "https://refq-e43ce.web.app/stripe-success?cs={CHECKOUT_SESSION_ID}",
+          cancel_url: "https://refq-e43ce.web.app/stripe-cancel",
+          metadata: { bookingId, userId, petSitterId, petSitterDoc: psSnap.id },
+          payment_intent_data: {
+            transfer_data: { destination: destinationAccount },
+            application_fee_amount: applicationFee,
+          },
+        });
+
+        return { url: session.url };
+      } catch (err: any) {
+        console.error("❌ createCheckoutSession error:", err);
+        throw new functions.https.HttpsError("internal", err.message ?? "Stripe error");
+      }
     });
