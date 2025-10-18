@@ -92,7 +92,14 @@ class _ServicesPageState extends State<ServicesPage> {
           .get();
 
       if (petSittersSnapshot.docs.isNotEmpty) {
-        var allPetSitters = petSittersSnapshot.docs;
+        // Filter out the current user from the pet sitters list
+        var allPetSitters = petSittersSnapshot.docs
+            .where((doc) {
+          final data = doc.data() as Map<String, dynamic>;
+          return data['user_id'] != widget.currentUserId;
+        })
+            .toList();
+
         allPetSitters.shuffle(Random());
         setState(() {
           randomPetSitters = allPetSitters.take(5).toList();
@@ -121,13 +128,7 @@ class _ServicesPageState extends State<ServicesPage> {
         setState(() {
           isPetSitter = true;
         });
-
-        // FIXED: Show dialog after the frame is built
-        WidgetsBinding.instance.addPostFrameCallback((_) {
-          if (mounted) {
-            _showPetSitterDialog();
-          }
-        });
+        _showPetSitterDialog();
       }
     }
   }
@@ -136,7 +137,6 @@ class _ServicesPageState extends State<ServicesPage> {
   void _showPetSitterDialog() {
     showDialog(
       context: context,
-      barrierDismissible: false, // Prevent dismissing by tapping outside
       builder: (context) => AlertDialog(
         title: const Text("Complete Your Pet Sitter Info"),
         content: const Text("Please complete your pet sitter information."),
@@ -223,6 +223,7 @@ class _ServicesPageState extends State<ServicesPage> {
   }
 
   Widget _buildPetCard(Pet pet) {
+    // Helper function to format species with title case
     String _titleCase(String s) {
       if (s.isEmpty) return s;
       return s[0].toUpperCase() + s.substring(1).toLowerCase();
@@ -242,20 +243,21 @@ class _ServicesPageState extends State<ServicesPage> {
         margin: const EdgeInsets.only(right: 18),
         child: Stack(
           children: [
+            // Main card with gradient and premium styling
             Container(
               decoration: BoxDecoration(
                 gradient: const LinearGradient(
                   begin: Alignment.topLeft,
                   end: Alignment.bottomRight,
                   colors: [
-                    Color(0xFF0C1B4D),
-                    Color(0xFF3A4F9A),
+                    Color(0xFF64ADEF),
+                    Color(0xFFC2EBFF),
                   ],
                 ),
                 borderRadius: BorderRadius.circular(24),
                 boxShadow: [
                   BoxShadow(
-                    color: const Color(0xFF0C1B4D).withOpacity(0.3),
+                    color: const Color(0xFF64ADEF).withOpacity(0.3),
                     blurRadius: 20,
                     offset: const Offset(0, 10),
                     spreadRadius: 0,
@@ -276,6 +278,7 @@ class _ServicesPageState extends State<ServicesPage> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
+                  // Pet Image with overlay gradient
                   Flexible(
                     fit: FlexFit.tight,
                     child: Stack(
@@ -308,8 +311,8 @@ class _ServicesPageState extends State<ServicesPage> {
                                     begin: Alignment.topLeft,
                                     end: Alignment.bottomRight,
                                     colors: [
-                                      const Color(0xFF0C1B4D).withOpacity(0.3),
-                                      const Color(0xFF3A4F9A).withOpacity(0.3),
+                                      const Color(0xFF64ADEF).withOpacity(0.3),
+                                      const Color(0xFFC2EBFF).withOpacity(0.3),
                                     ],
                                   ),
                                 ),
@@ -317,7 +320,7 @@ class _ServicesPageState extends State<ServicesPage> {
                                 child: const Icon(
                                   Icons.pets_rounded,
                                   size: 50,
-                                  color: Colors.white,
+                                  color: Color(0xFF0C1B4D),
                                 ),
                               );
                             },
@@ -328,8 +331,8 @@ class _ServicesPageState extends State<ServicesPage> {
                                 begin: Alignment.topLeft,
                                 end: Alignment.bottomRight,
                                 colors: [
-                                  const Color(0xFF0C1B4D).withOpacity(0.3),
-                                  const Color(0xFF3A4F9A).withOpacity(0.3),
+                                  const Color(0xFF64ADEF).withOpacity(0.3),
+                                  const Color(0xFFC2EBFF).withOpacity(0.3),
                                 ],
                               ),
                             ),
@@ -341,6 +344,7 @@ class _ServicesPageState extends State<ServicesPage> {
                             ),
                           ),
                         ),
+                        // Subtle gradient overlay for depth
                         Positioned(
                           bottom: 0,
                           left: 0,
@@ -362,14 +366,16 @@ class _ServicesPageState extends State<ServicesPage> {
                       ],
                     ),
                   ),
+
+                  // Premium info section
                   Container(
                     decoration: BoxDecoration(
                       gradient: LinearGradient(
                         begin: Alignment.topCenter,
                         end: Alignment.bottomCenter,
                         colors: [
-                          const Color(0xFF0C1B4D),
-                          const Color(0xFF3A4F9A),
+                          const Color(0xFF64ADEF),
+                          const Color(0xFFC2EBFF),
                         ],
                       ),
                     ),
@@ -386,19 +392,21 @@ class _ServicesPageState extends State<ServicesPage> {
                           style: const TextStyle(
                             fontWeight: FontWeight.w900,
                             fontSize: 16,
-                            color: Colors.white,
+                            color: Color(0xFF0C1B4D),
                             height: 1.2,
                             letterSpacing: -0.3,
                           ),
                         ),
                         const SizedBox(height: 10),
+
+                        // Premium Species Badge
                         Container(
                           padding: const EdgeInsets.symmetric(
                             horizontal: 16,
                             vertical: 8,
                           ),
                           decoration: BoxDecoration(
-                            color: Colors.white.withOpacity(0.2),
+                            color: Colors.white.withOpacity(0.5),
                             borderRadius: BorderRadius.circular(999),
                             boxShadow: [
                               BoxShadow(
@@ -408,7 +416,7 @@ class _ServicesPageState extends State<ServicesPage> {
                               ),
                             ],
                             border: Border.all(
-                              color: Colors.white.withOpacity(0.3),
+                              color: const Color(0xFF0C1B4D).withOpacity(0.2),
                               width: 2,
                             ),
                           ),
@@ -420,7 +428,7 @@ class _ServicesPageState extends State<ServicesPage> {
                             style: const TextStyle(
                               fontSize: 13,
                               fontWeight: FontWeight.w800,
-                              color: Colors.white,
+                              color: Color(0xFF0C1B4D),
                               height: 1.2,
                               letterSpacing: 0.2,
                             ),
@@ -432,6 +440,8 @@ class _ServicesPageState extends State<ServicesPage> {
                 ],
               ),
             ),
+
+            // Premium badge indicator (top right corner)
             Positioned(
               top: 12,
               right: 12,
@@ -451,7 +461,7 @@ class _ServicesPageState extends State<ServicesPage> {
                 child: const Icon(
                   Icons.favorite_rounded,
                   size: 16,
-                  color: Color(0xFF0C1B4D),
+                  color: Color(0xFF64ADEF),
                 ),
               ),
             ),
@@ -540,20 +550,21 @@ class _ServicesPageState extends State<ServicesPage> {
             margin: const EdgeInsets.only(right: 18),
             child: Stack(
               children: [
+                // Main card with gradient and premium styling
                 Container(
                   decoration: BoxDecoration(
                     gradient: const LinearGradient(
                       begin: Alignment.topLeft,
                       end: Alignment.bottomRight,
                       colors: [
-                        Color(0xFF0C1B4D),
-                        Color(0xFF3A4F9A),
+                        Color(0xFF64ADEF),
+                        Color(0xFFC2EBFF),
                       ],
                     ),
                     borderRadius: BorderRadius.circular(24),
                     boxShadow: [
                       BoxShadow(
-                        color: const Color(0xFF0C1B4D).withOpacity(0.3),
+                        color: const Color(0xFF64ADEF).withOpacity(0.3),
                         blurRadius: 20,
                         offset: const Offset(0, 10),
                         spreadRadius: 0,
@@ -574,6 +585,7 @@ class _ServicesPageState extends State<ServicesPage> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
+                      // Profile Image with overlay gradient
                       Flexible(
                         fit: FlexFit.tight,
                         child: Stack(
@@ -606,8 +618,8 @@ class _ServicesPageState extends State<ServicesPage> {
                                         begin: Alignment.topLeft,
                                         end: Alignment.bottomRight,
                                         colors: [
-                                          const Color(0xFF0C1B4D).withOpacity(0.3),
-                                          const Color(0xFF3A4F9A).withOpacity(0.3),
+                                          const Color(0xFF64ADEF).withOpacity(0.3),
+                                          const Color(0xFFC2EBFF).withOpacity(0.3),
                                         ],
                                       ),
                                     ),
@@ -626,8 +638,8 @@ class _ServicesPageState extends State<ServicesPage> {
                                     begin: Alignment.topLeft,
                                     end: Alignment.bottomRight,
                                     colors: [
-                                      const Color(0xFF0C1B4D).withOpacity(0.3),
-                                      const Color(0xFF3A4F9A).withOpacity(0.3),
+                                      const Color(0xFF64ADEF).withOpacity(0.3),
+                                      const Color(0xFFC2EBFF).withOpacity(0.3),
                                     ],
                                   ),
                                 ),
@@ -639,6 +651,7 @@ class _ServicesPageState extends State<ServicesPage> {
                                 ),
                               ),
                             ),
+                            // Subtle gradient overlay for depth
                             Positioned(
                               bottom: 0,
                               left: 0,
@@ -660,14 +673,16 @@ class _ServicesPageState extends State<ServicesPage> {
                           ],
                         ),
                       ),
+
+                      // Premium info section
                       Container(
                         decoration: BoxDecoration(
                           gradient: LinearGradient(
                             begin: Alignment.topCenter,
                             end: Alignment.bottomCenter,
                             colors: [
-                              const Color(0xFF0C1B4D),
-                              const Color(0xFF3A4F9A),
+                              const Color(0xFF64ADEF),
+                              const Color(0xFFC2EBFF),
                             ],
                           ),
                         ),
@@ -684,19 +699,21 @@ class _ServicesPageState extends State<ServicesPage> {
                               style: const TextStyle(
                                 fontWeight: FontWeight.w900,
                                 fontSize: 16,
-                                color: Colors.white,
+                                color: Color(0xFF0C1B4D),
                                 height: 1.2,
                                 letterSpacing: -0.3,
                               ),
                             ),
                             const SizedBox(height: 10),
+
+                            // Premium Rating Badge
                             Container(
                               padding: const EdgeInsets.symmetric(
                                 horizontal: 16,
                                 vertical: 8,
                               ),
                               decoration: BoxDecoration(
-                                color: Colors.white.withOpacity(0.2),
+                                color: Colors.white.withOpacity(0.5),
                                 borderRadius: BorderRadius.circular(999),
                                 boxShadow: [
                                   BoxShadow(
@@ -706,7 +723,7 @@ class _ServicesPageState extends State<ServicesPage> {
                                   ),
                                 ],
                                 border: Border.all(
-                                  color: Colors.white.withOpacity(0.3),
+                                  color: const Color(0xFF0C1B4D).withOpacity(0.2),
                                   width: 2,
                                 ),
                               ),
@@ -727,7 +744,7 @@ class _ServicesPageState extends State<ServicesPage> {
                                     style: const TextStyle(
                                       fontSize: 13,
                                       fontWeight: FontWeight.w800,
-                                      color: Colors.white,
+                                      color: Color(0xFF0C1B4D),
                                       height: 1.2,
                                       letterSpacing: 0.2,
                                     ),
@@ -741,6 +758,8 @@ class _ServicesPageState extends State<ServicesPage> {
                     ],
                   ),
                 ),
+
+                // Premium badge indicator (top right corner)
                 Positioned(
                   top: 12,
                   right: 12,
@@ -760,7 +779,7 @@ class _ServicesPageState extends State<ServicesPage> {
                     child: const Icon(
                       Icons.verified_rounded,
                       size: 16,
-                      color: Color(0xFF0C1B4D),
+                      color: Color(0xFF64ADEF),
                     ),
                   ),
                 ),
@@ -789,6 +808,7 @@ class _ServicesPageState extends State<ServicesPage> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
+                      // Greeting
                       Text(
                         'Hi, $userName!',
                         style: const TextStyle(
@@ -798,6 +818,8 @@ class _ServicesPageState extends State<ServicesPage> {
                         ),
                       ),
                       const SizedBox(height: 30),
+
+                      // Adoption Section
                       GestureDetector(
                         onTap: () {
                           Navigator.push(
@@ -828,8 +850,8 @@ class _ServicesPageState extends State<ServicesPage> {
                               ),
                               child: const Icon(
                                 Icons.arrow_forward_ios_rounded,
-                                color: Color(0xFF3A4F9A),
-                                size: 16,
+                                color: Colors.black,
+                                size: 20,
                               ),
                             ),
                           ],
@@ -850,6 +872,8 @@ class _ServicesPageState extends State<ServicesPage> {
                         ),
                       ),
                       const SizedBox(height: 30),
+
+                      // Pet Sitter Section
                       GestureDetector(
                         onTap: () {
                           Navigator.push(
@@ -880,8 +904,8 @@ class _ServicesPageState extends State<ServicesPage> {
                               ),
                               child: const Icon(
                                 Icons.arrow_forward_ios_rounded,
-                                color: Color(0xFF3A4F9A),
-                                size: 16,
+                                color: Colors.black,
+                                size: 20,
                               ),
                             ),
                           ],
