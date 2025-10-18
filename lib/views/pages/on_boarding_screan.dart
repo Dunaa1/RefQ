@@ -27,7 +27,7 @@ class _OnboardingScreenState extends State<OnboardingScreen>
       title: "Rescue Map",
       subtitle: "Be a Street Guardian",
       description:
-      "Spot an injured or lost pet? Pin their location instantly and alert our community of compassionate rescuers. Every second counts—your action could save a life.",
+      "Spot an injured pet? Pin their location instantly and alert our community of compassionate rescuers. Every second counts—your action could save a life.",
       icon: Icons.location_on_rounded,
       primaryColor: const Color(0xFF064273), // Navy Blue
       secondaryColor: const Color(0xFF0A5A8A), // Medium Blue
