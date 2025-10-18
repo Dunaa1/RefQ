@@ -191,7 +191,7 @@ class _OnboardingScreenState extends State<OnboardingScreen>
               ),
             ),
             Positioned(
-              bottom: 40,
+              bottom: 80, // Changed from 40 to 80 to move buttons higher
               left: 0,
               right: 0,
               child: Column(
