@@ -2,6 +2,9 @@ import 'package:flutter/material.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:refq_app/views/pages/custom_bottom_nav_bar.dart';
 import 'package:refq_app/views/pages/custom_top_bar.dart';
+import 'package:refq_app/data/notifications_helper.dart';
+
+
 
 class RequestsPage extends StatefulWidget {
   final String currentUserId;
@@ -279,6 +282,7 @@ class _RequestsPageState extends State<RequestsPage> {
           .delete();
 
       // إرسال إشعار للـ Pet Sitter أن المستخدم ألغى الطلب
+      // إرسال إشعار للـ Pet Sitter أن المستخدم ألغى الطلب
       if (petSitterId != null && userId != null) {
         // جلب اسم المستخدم اللي ألغى الطلب
         final userDoc = await FirebaseFirestore.instance
@@ -287,7 +291,7 @@ class _RequestsPageState extends State<RequestsPage> {
             .get();
         final userName = userDoc.data()?['name'] ?? 'A user';
 
-        // إنشاء إشعار جديد
+        // إنشاء إشعار جديد في قاعدة البيانات
         await FirebaseFirestore.instance.collection('notifications').add({
           'receiverId': petSitterId,
           'title': 'Request Cancelled',
@@ -297,7 +301,25 @@ class _RequestsPageState extends State<RequestsPage> {
           'isRead': false,
           'timestamp': FieldValue.serverTimestamp(),
         });
+
+        // 🔹 جلب توكن الـ pet sitter من Firestore
+        final sitterDoc = await FirebaseFirestore.instance
+            .collection('users')
+            .doc(petSitterId)
+            .get();
+        final sitterToken = sitterDoc.data()?['fcmToken'];
+
+        // 🔹 إرسال الإشعار فعليًا عبر FCM
+        if (sitterToken != null && sitterToken.isNotEmpty) {
+          await sendPushNotification(
+            sitterToken,
+            title: 'Request Cancelled',
+            body: '$userName has cancelled their boarding request.',
+            bookingId: docId,
+          );
+        }
       }
+
 
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
