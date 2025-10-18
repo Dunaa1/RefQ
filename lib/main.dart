@@ -87,14 +87,15 @@ class _MyAppState extends State<MyApp> {
           providers: [
             ChangeNotifierProvider(create: (_) => UserProfileController()),
           ],
-          child: MaterialApp(
-              debugShowCheckedModeBanner: false,
-              theme: ThemeData(
-                colorScheme: ColorScheme.fromSeed(
-                  seedColor: ThemeColors.babyBlue,
-                  brightness: value ? Brightness.dark : Brightness.light,
-                ),
-              ),
+            child: OverlaySupport.global(
+              child: MaterialApp(
+                  debugShowCheckedModeBanner: false,
+                  theme: ThemeData(
+                    colorScheme: ColorScheme.fromSeed(
+                      seedColor: ThemeColors.babyBlue,
+                      brightness: value ? Brightness.dark : Brightness.light,
+                    ),
+                  ),
               // 🔹 Decide landing page
               home: _buildLandingPage(),
               routes: {
@@ -120,7 +121,7 @@ class _MyAppState extends State<MyApp> {
                 },
                 '/login': (context) => const LoginPage(),
               }),
-        );
+                ));
       },
     );
   }

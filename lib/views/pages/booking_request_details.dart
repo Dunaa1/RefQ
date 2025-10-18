@@ -106,7 +106,7 @@ class _BookingRequestDetailsPageState extends State<BookingRequestDetailsPage> {
               ? 'Request Accepted'
               : 'Request Rejected',
           body: status == 'accepted'
-              ? '$sitterName has accepted your boarding request.'
+              ? '$sitterName has accepted your boarding request. You have 24 hours to pay or your request will expire'
               : '$sitterName has rejected your boarding request.',
           bookingId: widget.bookingId,
         );
@@ -150,8 +150,72 @@ class _BookingRequestDetailsPageState extends State<BookingRequestDetailsPage> {
     }
 
     if (bookingDoc == null || !bookingDoc!.exists) {
-      return const Scaffold(body: Center(child: Text('Request not found')));
+      return Scaffold(
+        backgroundColor: Colors.white,
+        body: Column(
+          children: [
+            // ✅ شريط علوي بنفس ستايل الباقي
+            Container(
+              height: MediaQuery.of(context).padding.top + 80,
+              width: double.infinity,
+              decoration: const BoxDecoration(
+                gradient: LinearGradient(
+                  colors: [
+                    Color(0xFF64ADEF),
+                    Color(0xFFC2EBFF),
+                    Color(0xFF64ADEF),
+                  ],
+                  begin: Alignment.topLeft,
+                  end: Alignment.bottomRight,
+                ),
+                borderRadius: BorderRadius.only(
+                  bottomLeft: Radius.circular(25),
+                  bottomRight: Radius.circular(25),
+                ),
+              ),
+              child: SafeArea(
+                child: Stack(
+                  alignment: Alignment.center,
+                  children: [
+                    const Text(
+                      'Request Details',
+                      style: TextStyle(
+                        color: Color(0xFF0C1B4D),
+                        fontWeight: FontWeight.bold,
+                        fontSize: 22,
+                      ),
+                    ),
+                    Positioned(
+                      left: 10,
+                      child: IconButton(
+                        icon: const Icon(Icons.arrow_back,
+                            color: Color(0xFF0C1B4D), size: 26),
+                        onPressed: () => Navigator.pop(context),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+
+            const Spacer(),
+            const Icon(Icons.info_outline, color: Colors.grey, size: 60),
+            const SizedBox(height: 18),
+            const Text(
+              'This request has been cancelled.',
+              textAlign: TextAlign.center,
+              style: TextStyle(
+                fontSize: 18,
+                color: Color(0xFF0C1B4D),
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+            const Spacer(),
+          ],
+        ),
+      );
     }
+
 
     final data = bookingDoc!.data() as Map<String, dynamic>;
     final status = data['request_status'] ?? 'pending';
@@ -309,42 +373,16 @@ class _BookingRequestDetailsPageState extends State<BookingRequestDetailsPage> {
                           if (status == 'pending')
                             Row(
                               children: [
+                                // زر Reject على اليسار
                                 Expanded(
                                   child: ElevatedButton(
-                                    onPressed: () =>
-                                        _updateStatus('accepted'),
-                                    style: ElevatedButton.styleFrom(
-                                      backgroundColor:
-                                      const Color(0xFF0C1B4D),
-                                      shape: RoundedRectangleBorder(
-                                        borderRadius:
-                                        BorderRadius.circular(10),
-                                      ),
-                                      padding: const EdgeInsets.symmetric(
-                                          vertical: 14),
-                                    ),
-                                    child: const Text(
-                                      'Accept',
-                                      style: TextStyle(
-                                        fontWeight: FontWeight.bold,
-                                        color: Colors.white,
-                                      ),
-                                    ),
-                                  ),
-                                ),
-                                const SizedBox(width: 12),
-                                Expanded(
-                                  child: ElevatedButton(
-                                    onPressed: () =>
-                                        _updateStatus('rejected'),
+                                    onPressed: () => _updateStatus('rejected'),
                                     style: ElevatedButton.styleFrom(
                                       backgroundColor: Colors.red.shade400,
                                       shape: RoundedRectangleBorder(
-                                        borderRadius:
-                                        BorderRadius.circular(10),
+                                        borderRadius: BorderRadius.circular(10),
                                       ),
-                                      padding: const EdgeInsets.symmetric(
-                                          vertical: 14),
+                                      padding: const EdgeInsets.symmetric(vertical: 14),
                                     ),
                                     child: const Text(
                                       'Reject',
@@ -355,8 +393,30 @@ class _BookingRequestDetailsPageState extends State<BookingRequestDetailsPage> {
                                     ),
                                   ),
                                 ),
+                                const SizedBox(width: 12),
+                                // زر Accept على اليمين
+                                Expanded(
+                                  child: ElevatedButton(
+                                    onPressed: () => _updateStatus('accepted'),
+                                    style: ElevatedButton.styleFrom(
+                                      backgroundColor: Colors.green.shade600, // أخضر
+                                      shape: RoundedRectangleBorder(
+                                        borderRadius: BorderRadius.circular(10),
+                                      ),
+                                      padding: const EdgeInsets.symmetric(vertical: 14),
+                                    ),
+                                    child: const Text(
+                                      'Accept',
+                                      style: TextStyle(
+                                        fontWeight: FontWeight.bold,
+                                        color: Colors.white,
+                                      ),
+                                    ),
+                                  ),
+                                ),
                               ],
                             )
+
                           else
                             Container(
                               width: double.infinity,
