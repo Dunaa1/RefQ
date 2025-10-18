@@ -87,7 +87,6 @@ class _MyAppState extends State<MyApp> {
           providers: [
             ChangeNotifierProvider(create: (_) => UserProfileController()),
           ],
-            child: OverlaySupport.global(
               child: MaterialApp(
                   debugShowCheckedModeBanner: false,
                   theme: ThemeData(
@@ -121,7 +120,7 @@ class _MyAppState extends State<MyApp> {
                 },
                 '/login': (context) => const LoginPage(),
               }),
-                ));
+                );
       },
     );
   }
