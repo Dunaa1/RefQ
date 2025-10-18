@@ -564,9 +564,10 @@ class _ProfilePageState extends State<ProfilePage> {
               );
             }),
           ],
-          // Stripe Dashboard Button (if connected)
+// Stripe Dashboard Button (only if fully connected in Stripe)
           if (petSitterData!['stripeAccountId'] != null &&
-              petSitterData!['stripeAccountId'].toString().isNotEmpty) ...[
+              petSitterData!['stripeAccountId'].toString().isNotEmpty &&
+              petSitterData!['isStripeConnected'] == true) ...[
             const SizedBox(height: 20),
             SizedBox(
               width: double.infinity,
@@ -591,6 +592,7 @@ class _ProfilePageState extends State<ProfilePage> {
               ),
             ),
           ],
+
 
         ],
       ),

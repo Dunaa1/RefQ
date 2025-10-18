@@ -117,7 +117,17 @@ export const createOnboardingLink = functions
       }
 
       const accountId = userData.stripeConnectAccountId;
+      const account = await stripe.accounts.retrieve(accountId);
 
+      // ✅ إذا المستخدم خلّص الـ Onboarding خلاص، ما يحتاج رابط جديد
+      if (account.details_submitted && account.charges_enabled) {
+        return {
+          message: "✅ Account onboarding already completed.",
+          url: null,
+        };
+      }
+
+      // ✅ إنشاء رابط الـ Onboarding الجديد فقط إذا ما خلّص
       const accountLink = await stripe.accountLinks.create({
         account: accountId,
         refresh_url: refreshUrl,
@@ -134,6 +144,7 @@ export const createOnboardingLink = functions
       );
     }
   });
+
 
 /**
  * 3️⃣ التحقق من حالة الحساب البنكي (هل مفعل للسحب أو لا)
@@ -159,6 +170,7 @@ export const getPayoutStatus = functions
         return {
           chargesEnabled: false,
           payoutsEnabled: false,
+          detailsSubmitted: false,
           message: "⚠️ No Connect account found. Please connect your account first.",
         };
       }
@@ -169,6 +181,7 @@ export const getPayoutStatus = functions
       return {
         chargesEnabled: account.charges_enabled,
         payoutsEnabled: account.payouts_enabled,
+        detailsSubmitted: account.details_submitted,
         requirements: account.requirements ?? null,
         message: account.payouts_enabled
           ? "✅ Account is fully connected and ready for payouts."
@@ -178,10 +191,11 @@ export const getPayoutStatus = functions
       console.error("❌ Error getting payout status:", error);
       throw new functions.https.HttpsError(
         "internal",
-        `Failed to get payout status: ${error.message}`
+        `Failed to get payout status: ${(error as Error).message}`
       );
     }
   });
+
 
 /**
  * 4️⃣ رابط دخول للـ Dashboard الخاص بـ Stripe Express
@@ -226,46 +240,44 @@ export const createDashboardLoginLink = functions
 /**
  * 5️⃣ حفظ stripeAccountId داخل مستند petSitter
  */
-export const saveStripeAccountId = functions.https.onCall(async (data, context) => {
-  const userId = context.auth?.uid;
+exports.saveStripeAccountId = functions.https.onCall(async (data, context) => {
+  const uid = context.auth?.uid;
   const stripeAccountId = data.stripeAccountId;
 
-  if (!userId) {
-    throw new functions.https.HttpsError("unauthenticated", "🔐 User must be logged in");
+  if (!uid) {
+    throw new functions.https.HttpsError('unauthenticated', 'User not authenticated');
   }
 
   if (!stripeAccountId) {
-    throw new functions.https.HttpsError("invalid-argument", "⚠️ Missing stripeAccountId");
+    throw new functions.https.HttpsError('invalid-argument', 'Missing Stripe Account ID');
   }
 
-  try {
-    const petSitterSnap = await db
-      .collection("petSitter")
-      .where("user_id", "==", userId)
-      .limit(1)
-      .get();
+  const petSitterRef = admin.firestore().collection('petSitter');
+  const snapshot = await petSitterRef.where('user_id', '==', uid).limit(1).get();
 
-    if (petSitterSnap.empty) {
-      throw new functions.https.HttpsError("not-found", "⚠️ No pet sitter record found");
-    }
-
-    const docRef = petSitterSnap.docs[0].ref;
-
+  if (snapshot.empty) {
+    // 🔹 إذا ما في سجل، ننشئ واحد جديد مبدئي (بدون ما نخرب على واجهة المستخدم)
+    await petSitterRef.add({
+      user_id: uid,
+      stripeAccountId: stripeAccountId,
+      createdAt: admin.firestore.FieldValue.serverTimestamp(),
+      availability: false,
+      allowed_species: [],
+      district_of_residence: "",
+      price_of_pet_day: {},
+    });
+    return { message: 'Created new pet sitter record with Stripe account ID.' };
+  } else {
+    // 🔹 إذا فيه سجل، نحدثه
+    const docRef = snapshot.docs[0].ref;
     await docRef.update({
-      stripeAccountId,
-      stripeConnected: true,
+      stripeAccountId: stripeAccountId,
       updatedAt: admin.firestore.FieldValue.serverTimestamp(),
     });
-
-    return { success: true, message: "✅ Stripe Account ID saved successfully" };
-  } catch (error: any) {
-    console.error("❌ Error saving stripeAccountId:", error);
-    throw new functions.https.HttpsError(
-      "internal",
-      `Failed to save Stripe account ID: ${error.message}`
-    );
+    return { message: 'Updated existing pet sitter record with Stripe account ID.' };
   }
 });
+
 
 export const createPaymentIntent = functions
   .runWith({ secrets: ["STRIPE_SECRET"] })

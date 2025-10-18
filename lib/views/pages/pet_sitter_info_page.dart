@@ -661,9 +661,14 @@ class _PetSitterInfoPageState extends State<PetSitterInfoPage> {
                               final statusData =
                               statusResult.data as Map<String, dynamic>;
 
-                              setState(() {
-                                _isStripeConnected = statusData['payoutsEnabled'] == true;
-                              });
+                          final payoutsEnabled = statusData['payoutsEnabled'] == true;
+                          final detailsSubmitted = statusData['detailsSubmitted'] == true;
+
+                        // ✅ تأكد أن الحساب فعلاً مفعّل بالكامل
+                          setState(() {
+                            _isStripeConnected = payoutsEnabled && detailsSubmitted;
+                          });
+
 
                               if (_isStripeConnected) {
                                 ScaffoldMessenger.of(context).showSnackBar(
