@@ -258,10 +258,46 @@ class _RequestsPageState extends State<RequestsPage> {
 
   Future<void> _cancelRequest(String docId) async {
     try {
+      // جلب بيانات الطلب قبل الحذف حتى نعرف لمن نرسل الإشعار
+      final bookingSnapshot = await FirebaseFirestore.instance
+          .collection('Boarding_Service')
+          .doc(docId)
+          .get();
+
+      if (!bookingSnapshot.exists) {
+        throw Exception("Booking not found");
+      }
+
+      final bookingData = bookingSnapshot.data() as Map<String, dynamic>;
+      final petSitterId = bookingData['petSitterId'];
+      final userId = bookingData['userId'];
+
+      // حذف الطلب
       await FirebaseFirestore.instance
           .collection('Boarding_Service')
           .doc(docId)
           .delete();
+
+      // إرسال إشعار للـ Pet Sitter أن المستخدم ألغى الطلب
+      if (petSitterId != null && userId != null) {
+        // جلب اسم المستخدم اللي ألغى الطلب
+        final userDoc = await FirebaseFirestore.instance
+            .collection('users')
+            .doc(userId)
+            .get();
+        final userName = userDoc.data()?['name'] ?? 'A user';
+
+        // إنشاء إشعار جديد
+        await FirebaseFirestore.instance.collection('notifications').add({
+          'receiverId': petSitterId,
+          'title': 'Request Cancelled',
+          'body': '$userName has cancelled their boarding request.',
+          'type': 'boarding_cancellation',
+          'relatedBookingId': docId,
+          'isRead': false,
+          'timestamp': FieldValue.serverTimestamp(),
+        });
+      }
 
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
@@ -284,6 +320,7 @@ class _RequestsPageState extends State<RequestsPage> {
       }
     }
   }
+
 
   Widget _buildRequestCard(Map<String, dynamic> data, {required bool isSent, required String docId}) {
     final petDetails = (data['petDetails'] as List?)?.isNotEmpty == true

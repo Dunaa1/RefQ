@@ -15,6 +15,7 @@ import 'package:refq_app/views/pages/user_profile_controller.dart';
 import 'package:refq_app/views/pages/user_profile_view.dart';
 import 'package:refq_app/views/pages/welcome_page.dart';
 import 'package:refq_app/views/pages/login_page.dart';
+import 'package:refq_app/views/pages/on_boarding_screan.dart';
 import 'firebase_options.dart';
 import 'package:overlay_support/overlay_support.dart';
 Future<void> _firebaseMessagingBackgroundHandler(RemoteMessage message) async {
@@ -86,14 +87,15 @@ class _MyAppState extends State<MyApp> {
           providers: [
             ChangeNotifierProvider(create: (_) => UserProfileController()),
           ],
-          child: MaterialApp(
-              debugShowCheckedModeBanner: false,
-              theme: ThemeData(
-                colorScheme: ColorScheme.fromSeed(
-                  seedColor: ThemeColors.babyBlue,
-                  brightness: value ? Brightness.dark : Brightness.light,
-                ),
-              ),
+            child: OverlaySupport.global(
+              child: MaterialApp(
+                  debugShowCheckedModeBanner: false,
+                  theme: ThemeData(
+                    colorScheme: ColorScheme.fromSeed(
+                      seedColor: ThemeColors.babyBlue,
+                      brightness: value ? Brightness.dark : Brightness.light,
+                    ),
+                  ),
               // 🔹 Decide landing page
               home: _buildLandingPage(),
               routes: {
@@ -119,7 +121,7 @@ class _MyAppState extends State<MyApp> {
                 },
                 '/login': (context) => const LoginPage(),
               }),
-        );
+                ));
       },
     );
   }
@@ -130,7 +132,7 @@ class _MyAppState extends State<MyApp> {
     if (user != null) {
       return ProfilePage(currentUserId: user.uid); // ✅ pass UID correctly
     } else {
-      return const WelcomePage();
+      return const  OnboardingScreen();
     }
   }
 }

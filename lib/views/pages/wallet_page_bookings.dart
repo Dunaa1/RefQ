@@ -1,10 +1,13 @@
 import 'package:flutter/material.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:intl/intl.dart';
-import 'payment_page.dart';
 import 'rate_pet_sitter_page.dart';
 import 'custom_top_bar.dart';
 import 'custom_bottom_nav_bar.dart';
+import 'package:cloud_functions/cloud_functions.dart';
+import 'package:firebase_auth/firebase_auth.dart';
+import 'stripe_webview_page.dart';
+
 
 class WalletPage extends StatefulWidget {
   final String userId;
@@ -138,15 +141,11 @@ class _WalletPageState extends State<WalletPage> {
         ),
       );
     } else if (currentStatus == 'pending') {
-      Navigator.push(
-        context,
-        MaterialPageRoute(
-          builder: (_) => PaymentPage(
-            bookingId: bookingId,
-            totalPrice: booking['totalPrice'].toDouble(),
-            userId: widget.userId,
-          ),
-        ),
+      _startCheckout(
+        bookingId: bookingId,
+        totalPrice: (booking['totalPrice'] as num).toDouble(),
+        userId: widget.userId,
+        customerEmail: null,
       );
     } else if (currentStatus == 'expired') {
       ScaffoldMessenger.of(context).showSnackBar(
@@ -628,4 +627,80 @@ class _WalletPageState extends State<WalletPage> {
       ),
     );
   }
+  Future<void> _startCheckout({
+    required String bookingId,
+    required double totalPrice,
+    required String userId,
+    String? customerEmail,
+  }) async {
+    try {
+      final user = FirebaseAuth.instance.currentUser;
+      if (user == null) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Please sign in first'), backgroundColor: Colors.red),
+        );
+        return;
+      }
+
+      setState(() {}); // لو تبين تعرضي لودر فوق
+
+      // region مهم: خليه ثابت عندك مثل التيم us-central1
+      final functions = FirebaseFunctions.instanceFor(region: 'us-central1');
+      final callable  = functions.httpsCallable('createCheckoutSession');
+
+      final int amountHalalas = (totalPrice * 100).toInt();
+
+      final result = await callable.call({
+        'amountHalalas': amountHalalas,
+        'currency': 'sar',
+        'bookingId': bookingId,
+        'userId': userId,
+        'customerEmail': user.email, // نستخدم إيميل الحساب المسجل
+      });
+
+      final data = result.data as Map<String, dynamic>;
+      final stripeUrl = data['url'] as String?;
+
+      if (stripeUrl == null || stripeUrl.isEmpty) {
+        throw Exception('Failed to get Stripe URL');
+      }
+
+      // افتح Stripe داخل WebView مباشرة
+      final success = await Navigator.push(
+        context,
+        MaterialPageRoute(builder: (_) => StripeWebViewPage(url: stripeUrl)),
+      );
+
+      if (success == true) {
+        // تحديث حالة الحجز بعد نجاح الدفع
+        await FirebaseFirestore.instance
+            .collection('Boarding_Service')
+            .doc(bookingId)
+            .update({
+          'booking_status': 'paid',
+          'is_paid': true,
+          'payment_completed_at': FieldValue.serverTimestamp(),
+        });
+
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(
+              content: Text('✅ Payment successful!'),
+              backgroundColor: Colors.green,
+              behavior: SnackBarBehavior.floating,
+            ),
+          );
+        }
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Payment failed: $e'), backgroundColor: Colors.red),
+        );
+      }
+    } finally {
+      if (mounted) setState(() {});
+    }
+  }
+
 }

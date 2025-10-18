@@ -266,3 +266,121 @@ export const saveStripeAccountId = functions.https.onCall(async (data, context) 
     );
   }
 });
+
+export const createPaymentIntent = functions
+  .runWith({ secrets: ["STRIPE_SECRET"] })
+  .https.onCall(async (data, context) => {
+    const { bookingId, amount, currency = "sar" } = data || {};
+
+    if (!context.auth?.uid) {
+      throw new functions.https.HttpsError("unauthenticated", "User must be logged in");
+    }
+    if (!bookingId || typeof amount !== "number") {
+      throw new functions.https.HttpsError("invalid-argument", "bookingId and amount are required");
+    }
+
+    const stripe = getStripe();
+
+    try {
+      const pi = await stripe.paymentIntents.create({
+        amount, // بالهللة/السنت
+        currency,
+        automatic_payment_methods: { enabled: true },
+        metadata: { bookingId, uid: context.auth.uid },
+      });
+
+      return { clientSecret: pi.client_secret, paymentIntentId: pi.id };
+    } catch (err: any) {
+      console.error("❌ createPaymentIntent error:", err);
+      throw new functions.https.HttpsError("internal", err.message ?? "Stripe error");
+    }
+  });
+
+  export const createCheckoutSession = functions
+    .runWith({ secrets: ["STRIPE_SECRET"] })
+    .https.onCall(async (data, context) => {
+      if (!context.auth?.uid) {
+        throw new functions.https.HttpsError("unauthenticated", "User must be logged in");
+      }
+
+      const { amountHalalas, currency = "sar", bookingId, userId, customerEmail } = data || {};
+      if (!amountHalalas || !bookingId || !userId) {
+        throw new functions.https.HttpsError("invalid-argument", "amountHalalas, bookingId, userId are required");
+      }
+
+      const stripe = getStripe();
+
+      try {
+        // 1) الحجز
+        const bookingSnap = await db.collection("Boarding_Service").doc(bookingId).get();
+        if (!bookingSnap.exists) {
+          throw new functions.https.HttpsError("not-found", "Booking not found");
+        }
+        const booking = bookingSnap.data() as any;
+
+        // ⚠️ انتبهي لاسم الحقل — عدليه لو مختلف
+        const petSitterId = booking?.petSitterId || booking?.pet_sitter_id || booking?.sitterUserId;
+        if (!petSitterId) {
+          throw new functions.https.HttpsError("failed-precondition", "petSitterId missing in booking");
+        }
+
+        // 2) وثيقة petSitter: جرّب doc() ثم where(user_id == ...)
+        let psSnap = await db.collection("petSitter").doc(petSitterId).get();
+
+        if (!psSnap.exists) {
+          const query = await db
+            .collection("petSitter")
+            .where("user_id", "==", petSitterId)
+            .limit(1)
+            .get();
+
+          if (query.empty) {
+            throw new functions.https.HttpsError("not-found", "Pet sitter not found (by docId nor user_id).");
+          }
+          psSnap = query.docs[0];
+        }
+
+        const ps = psSnap.data() as any;
+        const destinationAccount = ps?.stripeAccountId;
+        if (!destinationAccount) {
+          throw new functions.https.HttpsError(
+            "failed-precondition",
+            "Pet sitter has no Stripe account connected"
+          );
+        }
+
+        // (اختياري) عمولة المنصة
+        const applicationFee = 0; // مثال: Math.floor(amountHalalas * 0.10)
+
+        // 3) إنشاء Session مع تحويل مباشر للمزوّد
+        const session = await stripe.checkout.sessions.create({
+          mode: "payment",
+          customer_email: customerEmail,
+          line_items: [
+            {
+              price_data: {
+                currency,
+                product_data: {
+                  name: "Boarding payment",
+                  metadata: { bookingId, userId, petSitterId, petSitterDoc: psSnap.id },
+                },
+                unit_amount: amountHalalas,
+              },
+              quantity: 1,
+            },
+          ],
+          success_url: "https://refq-e43ce.web.app/stripe-success?cs={CHECKOUT_SESSION_ID}",
+          cancel_url: "https://refq-e43ce.web.app/stripe-cancel",
+          metadata: { bookingId, userId, petSitterId, petSitterDoc: psSnap.id },
+          payment_intent_data: {
+            transfer_data: { destination: destinationAccount },
+            application_fee_amount: applicationFee,
+          },
+        });
+
+        return { url: session.url };
+      } catch (err: any) {
+        console.error("❌ createCheckoutSession error:", err);
+        throw new functions.https.HttpsError("internal", err.message ?? "Stripe error");
+      }
+    });

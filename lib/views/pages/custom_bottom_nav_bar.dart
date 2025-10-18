@@ -67,7 +67,7 @@ class CustomBottomNavBar extends StatelessWidget {
                 }
               },
               icon: Icon(
-                Icons.menu,
+                Icons.home,
                 color: _iconColor(NavBarPage.services),
                 size: 38,
               ),

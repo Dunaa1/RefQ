@@ -103,8 +103,8 @@ class _WelcomePageState extends State<WelcomePage>
                     children: [
                       // logo
                       Image.asset(
-                        "assets/images/logo.png",
-                        height: 300,
+                        "assets/images/logo2.png",
+                        height: 250,
                       ),
 
                       // app name
@@ -163,7 +163,7 @@ class _WelcomePageState extends State<WelcomePage>
                           child: Ink(
                             decoration: BoxDecoration(
                               gradient: const LinearGradient(
-                                colors: [Color(0xFF0C1B4D), Color(0xFF3A4F9A)],
+                                colors: [Color(0xFF3A4F9A),Color(0xFF0C1B4D), Color(0xFF3A4F9A)],
                                 begin: Alignment.topLeft,
                                 end: Alignment.bottomRight,
                               ),
@@ -203,7 +203,7 @@ class _WelcomePageState extends State<WelcomePage>
                           child: Ink(
                             decoration: BoxDecoration(
                               gradient: const LinearGradient(
-                                colors: [Color(0xFF0C1B4D), Color(0xFF3A4F9A)],
+                                colors: [ Color(0xFF3A4F9A),Color(0xFF0C1B4D), Color(0xFF3A4F9A)],
                                 begin: Alignment.topLeft,
                                 end: Alignment.bottomRight,
                               ),
