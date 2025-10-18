@@ -182,7 +182,6 @@ class _RequestNotificationsPageState extends State<RequestNotificationsPage> {
                             else
                               const SizedBox(width: 20),
 
-                            // ✅ محتوى الإشعار
                             Expanded(
                               child: Column(
                                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -190,15 +189,15 @@ class _RequestNotificationsPageState extends State<RequestNotificationsPage> {
                                   Row(
                                     children: [
                                       const Icon(Icons.pets, color: Color(0xFF0C1B4D), size: 22),
-
                                       const SizedBox(width: 8),
                                       Expanded(
                                         child: Text(
-                                          data['title'] ?? 'No Title',
+                                          // ✅ العنوان ديناميكي حسب حالة القراءة
+                                          isRead
+                                              ? (data['title']?.replaceAll('New ', '') ?? 'Boarding Request')
+                                              : (data['title'] ?? 'New Boarding Request'),
                                           style: TextStyle(
-                                            fontWeight: isRead
-                                                ? FontWeight.normal
-                                                : FontWeight.bold,
+                                            fontWeight: isRead ? FontWeight.normal : FontWeight.bold,
                                             fontSize: 16,
                                             color: const Color(0xFF0C1B4D),
                                           ),
