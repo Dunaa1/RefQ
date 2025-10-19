@@ -1,27 +1,18 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-
-
-
     <!-- الثيم المستخدم أثناء الإقلاع (Splash screen) -->
     <style name="LaunchTheme" parent="@android:style/Theme.Light.NoTitleBar">
         <!-- صورة البداية -->
         <item name="android:windowBackground">@drawable/launch_background</item>
-
-
-
         <!-- منع التطبيق من العمل بكامل الشاشة -->
-        <item name="android:windowFullscreen">false</item>
-
         <!-- إخفاء الأشرطة العليا -->
+        <item name="android:forceDarkAllowed">false</item>
+        <item name="android:windowFullscreen">false</item>
         <item name="android:windowDrawsSystemBarBackgrounds">false</item>
-
-
+        <item name="android:windowLayoutInDisplayCutoutMode">shortEdges</item>
     </style>
-
     <!-- الثيم الأساسي للتطبيق -->
     <style name="NormalTheme" parent="@android:style/Theme.Light.NoTitleBar">
         <item name="android:windowBackground">?android:colorBackground</item>
     </style>
-
 </resources>

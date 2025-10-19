@@ -14,25 +14,20 @@ class CustomTopBar extends StatelessWidget {
     final user = FirebaseAuth.instance.currentUser;
 
     return Container(
-      height: MediaQuery.of(context).padding.top + 80,
       decoration: const BoxDecoration(
         gradient: LinearGradient(
           colors: [
-            Color(0xFF64ADEF), // bright sky blue
-            Color(0xFFC2EBFF), // very light blue
-            Color(0xFF64ADEF), // bright sky blue
+            Color(0xFF64ADEF),
+            Color(0xFFC2EBFF),
           ],
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-        ),
-        borderRadius: BorderRadius.only(
-          bottomLeft: Radius.circular(25),
-          bottomRight: Radius.circular(25),
+          begin: Alignment.centerLeft,
+          end: Alignment.centerRight,
         ),
       ),
       child: SafeArea(
+        bottom: false,
         child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 16),
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
           child: Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
@@ -53,9 +48,9 @@ class CustomTopBar extends StatelessWidget {
                   }
                 },
                 icon: const Icon(
-                  Icons.logout,
-                  color: Color(0xFF0C1B4D),
-                  size: 28,
+                  Icons.logout_rounded,
+                  color: Colors.white,
+                  size: 24,
                 ),
               ),
 
@@ -63,9 +58,10 @@ class CustomTopBar extends StatelessWidget {
               Text(
                 title,
                 style: const TextStyle(
-                  fontSize: 24,
+                  fontSize: 20,
                   fontWeight: FontWeight.bold,
-                  color: Color(0xFF0C1B4D),
+                  color: Colors.white,
+                  letterSpacing: 0.3,
                 ),
               ),
 
@@ -95,23 +91,28 @@ class CustomTopBar extends StatelessWidget {
                                 );
                               },
                               icon: const Icon(
-                                Icons.notifications,
-                                color: Color(0xFF0C1B4D),
-                                size: 28,
+                                Icons.notifications_outlined,
+                                color: Colors.white,
+                                size: 24,
                               ),
                             ),
                             if (unreadCount > 0)
                               Positioned(
-                                right: 6,
-                                top: 6,
+                                right: 8,
+                                top: 8,
                                 child: Container(
-                                  padding: const EdgeInsets.all(4),
+                                  padding: const EdgeInsets.all(5),
                                   decoration: const BoxDecoration(
                                     color: Colors.red,
                                     shape: BoxShape.circle,
                                   ),
+                                  constraints: const BoxConstraints(
+                                    minWidth: 18,
+                                    minHeight: 18,
+                                  ),
                                   child: Text(
-                                    unreadCount.toString(),
+                                    unreadCount > 9 ? '9+' : unreadCount.toString(),
+                                    textAlign: TextAlign.center,
                                     style: const TextStyle(
                                       color: Colors.white,
                                       fontSize: 10,
@@ -135,18 +136,17 @@ class CustomTopBar extends StatelessWidget {
                         );
                       },
                       icon: const Icon(
-                        Icons.notifications,
-                        color: Color(0xFF0C1B4D),
-                        size: 28,
+                        Icons.notifications_outlined,
+                        color: Colors.white,
+                        size: 24,
                       ),
                     ),
-
                   IconButton(
                     onPressed: () {},
                     icon: const Icon(
-                      Icons.chat_bubble_outline,
-                      color: Color(0xFF0C1B4D),
-                      size: 28,
+                      Icons.chat_bubble_outline_rounded,
+                      color: Colors.white,
+                      size: 24,
                     ),
                   ),
                 ],
