@@ -9,7 +9,9 @@ import 'pet_details_page.dart';
 import '../widgets/pet_sitter_details.dart';
 import 'pet_sitter_models.dart';
 import 'pet.dart';
-import 'pet_card.dart';
+import 'chat_list_page.dart';
+import 'notification_center.dart';
+
 
 class ServicesPage extends StatefulWidget {
   final String currentUserId;
@@ -112,9 +114,30 @@ class _ServicesPageState extends State<ServicesPage> with TickerProviderStateMix
         })
             .toList();
 
+        // First: Shuffle to get random selection
         allPetSitters.shuffle(Random());
+
+        // Second: Take 5 random pet sitters
+        var selectedPetSitters = allPetSitters.take(5).toList();
+
+        // Third: Sort those 5 by rating (highest first)
+        selectedPetSitters.sort((a, b) {
+          final dataA = a.data() as Map<String, dynamic>;
+          final dataB = b.data() as Map<String, dynamic>;
+
+          final ratingA = dataA['average_rating'] is num
+              ? (dataA['average_rating'] as num).toDouble()
+              : 0.0;
+          final ratingB = dataB['average_rating'] is num
+              ? (dataB['average_rating'] as num).toDouble()
+              : 0.0;
+
+          // Sort descending (highest rating first)
+          return ratingB.compareTo(ratingA);
+        });
+
         setState(() {
-          randomPetSitters = allPetSitters.take(5).toList();
+          randomPetSitters = selectedPetSitters;
         });
       }
     } catch (e) {
@@ -726,40 +749,144 @@ class _ServicesPageState extends State<ServicesPage> with TickerProviderStateMix
                             ),
                             Row(
                               children: [
-                                GestureDetector(
-                                  onTap: () {
-                                    // TODO: Navigate to chat page
+                                // Notifications Icon with badge
+                                StreamBuilder<QuerySnapshot>(
+                                  stream: FirebaseFirestore.instance
+                                      .collection('notifications')
+                                      .where('receiverId', isEqualTo: widget.currentUserId)
+                                      .where('isRead', isEqualTo: false)
+                                      .snapshots(),
+                                  builder: (context, snapshot) {
+                                    final unreadNotifications = snapshot.data?.docs.length ?? 0;
+
+                                    return Stack(
+                                      clipBehavior: Clip.none,
+                                      children: [
+                                        GestureDetector(
+                                          onTap: () {
+                                            Navigator.push(
+                                              context,
+                                              MaterialPageRoute(
+                                                builder: (context) => const NotificationsPage(),
+                                              ),
+                                            );
+                                          },
+                                          child: Container(
+                                            padding: const EdgeInsets.all(8),
+                                            decoration: BoxDecoration(
+                                              color: Colors.white.withOpacity(0.3),
+                                              borderRadius: BorderRadius.circular(12),
+                                            ),
+                                            child: const Icon(
+                                              Icons.notifications_outlined,
+                                              color: Colors.white,
+                                              size: 22,
+                                            ),
+                                          ),
+                                        ),
+                                        // Unread notifications badge
+                                        if (unreadNotifications > 0)
+                                          Positioned(
+                                            right: 4,
+                                            top: 4,
+                                            child: Container(
+                                              padding: const EdgeInsets.all(4),
+                                              decoration: const BoxDecoration(
+                                                color: Colors.red,
+                                                shape: BoxShape.circle,
+                                              ),
+                                              constraints: const BoxConstraints(
+                                                minWidth: 16,
+                                                minHeight: 16,
+                                              ),
+                                              child: Text(
+                                                unreadNotifications > 9 ? '9+' : unreadNotifications.toString(),
+                                                textAlign: TextAlign.center,
+                                                style: const TextStyle(
+                                                  color: Colors.white,
+                                                  fontSize: 9,
+                                                  fontWeight: FontWeight.bold,
+                                                ),
+                                              ),
+                                            ),
+                                          ),
+                                      ],
+                                    );
                                   },
-                                  child: Container(
-                                    padding: const EdgeInsets.all(8),
-                                    decoration: BoxDecoration(
-                                      color: Colors.white.withOpacity(0.3),
-                                      borderRadius: BorderRadius.circular(12),
-                                    ),
-                                    child: const Icon(
-                                      Icons.chat_bubble_outline,
-                                      color: Colors.white,
-                                      size: 22,
-                                    ),
-                                  ),
                                 ),
                                 const SizedBox(width: 12),
-                                GestureDetector(
-                                  onTap: () {
-                                    // TODO: Navigate to notifications page
+                                // Chat Icon with badge
+                                StreamBuilder<QuerySnapshot>(
+                                  stream: FirebaseFirestore.instance
+                                      .collection('chatRooms')
+                                      .where('participants', arrayContains: widget.currentUserId)
+                                      .snapshots(),
+                                  builder: (context, snapshot) {
+                                    int totalUnread = 0;
+                                    if (snapshot.hasData) {
+                                      for (var doc in snapshot.data!.docs) {
+                                        final data = doc.data() as Map<String, dynamic>;
+                                        final unreadCount = data['unreadCount'] as Map<String, dynamic>?;
+                                        if (unreadCount != null) {
+                                          totalUnread += (unreadCount[widget.currentUserId] as int? ?? 0);
+                                        }
+                                      }
+                                    }
+
+                                    return Stack(
+                                      clipBehavior: Clip.none,
+                                      children: [
+                                        GestureDetector(
+                                          onTap: () {
+                                            Navigator.push(
+                                              context,
+                                              MaterialPageRoute(
+                                                builder: (context) => const ChatListPage(),
+                                              ),
+                                            );
+                                          },
+                                          child: Container(
+                                            padding: const EdgeInsets.all(8),
+                                            decoration: BoxDecoration(
+                                              color: Colors.white.withOpacity(0.3),
+                                              borderRadius: BorderRadius.circular(12),
+                                            ),
+                                            child: const Icon(
+                                              Icons.chat_bubble_outline,
+                                              color: Colors.white,
+                                              size: 22,
+                                            ),
+                                          ),
+                                        ),
+                                        // Unread messages badge
+                                        if (totalUnread > 0)
+                                          Positioned(
+                                            right: 4,
+                                            top: 4,
+                                            child: Container(
+                                              padding: const EdgeInsets.all(4),
+                                              decoration: const BoxDecoration(
+                                                color: Colors.red,
+                                                shape: BoxShape.circle,
+                                              ),
+                                              constraints: const BoxConstraints(
+                                                minWidth: 16,
+                                                minHeight: 16,
+                                              ),
+                                              child: Text(
+                                                totalUnread > 9 ? '9+' : totalUnread.toString(),
+                                                textAlign: TextAlign.center,
+                                                style: const TextStyle(
+                                                  color: Colors.white,
+                                                  fontSize: 9,
+                                                  fontWeight: FontWeight.bold,
+                                                ),
+                                              ),
+                                            ),
+                                          ),
+                                      ],
+                                    );
                                   },
-                                  child: Container(
-                                    padding: const EdgeInsets.all(8),
-                                    decoration: BoxDecoration(
-                                      color: Colors.white.withOpacity(0.3),
-                                      borderRadius: BorderRadius.circular(12),
-                                    ),
-                                    child: const Icon(
-                                      Icons.notifications_outlined,
-                                      color: Colors.white,
-                                      size: 22,
-                                    ),
-                                  ),
                                 ),
                               ],
                             ),

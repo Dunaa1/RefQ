@@ -58,7 +58,6 @@ class CustomBottomNavBar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      height: 56,
       decoration: const BoxDecoration(
         gradient: LinearGradient(
           colors: [
@@ -71,125 +70,128 @@ class CustomBottomNavBar extends StatelessWidget {
       ),
       child: SafeArea(
         top: false,
-        child: Row(
-          mainAxisAlignment: MainAxisAlignment.spaceAround,
-          children: [
-            _buildNavItem(
-              icon: Icons.home_rounded,
-              page: NavBarPage.services,
-              onTap: currentUserId != null && currentPage != NavBarPage.services
-                  ? () {
-                Navigator.pushReplacement(
-                  context,
-                  PageRouteBuilder(
-                    pageBuilder: (context, animation, secondaryAnimation) =>
-                        ServicesPage(currentUserId: currentUserId!),
-                    transitionsBuilder:
-                        (context, animation, secondaryAnimation, child) {
-                      return FadeTransition(
-                        opacity: animation,
-                        child: child,
-                      );
-                    },
-                    transitionDuration: const Duration(milliseconds: 150),
-                  ),
-                );
-              }
-                  : null,
-            ),
-            _buildNavItem(
-              icon: Icons.assignment_rounded,
-              page: NavBarPage.requests,
-              onTap: currentUserId != null && currentPage != NavBarPage.requests
-                  ? () {
-                Navigator.pushReplacement(
-                  context,
-                  PageRouteBuilder(
-                    pageBuilder: (context, animation, secondaryAnimation) =>
-                        RequestsPage(currentUserId: currentUserId!),
-                    transitionsBuilder:
-                        (context, animation, secondaryAnimation, child) {
-                      return FadeTransition(
-                        opacity: animation,
-                        child: child,
-                      );
-                    },
-                    transitionDuration: const Duration(milliseconds: 150),
-                  ),
-                );
-              }
-                  : null,
-            ),
-            _buildNavItem(
-              icon: Icons.location_on_rounded,
-              page: NavBarPage.location,
-              onTap: currentUserId != null && currentPage != NavBarPage.location
-                  ? () {
-                Navigator.pushReplacement(
-                  context,
-                  PageRouteBuilder(
-                    pageBuilder: (context, animation, secondaryAnimation) =>
-                        LocationPage(userId: currentUserId!),
-                    transitionsBuilder:
-                        (context, animation, secondaryAnimation, child) {
-                      return FadeTransition(
-                        opacity: animation,
-                        child: child,
-                      );
-                    },
-                    transitionDuration: const Duration(milliseconds: 150),
-                  ),
-                );
-              }
-                  : null,
-            ),
-            _buildNavItem(
-              icon: Icons.account_balance_wallet_rounded,
-              page: NavBarPage.wallet,
-              onTap: currentUserId != null && currentPage != NavBarPage.wallet
-                  ? () {
-                Navigator.pushReplacement(
-                  context,
-                  PageRouteBuilder(
-                    pageBuilder: (context, animation, secondaryAnimation) =>
-                        WalletPage(userId: currentUserId!),
-                    transitionsBuilder:
-                        (context, animation, secondaryAnimation, child) {
-                      return FadeTransition(
-                        opacity: animation,
-                        child: child,
-                      );
-                    },
-                    transitionDuration: const Duration(milliseconds: 150),
-                  ),
-                );
-              }
-                  : null,
-            ),
-            _buildNavItem(
-              icon: Icons.person_rounded,
-              page: NavBarPage.profile,
-              onTap: currentUserId != null && currentPage != NavBarPage.profile
-                  ? () {
-                Navigator.pushReplacement(
-                  context,
-                  PageRouteBuilder(
-                    pageBuilder: (context, animation, secondaryAnimation) =>
-                        ProfilePage(currentUserId: currentUserId!),
-                    transitionsBuilder:
-                        (context, animation, secondaryAnimation, child) {
-                      return FadeTransition(
-                        opacity: animation,
-                        child: child,
-                      );
-                    },
-                    transitionDuration: const Duration(milliseconds: 150),
-                  ),
-                );
-              }
-                  : null,
-            ),
-          ],
+        child: Container(
+          height: 56,
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.spaceAround,
+            children: [
+              _buildNavItem(
+                icon: Icons.home_rounded,
+                page: NavBarPage.services,
+                onTap: currentUserId != null && currentPage != NavBarPage.services
+                    ? () {
+                  Navigator.pushReplacement(
+                    context,
+                    PageRouteBuilder(
+                      pageBuilder: (context, animation, secondaryAnimation) =>
+                          ServicesPage(currentUserId: currentUserId!),
+                      transitionsBuilder:
+                          (context, animation, secondaryAnimation, child) {
+                        return FadeTransition(
+                          opacity: animation,
+                          child: child,
+                        );
+                      },
+                      transitionDuration: const Duration(milliseconds: 150),
+                    ),
+                  );
+                }
+                    : null,
+              ),
+              _buildNavItem(
+                icon: Icons.assignment_rounded,
+                page: NavBarPage.requests,
+                onTap: currentUserId != null && currentPage != NavBarPage.requests
+                    ? () {
+                  Navigator.pushReplacement(
+                    context,
+                    PageRouteBuilder(
+                      pageBuilder: (context, animation, secondaryAnimation) =>
+                          RequestsPage(currentUserId: currentUserId!),
+                      transitionsBuilder:
+                          (context, animation, secondaryAnimation, child) {
+                        return FadeTransition(
+                          opacity: animation,
+                          child: child,
+                        );
+                      },
+                      transitionDuration: const Duration(milliseconds: 150),
+                    ),
+                  );
+                }
+                    : null,
+              ),
+              _buildNavItem(
+                icon: Icons.location_on_rounded,
+                page: NavBarPage.location,
+                onTap: currentUserId != null && currentPage != NavBarPage.location
+                    ? () {
+                  Navigator.pushReplacement(
+                    context,
+                    PageRouteBuilder(
+                      pageBuilder: (context, animation, secondaryAnimation) =>
+                          LocationPage(userId: currentUserId!),
+                      transitionsBuilder:
+                          (context, animation, secondaryAnimation, child) {
+                        return FadeTransition(
+                          opacity: animation,
+                          child: child,
+                        );
+                      },
+                      transitionDuration: const Duration(milliseconds: 150),
+                    ),
+                  );
+                }
+                    : null,
+              ),
+              _buildNavItem(
+                icon: Icons.account_balance_wallet_rounded,
+                page: NavBarPage.wallet,
+                onTap: currentUserId != null && currentPage != NavBarPage.wallet
+                    ? () {
+                  Navigator.pushReplacement(
+                    context,
+                    PageRouteBuilder(
+                      pageBuilder: (context, animation, secondaryAnimation) =>
+                          WalletPage(userId: currentUserId!),
+                      transitionsBuilder:
+                          (context, animation, secondaryAnimation, child) {
+                        return FadeTransition(
+                          opacity: animation,
+                          child: child,
+                        );
+                      },
+                      transitionDuration: const Duration(milliseconds: 150),
+                    ),
+                  );
+                }
+                    : null,
+              ),
+              _buildNavItem(
+                icon: Icons.person_rounded,
+                page: NavBarPage.profile,
+                onTap: currentUserId != null && currentPage != NavBarPage.profile
+                    ? () {
+                  Navigator.pushReplacement(
+                    context,
+                    PageRouteBuilder(
+                      pageBuilder: (context, animation, secondaryAnimation) =>
+                          ProfilePage(currentUserId: currentUserId!),
+                      transitionsBuilder:
+                          (context, animation, secondaryAnimation, child) {
+                        return FadeTransition(
+                          opacity: animation,
+                          child: child,
+                        );
+                      },
+                      transitionDuration: const Duration(milliseconds: 150),
+                    ),
+                  );
+                }
+                    : null,
+              ),
+            ],
+          ),
         ),
       ),
     );
