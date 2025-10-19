@@ -3,6 +3,8 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:refq_app/views/pages/custom_bottom_nav_bar.dart';
 import 'package:refq_app/views/pages/custom_top_bar.dart';
 import 'package:refq_app/data/notifications_helper.dart';
+import 'package:firebase_auth/firebase_auth.dart';
+
 
 
 
@@ -294,6 +296,8 @@ class _RequestsPageState extends State<RequestsPage> {
         // إنشاء إشعار جديد في قاعدة البيانات
         await FirebaseFirestore.instance.collection('notifications').add({
           'receiverId': petSitterId,
+          'senderId': FirebaseAuth.instance.currentUser?.uid, // الشخص اللي أرسل الإشعار
+
           'title': 'Request Cancelled',
           'body': '$userName has cancelled their boarding request.',
           'type': 'boarding_cancellation',

@@ -3,7 +3,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:intl/intl.dart';
 import 'package:refq_app/views/pages/booking_request_details.dart';
-import 'package:refq_app/views/pages/request_notifications_page.dart'; // صفحة الريكوستس
+import 'package:refq_app/views/pages/request_notifications_page.dart';
 
 class NotificationsPage extends StatefulWidget {
   const NotificationsPage({super.key});
@@ -32,7 +32,6 @@ class _NotificationsPageState extends State<NotificationsPage> {
 
       for (var doc in snapshot.docs) {
         final title = (doc.data()['title'] ?? '').toString();
-        // ما نخلي "New Boarding Request" تنقرا تلقائيًا
         if (!title.contains('New Boarding Request')) {
           await doc.reference.update({'isRead': true});
         }
@@ -44,7 +43,7 @@ class _NotificationsPageState extends State<NotificationsPage> {
 
   @override
   void dispose() {
-    _markAllAsReadExceptRequests(); // ✅ استدعاء عند الخروج من الصفحة
+    _markAllAsReadExceptRequests();
     super.dispose();
   }
 
@@ -131,10 +130,10 @@ class _NotificationsPageState extends State<NotificationsPage> {
                       .collection('notifications')
                       .where('receiverId', isEqualTo: userId)
                       .where('isRead', isEqualTo: false)
-                      .where('title', isEqualTo: 'New Boarding Request')
+                      .where('title', whereIn: ['New Boarding Request', 'New Adoption Request'])
                       .snapshots(),
                   builder: (context, snapshot) {
-                    final int newRequestsCount = snapshot.data?.docs.length ?? 0;
+                    final newRequestsCount = snapshot.data?.docs.length ?? 0; // عداد واحد لكل الريكوستات
 
                     return InkWell(
                       onTap: () {
@@ -151,7 +150,7 @@ class _NotificationsPageState extends State<NotificationsPage> {
                       child: Container(
                         height: 55,
                         decoration: BoxDecoration(
-                          color: Colors.white, // خلفية بيضاء
+                          color: Colors.white,
                           borderRadius: BorderRadius.circular(20),
                           boxShadow: [
                             BoxShadow(
@@ -176,8 +175,8 @@ class _NotificationsPageState extends State<NotificationsPage> {
                               children: [
                                 if (newRequestsCount > 0)
                                   Container(
-                                    width: 12,
-                                    height: 12,
+                                    width: 20,
+                                    height: 20,
                                     margin: const EdgeInsets.only(right: 8),
                                     decoration: BoxDecoration(
                                       color: Colors.blue,
@@ -190,7 +189,17 @@ class _NotificationsPageState extends State<NotificationsPage> {
                                         ),
                                       ],
                                     ),
+                                    alignment: Alignment.center,
+                                    child: Text(
+                                      '$newRequestsCount',
+                                      style: const TextStyle(
+                                        color: Colors.white,
+                                        fontSize: 12,
+                                        fontWeight: FontWeight.bold,
+                                      ),
+                                    ),
                                   ),
+
                                 const Text(
                                   'Requests',
                                   style: TextStyle(
@@ -234,117 +243,145 @@ class _NotificationsPageState extends State<NotificationsPage> {
 
                     final notifications = snapshot.data!.docs.toList();
                     notifications.sort((a, b) {
-                      final tsA = (a['timestamp'] as Timestamp?)?.toDate() ?? DateTime(0);
-                      final tsB = (b['timestamp'] as Timestamp?)?.toDate() ?? DateTime(0);
+                      final tsA =
+                          (a['timestamp'] as Timestamp?)?.toDate() ?? DateTime(0);
+                      final tsB =
+                          (b['timestamp'] as Timestamp?)?.toDate() ?? DateTime(0);
                       return tsB.compareTo(tsA);
                     });
 
                     return ListView.builder(
-                      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 20, vertical: 16),
                       itemCount: notifications.length,
                       itemBuilder: (context, index) {
-                        final data = notifications[index].data() as Map<String, dynamic>;
+                        final data =
+                        notifications[index].data() as Map<String, dynamic>;
                         final bool isRead = data['isRead'] == true;
                         final Timestamp? ts = data['timestamp'] as Timestamp?;
                         final DateTime? dateTime = ts?.toDate();
                         final String timeText = dateTime != null
                             ? DateFormat('MMM d, h:mm a').format(dateTime)
                             : '';
+                        final title = (data['title'] ?? '').toString();
 
-                        // استبعاد إشعارات New Boarding Request من هنا
-                        if ((data['title'] ?? '').contains('New Boarding Request')) {
+                        if (title == 'New Boarding Request' ||
+                            title == 'New Adoption Request') {
                           return const SizedBox.shrink();
                         }
 
-                        return Container(
-                          margin: const EdgeInsets.only(bottom: 18),
-                          decoration: BoxDecoration(
-                            color: isRead ? Colors.white : Colors.grey.shade200,
-                            borderRadius: BorderRadius.circular(18),
-                            boxShadow: [
-                              BoxShadow(
-                                color: Colors.blue.withOpacity(0.12),
-                                blurRadius: 8,
-                                offset: const Offset(0, 2),
-                              ),
-                            ],
-                            border: Border.all(
-                              color: Colors.blue.withOpacity(0.1),
-                              width: 1,
-                            ),
-                          ),
-                          child: Padding(
-                            padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 14),
-                            child: Row(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                if (!isRead)
-                                  Container(
-                                    width: 10,
-                                    height: 10,
-                                    margin: const EdgeInsets.only(top: 6, right: 10),
-                                    decoration: const BoxDecoration(
-                                      color: Colors.blue,
-                                      shape: BoxShape.circle,
-                                    ),
-                                  )
-                                else
-                                  const SizedBox(width: 20),
-                                Expanded(
-                                  child: Column(
-                                    crossAxisAlignment: CrossAxisAlignment.start,
-                                    children: [
-                                      Row(
-                                        children: [
-                                          Icon(
-                                            (data['title'] ?? '').toString().toLowerCase().contains('cancel')
-                                                ? Icons.cancel
-                                                : Icons.notifications_active,
-                                            color: (data['title'] ?? '').toString().toLowerCase().contains('cancel')
-                                                ? Colors.red
-                                                : const Color(0xFF0C1B4D),
-                                            size: 22,
-                                          ),
+                        return FutureBuilder<DocumentSnapshot>(
+                          future: FirebaseFirestore.instance
+                              .collection('users')
+                              .doc(data['senderId'])
+                              .get(),
+                          builder: (context, userSnapshot) {
+                            Widget senderAvatar = const CircleAvatar(
+                              radius: 20,
+                              backgroundColor: Colors.grey,
+                              child: Icon(Icons.person, color: Colors.white),
+                            );
 
-                                          const SizedBox(width: 8),
-                                          Expanded(
-                                            child: Text(
-                                              data['title'] ?? 'No Title',
-                                              style: TextStyle(
-                                                fontWeight: isRead
-                                                    ? FontWeight.normal
-                                                    : FontWeight.bold,
-                                                fontSize: 16,
-                                                color: const Color(0xFF0C1B4D),
+                            if (userSnapshot.hasData && userSnapshot.data!.exists) {
+                              final userData =
+                              userSnapshot.data!.data() as Map<String, dynamic>;
+                              final photoUrl = userData['profile_photo'] as String?;
+                              final name = userData['name'] as String? ?? '';
+
+                              if (photoUrl != null && photoUrl.isNotEmpty) {
+                                senderAvatar = CircleAvatar(
+                                  radius: 20,
+                                  backgroundImage: NetworkImage(photoUrl),
+                                );
+                              } else if (name.isNotEmpty) {
+                                senderAvatar = CircleAvatar(
+                                  radius: 20,
+                                  backgroundColor: Colors.blue,
+                                  child: Text(
+                                    name[0].toUpperCase(),
+                                    style: const TextStyle(
+                                        color: Colors.white,
+                                        fontWeight: FontWeight.bold),
+                                  ),
+                                );
+                              }
+                            }
+
+                            return Container(
+                              margin: const EdgeInsets.only(bottom: 18),
+                              decoration: BoxDecoration(
+                                color: isRead ? Colors.white : Colors.grey.shade200,
+                                borderRadius: BorderRadius.circular(18),
+                                boxShadow: [
+                                  BoxShadow(
+                                      color: Colors.blue.withOpacity(0.12),
+                                      blurRadius: 8,
+                                      offset: const Offset(0, 2)),
+                                ],
+                                border: Border.all(
+                                  color: Colors.blue.withOpacity(0.1),
+                                  width: 1,
+                                ),
+                              ),
+                              padding: const EdgeInsets.all(12),
+                              child: Row(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  senderAvatar, // الصورة على اليسار
+                                  const SizedBox(width: 12),
+                                  Expanded(
+                                    child: Column(
+                                      crossAxisAlignment: CrossAxisAlignment.start,
+                                      children: [
+                                        Row(
+                                          children: [
+                                            Icon(
+                                              title.toLowerCase().contains('cancel')
+                                                  ? Icons.cancel
+                                                  : Icons.notifications_active,
+                                              color: title.toLowerCase().contains('cancel')
+                                                  ? Colors.red
+                                                  : const Color(0xFF0C1B4D),
+                                              size: 22,
+                                            ),
+                                            const SizedBox(width: 8),
+                                            Expanded(
+                                              child: Text(
+                                                data['title'] ?? 'No Title',
+                                                style: TextStyle(
+                                                  fontWeight: isRead
+                                                      ? FontWeight.normal
+                                                      : FontWeight.bold,
+                                                  fontSize: 16,
+                                                  color: const Color(0xFF0C1B4D),
+                                                ),
                                               ),
+                                            ),
+                                          ],
+                                        ),
+                                        const SizedBox(height: 8),
+                                        Text(
+                                          data['body'] ?? '',
+                                          style: const TextStyle(
+                                              fontSize: 14, color: Color(0xFF0C1B4D)),
+                                        ),
+                                        if (timeText.isNotEmpty) ...[
+                                          const SizedBox(height: 8),
+                                          Text(
+                                            timeText,
+                                            style: TextStyle(
+                                              fontSize: 12,
+                                              color: Colors.grey.shade600,
                                             ),
                                           ),
                                         ],
-                                      ),
-                                      const SizedBox(height: 8),
-                                      Text(
-                                        data['body'] ?? '',
-                                        style: const TextStyle(
-                                          fontSize: 14,
-                                          color: Color(0xFF0C1B4D),
-                                        ),
-                                      ),
-                                      if (timeText.isNotEmpty) ...[
-                                        const SizedBox(height: 8),
-                                        Text(
-                                          timeText,
-                                          style: TextStyle(
-                                            fontSize: 12,
-                                            color: Colors.grey.shade600,
-                                          ),
-                                        ),
                                       ],
-                                    ],
+                                    ),
                                   ),
-                                ),
-                              ],
-                            ),
-                          ),
+                                ],
+                              ),
+                            );
+                          },
                         );
                       },
                     );

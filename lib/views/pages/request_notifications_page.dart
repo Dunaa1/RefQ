@@ -1,295 +1,456 @@
 import 'package:flutter/material.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
-import 'package:firebase_auth/firebase_auth.dart';
 import 'package:intl/intl.dart';
-import 'package:refq_app/views/pages/booking_request_details.dart';
+import 'package:firebase_auth/firebase_auth.dart';
+import 'package:refq_app/data/notifications_helper.dart'; // نفس ملف الإشعارات اللي تستخدمينه
+
 
 class RequestNotificationsPage extends StatefulWidget {
   const RequestNotificationsPage({super.key});
 
   @override
-  State<RequestNotificationsPage> createState() =>
-      _RequestNotificationsPageState();
+  State<RequestNotificationsPage> createState() => _RequestsPageState();
 }
 
-class _RequestNotificationsPageState extends State<RequestNotificationsPage> {
-  String? userId;
+class _RequestsPageState extends State<RequestNotificationsPage> {
+  bool isLoading = true;
+  List<DocumentSnapshot> boardingRequests = [];
+  List<DocumentSnapshot> adoptionRequests = [];
 
   @override
   void initState() {
     super.initState();
-    userId = FirebaseAuth.instance.currentUser?.uid;
+    _loadRequests();
+  }
+
+  Future<void> _loadRequests() async {
+    setState(() => isLoading = true);
+    try {
+      final currentUserId = FirebaseAuth.instance.currentUser?.uid;
+
+      // Boarding Requests pending
+      final boardingSnapshot = await FirebaseFirestore.instance
+          .collection('Boarding_Service')
+          .where('petSitterId', isEqualTo: currentUserId)
+          .where('request_status', isEqualTo: 'pending')
+          .get();
+
+      // Adoption Requests pending
+      final adoptionSnapshot = await FirebaseFirestore.instance
+          .collection('Adoption_Service')
+          .where('ownerId', isEqualTo: currentUserId)
+          .where('request_status', isEqualTo: 'pending')
+          .get();
+
+      setState(() {
+        boardingRequests = boardingSnapshot.docs;
+        adoptionRequests = adoptionSnapshot.docs;
+        isLoading = false;
+      });
+    } catch (e) {
+      print('Error loading requests: $e');
+      setState(() => isLoading = false);
+    }
+  }
+
+  Future<void> _sendRequestNotification({
+    required String userId,
+    required String senderName,
+    required String requestId,
+    required String status,
+    required String type,
+  }) async {
+    try {
+      // Internal notification
+      await FirebaseFirestore.instance.collection('notifications').add({
+        'receiverId': userId,
+        'senderId': FirebaseAuth.instance.currentUser?.uid,
+        'title': status == 'accepted'
+            ? 'Request Accepted'
+            : 'Request Rejected',
+        'body': status == 'accepted'
+            ? '$senderName has accepted your $type request.'
+            : '$senderName has rejected your $type request.',
+        'relatedRequestId': requestId,
+        'type': '${type}_status_update',
+        'isRead': false,
+        'timestamp': FieldValue.serverTimestamp(),
+      });
+
+      // FCM notification
+      final userDoc =
+      await FirebaseFirestore.instance.collection('users').doc(userId).get();
+      if (userDoc.exists && userDoc.data()?['fcmToken'] != null) {
+        final userToken = userDoc['fcmToken'];
+        await sendPushNotification(
+          userToken,
+          title: status == 'accepted' ? 'Request Accepted' : 'Request Rejected',
+          body: status == 'accepted'
+              ? '$senderName has accepted your $type request. You have 24 hours to proceed.'
+              : '$senderName has rejected your $type request.',
+          bookingId: requestId,
+        );
+      }
+    } catch (e) {
+      print('Error sending notification: $e');
+    }
+  }
+
+  void _updateStatus(
+      DocumentSnapshot doc, String status, bool isBoarding) async {
+    try {
+      final ref = isBoarding
+          ? FirebaseFirestore.instance.collection('Boarding_Service').doc(doc.id)
+          : FirebaseFirestore.instance.collection('Adoption_Service').doc(doc.id);
+
+      await ref.update({'request_status': status});
+
+      // Remove from list
+      setState(() {
+        if (isBoarding) {
+          boardingRequests.removeWhere((d) => d.id == doc.id);
+        } else {
+          adoptionRequests.removeWhere((d) => d.id == doc.id);
+        }
+      });
+
+      // Get sender name (current user)
+      final senderDoc = await FirebaseFirestore.instance
+          .collection('users')
+          .doc(FirebaseAuth.instance.currentUser?.uid)
+          .get();
+      final senderName = senderDoc.data()?['name'] ?? 'Someone';
+
+      // Send notification to requester
+      final userId =
+      isBoarding ? doc['userId'] : doc['requesterId']; // Boarding or Adoption
+      await _sendRequestNotification(
+          userId: userId,
+          senderName: senderName,
+          requestId: doc.id,
+          status: status,
+          type: isBoarding ? 'boarding' : 'adoption');
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(status == 'accepted'
+              ? 'Request accepted successfully!'
+              : 'Request rejected successfully!'),
+          backgroundColor: status == 'accepted' ? Colors.green : Colors.red,
+        ),
+      );
+    } catch (e) {
+      print('Error updating status: $e');
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Failed to update status.')),
+      );
+    }
   }
 
   @override
   Widget build(BuildContext context) {
-    if (userId == null) {
+    if (isLoading) {
       return const Scaffold(
-        body: Center(child: Text("Not logged in")),
+        body: Center(child: CircularProgressIndicator()),
       );
     }
 
-    // ✅ Stream for "New Boarding Request" notifications only
-    final requestsStream = FirebaseFirestore.instance
-        .collection('notifications')
-        .where('receiverId', isEqualTo: userId)
-        .snapshots();
-
     return Scaffold(
-      backgroundColor: Colors.white,
       body: Column(
+          children: [
+      // الهيدر مثل Notification Center
+      Container(
+      height: MediaQuery.of(context).padding.top + 80,
+      width: double.infinity,
+      decoration: const BoxDecoration(
+        gradient: LinearGradient(
+          colors: [
+            Color(0xFF64ADEF),
+            Color(0xFFC2EBFF),
+            Color(0xFF64ADEF),
+          ],
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+        ),
+        borderRadius: BorderRadius.only(
+          bottomLeft: Radius.circular(25),
+          bottomRight: Radius.circular(25),
+        ),
+      ),
+      child: SafeArea(
+        child: Stack(
+          alignment: Alignment.center,
+          children: [
+            const Text(
+              'Requests',
+              style: TextStyle(
+                color: Color(0xFF0C1B4D),
+                fontWeight: FontWeight.bold,
+                fontSize: 22,
+              ),
+            ),
+            Positioned(
+              left: 10,
+              child: IconButton(
+                icon: const Icon(Icons.arrow_back,
+                    color: Color(0xFF0C1B4D), size: 26),
+                onPressed: () => Navigator.pop(context),
+              ),
+            ),
+          ],
+        ),
+      ),
+    ),
+    Expanded(
+    child: SingleChildScrollView(
+      child: Column(
         children: [
-          // ✅ نفس الهيدر بالضبط
-          Container(
-            height: MediaQuery.of(context).padding.top + 80,
-            width: double.infinity,
-            decoration: const BoxDecoration(
-              gradient: LinearGradient(
-                colors: [
-                  Color(0xFF64ADEF),
-                  Color(0xFFC2EBFF),
-                  Color(0xFF64ADEF),
-                ],
-                begin: Alignment.topLeft,
-                end: Alignment.bottomRight,
+          if (boardingRequests.isEmpty && adoptionRequests.isEmpty)
+            const Padding(
+              padding: EdgeInsets.all(16),
+              child: Text(
+                "You have no requests.",
+                style: TextStyle(fontSize: 16, color: Colors.grey),
               ),
-              borderRadius: BorderRadius.only(
-                bottomLeft: Radius.circular(25),
-                bottomRight: Radius.circular(25),
-              ),
-            ),
-            child: SafeArea(
-              child: Stack(
-                alignment: Alignment.center,
-                children: [
-                  const Text(
-                    'Requests',
-                    style: TextStyle(
-                      color: Color(0xFF0C1B4D),
-                      fontWeight: FontWeight.bold,
-                      fontSize: 22,
-                    ),
-                  ),
-                  Positioned(
-                    left: 10,
-                    child: IconButton(
-                      icon: const Icon(Icons.arrow_back,
-                          color: Color(0xFF0C1B4D), size: 26),
-                      onPressed: () {
-                        Navigator.pop(context);
-                      },
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ),
+            )
+          else ...[
+            // Boarding Requests
+            if (boardingRequests.isNotEmpty) ...[
+              ...boardingRequests.map((doc) => _buildBoardingCard(doc)).toList(),
+            ],
 
-          // ✅ نفس طريقة عرض القائمة
-          Expanded(
-            child: StreamBuilder<QuerySnapshot>(
-              stream: requestsStream,
-              builder: (context, snapshot) {
-                if (snapshot.connectionState == ConnectionState.waiting) {
-                  return const Center(child: CircularProgressIndicator());
-                }
-                if (!snapshot.hasData || snapshot.data!.docs.isEmpty) {
-                  return const Center(
-                    child: Text(
-                      "No requests yet.",
-                      style: TextStyle(color: Color(0xFF0C1B4D)),
-                    ),
-                  );
-                }
-
-                // ✅ فلترة الإشعارات لتشمل فقط "New Boarding Request"
-                final allNotifications = snapshot.data!.docs.toList();
-                final requests = allNotifications.where((doc) {
-                  final title = (doc['title'] ?? '').toString();
-                  return title.contains('New Boarding Request');
-                }).toList();
-
-                if (requests.isEmpty) {
-                  return const Center(
-                    child: Text(
-                      "No requests yet.",
-                      style: TextStyle(color: Color(0xFF0C1B4D)),
-                    ),
-                  );
-                }
-
-                // ✅ ترتيب الإشعارات زمنيًا
-                requests.sort((a, b) {
-                  final tsA =
-                      (a['timestamp'] as Timestamp?)?.toDate() ?? DateTime(0);
-                  final tsB =
-                      (b['timestamp'] as Timestamp?)?.toDate() ?? DateTime(0);
-                  return tsB.compareTo(tsA);
-                });
-
-                return ListView.builder(
-                  padding:
-                  const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
-                  itemCount: requests.length,
-                  itemBuilder: (context, index) {
-                    final data =
-                    requests[index].data() as Map<String, dynamic>;
-
-                    final bool isRead = data['isRead'] == true;
-                    final Timestamp? ts = data['timestamp'] as Timestamp?;
-                    final DateTime? dateTime = ts?.toDate();
-                    final String timeText = dateTime != null
-                        ? DateFormat('MMM d, h:mm a').format(dateTime)
-                        : '';
-
-                    return Container(
-                      margin: const EdgeInsets.only(bottom: 18),
-                      decoration: BoxDecoration(
-                        color: isRead
-                            ? Colors.white
-                            : Colors.grey.shade200, // unread background
-                        borderRadius: BorderRadius.circular(18),
-                        boxShadow: [
-                          BoxShadow(
-                            color: Colors.blue.withOpacity(0.12),
-                            blurRadius: 8,
-                            offset: const Offset(0, 2),
-                          ),
-                        ],
-                        border: Border.all(
-                          color: Colors.blue.withOpacity(0.1),
-                          width: 1,
-                        ),
-                      ),
-                      child: Padding(
-                        padding: const EdgeInsets.symmetric(
-                            horizontal: 18, vertical: 14),
-                        child: Row(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            // ✅ النقطة الزرقاء للي ما قراه المستخدم
-                            if (!isRead)
-                              Container(
-                                width: 10,
-                                height: 10,
-                                margin:
-                                const EdgeInsets.only(top: 6, right: 10),
-                                decoration: const BoxDecoration(
-                                  color: Colors.blue,
-                                  shape: BoxShape.circle,
-                                ),
-                              )
-                            else
-                              const SizedBox(width: 20),
-
-                            Expanded(
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Row(
-                                    children: [
-                                      const Icon(Icons.pets, color: Color(0xFF0C1B4D), size: 22),
-                                      const SizedBox(width: 8),
-                                      Expanded(
-                                        child: Text(
-                                          // ✅ العنوان ديناميكي حسب حالة القراءة
-                                          isRead
-                                              ? (data['title']?.replaceAll('New ', '') ?? 'Boarding Request')
-                                              : (data['title'] ?? 'New Boarding Request'),
-                                          style: TextStyle(
-                                            fontWeight: isRead ? FontWeight.normal : FontWeight.bold,
-                                            fontSize: 16,
-                                            color: const Color(0xFF0C1B4D),
-                                          ),
-                                        ),
-                                      ),
-                                    ],
-                                  ),
-                                  const SizedBox(height: 8),
-                                  Text(
-                                    data['body'] ?? '',
-                                    style: const TextStyle(
-                                      fontSize: 14,
-                                      color: Color(0xFF0C1B4D),
-                                    ),
-                                  ),
-                                  const SizedBox(height: 8),
-                                  if (timeText.isNotEmpty)
-                                    Text(
-                                      timeText,
-                                      style: TextStyle(
-                                        fontSize: 12,
-                                        color: Colors.grey.shade600,
-                                      ),
-                                    ),
-                                  const SizedBox(height: 10),
-// ✅ زر "View Request" محسّن
-                                  // ✅ زر "View Request" باللون الكحلي المتناسق
-                                  // ✅ زر "View Request" بدون إطار وبستايل أنيق
-                                  Align(
-                                    alignment: Alignment.centerRight,
-                                    child: TextButton.icon(
-                                      onPressed: () async {
-                                        try {
-                                          await FirebaseFirestore.instance
-                                              .collection('notifications')
-                                              .doc(requests[index].id)
-                                              .update({'isRead': true});
-
-                                          Navigator.push(
-                                            context,
-                                            MaterialPageRoute(
-                                              builder: (_) => BookingRequestDetailsPage(
-                                                bookingId: data['relatedBookingId'],
-                                              ),
-                                            ),
-                                          );
-                                        } catch (e) {
-                                          ScaffoldMessenger.of(context).showSnackBar(
-                                            SnackBar(content: Text('Error updating notification: $e')),
-                                          );
-                                        }
-                                      },
-                                      icon: const Icon(
-                                        Icons.open_in_new,
-                                        size: 18,
-                                        color: Color(0xFF0C1B4D),
-                                      ),
-                                      label: const Text(
-                                        'View Request',
-                                        style: TextStyle(
-                                          fontSize: 14,
-                                          fontWeight: FontWeight.w600,
-                                          color: Color(0xFF0C1B4D),
-                                        ),
-                                      ),
-                                      style: TextButton.styleFrom(
-                                        foregroundColor: const Color(0xFF0C1B4D),
-                                        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-                                        overlayColor: const Color(0xFF64ADEF).withOpacity(0.1), // تأثير عند اللمس
-                                        shape: RoundedRectangleBorder(
-                                          borderRadius: BorderRadius.circular(12),
-                                        ),
-                                      ),
-                                    ),
-                                  ),
-
-
-
-                                ],
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    );
-                  },
-                );
-              },
-            ),
-          ),
+            // Adoption Requests
+            if (adoptionRequests.isNotEmpty) ...[
+              ...adoptionRequests.map((doc) => _buildAdoptionCard(doc)).toList(),
+            ],
+          ],
         ],
+      ),
+    ),
+    ),
+          ],
       ),
     );
   }
-}
+
+  Widget _buildBoardingCard(DocumentSnapshot doc) {
+    final data = doc.data() as Map<String, dynamic>;
+    final startDate = (data['startDate'] as Timestamp?)?.toDate();
+    final endDate = (data['endDate'] as Timestamp?)?.toDate();
+    final dateRange = (startDate != null && endDate != null)
+        ? "${DateFormat('MMM dd, yyyy').format(startDate)} → ${DateFormat('MMM dd, yyyy').format(endDate)}"
+        : "Dates not available";
+    final totalPrice = data['totalPrice'] ?? 'NA';
+    final pets = List<Map<String, dynamic>>.from(data['petDetails'] ?? []);
+    final createdAt = (data['createdAt'] as Timestamp?)?.toDate() ?? DateTime.now();
+    final requesterId = data['userId']; // جلب الـ userId
+
+    return FutureBuilder<DocumentSnapshot>(
+      future: FirebaseFirestore.instance.collection('users').doc(requesterId).get(),
+      builder: (context, snapshot) {
+        String requesterName = 'Unknown User';
+        if (snapshot.hasData && snapshot.data!.exists) {
+          requesterName = snapshot.data!['name'] ?? 'Unknown User';
+        }
+
+        return Card(
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
+          elevation: 6,
+          margin: const EdgeInsets.symmetric(vertical: 10, horizontal: 16),
+          child: Padding(
+            padding: const EdgeInsets.all(16),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Text(
+                  "Boarding Request",
+                  style: TextStyle(
+                    fontSize: 18,
+                    fontWeight: FontWeight.bold,
+                    color: Color(0xFF0C1B4D),
+                  ),
+                ),
+                const SizedBox(height: 10),
+
+                // ✅ السطر الجديد لإظهار اسم الشخص مع أيقونة
+                Row(
+                  children: [
+                    const Icon(Icons.person, color: Color(0xFF0C1B4D), size: 24),
+                    const SizedBox(width: 6),
+                    Text(
+                      requesterName,
+                      style: const TextStyle(
+                        fontSize: 14,
+                        color: Color(0xFF0C1B4D),
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 6),
+
+                Row(
+                  children: [
+                    const Icon(Icons.calendar_today, color: Color(0xFF0C1B4D)),
+                    const SizedBox(width: 6),
+                    Text(" $dateRange",
+                        style: const TextStyle(color: Color(0xFF0C1B4D))),
+                  ],
+                ),
+                const SizedBox(height: 6),
+                Row(
+                  children: [
+                    const Icon(Icons.monetization_on, color: Color(0xFF0C1B4D)),
+                    const SizedBox(width: 6),
+                    Text(" $totalPrice SAR",
+                        style: const TextStyle(color: Color(0xFF0C1B4D))),
+                  ],
+                ),
+                const SizedBox(height: 6),
+                Row(
+                  children: const [
+                    Icon(Icons.pets, color: Color(0xFF0C1B4D)),
+                    SizedBox(width: 6),
+                    Text(
+                      "Pet",
+                      style: TextStyle(
+                          fontWeight: FontWeight.bold, color: Color(0xFF0C1B4D)),
+                    ),
+                  ],
+                ),
+                ...pets.map((p) => Padding(
+                  padding: const EdgeInsets.only(left: 28, top: 2),
+                  child: Text("- ${p['petName']} (${p['petType']})",
+                      style: const TextStyle(color: Color(0xFF0C1B4D))),
+                )),
+                const SizedBox(height: 8),
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.end,
+                  children: [
+                    GestureDetector(
+                      onTap: () => _updateStatus(doc, 'rejected', true),
+                      child: CircleAvatar(
+                        radius: 20,
+                        backgroundColor: Colors.red.shade400,
+                        child: const Icon(Icons.close, color: Colors.white),
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+                    GestureDetector(
+                      onTap: () => _updateStatus(doc, 'accepted', true),
+                      child: CircleAvatar(
+                        radius: 20,
+                        backgroundColor: Colors.green.shade600,
+                        child: const Icon(Icons.check, color: Colors.white),
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 8),
+                Align(
+                  alignment: Alignment.bottomRight,
+                  child: Text(
+                    DateFormat('MMM dd, yyyy – hh:mm a').format(createdAt),
+                    style:
+                    const TextStyle(color: Color(0xFF8E8E93), fontSize: 13),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        );
+      },
+    );
+  }
+
+
+
+  Widget _buildAdoptionCard(DocumentSnapshot doc) {
+    final data = doc.data() as Map<String, dynamic>;
+    final petName = data['petName'] ?? 'Unknown Pet';
+
+    final requesterId = data['requesterId'];
+    final createdAt =
+        (data['createdAt'] as Timestamp?)?.toDate() ?? DateTime.now();
+
+    return FutureBuilder<DocumentSnapshot>(
+      future: FirebaseFirestore.instance.collection('users').doc(requesterId).get(),
+      builder: (context, snapshot) {
+        String requesterName = 'Unknown User';
+        if (snapshot.hasData && snapshot.data!.exists) {
+          requesterName = snapshot.data!['name'] ?? 'Unknown User';
+        }
+
+        return Card(
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
+          elevation: 6,
+          margin: const EdgeInsets.symmetric(vertical: 10, horizontal: 16),
+          child: Padding(
+            padding: const EdgeInsets.all(16),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                // عنوان بدون أيقونة
+                const Text(
+                  "Adoption Request",
+                  style: TextStyle(
+                    fontSize: 18,
+                    fontWeight: FontWeight.bold,
+                    color: Color(0xFF0C1B4D),
+                  ),
+                ),
+                const SizedBox(height: 10),
+                Row(
+                  children: [
+                    const Icon(Icons.person, color: Color(0xFF0C1B4D)),
+                    const SizedBox(width: 6),
+                    Text("$requesterName",
+                        style: const TextStyle(color: Color(0xFF0C1B4D))),
+                  ],
+                ),
+                const SizedBox(height: 6),
+                Row(
+                  children: [
+                    const Icon(Icons.pets, color: Color(0xFF0C1B4D)),
+                    const SizedBox(width: 6),
+                    Text("$petName",
+                        style: const TextStyle(color: Color(0xFF0C1B4D))),
+                  ],
+                ),
+                const SizedBox(height: 8),
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.end,
+                  children: [
+                    GestureDetector(
+                      onTap: () => _updateStatus(doc, 'rejected', false),
+                      child: CircleAvatar(
+                        radius: 20,
+                        backgroundColor: Colors.red.shade400,
+                        child: const Icon(Icons.close, color: Colors.white),
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+                    GestureDetector(
+                      onTap: () => _updateStatus(doc, 'accepted', false),
+                      child: CircleAvatar(
+                        radius: 20,
+                        backgroundColor: Colors.green.shade600,
+                        child: const Icon(Icons.check, color: Colors.white),
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 8),
+                Align(
+                  alignment: Alignment.bottomRight,
+                  child: Text(
+                    DateFormat('MMM dd, yyyy – hh:mm a').format(createdAt),
+                    style: const TextStyle(color: Colors.grey, fontSize: 13),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        );
+      },
+    );
+  }}
