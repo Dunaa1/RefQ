@@ -62,6 +62,8 @@ class _EditProfilePageState extends State<EditProfilePage> {
     if (_isPetSitter) {
       _loadPetSitterData();
     }
+    _checkStripeStatus(); // ✅ يتحقق تلقائي أول ما تفتح الصفحة
+
   }
 
   @override
@@ -732,6 +734,37 @@ class _EditProfilePageState extends State<EditProfilePage> {
     }
   }
 
+  Future<void> _checkStripeStatus() async {
+    final user = FirebaseAuth.instance.currentUser;
+    if (user == null) return;
+
+    try {
+      final callable = FirebaseFunctions.instance.httpsCallable('getPayoutStatus');
+      final statusResult = await callable.call();
+      final statusData = statusResult.data as Map<String, dynamic>;
+
+      final payoutsEnabled = statusData['payoutsEnabled'] == true;
+      final detailsSubmitted = statusData['detailsSubmitted'] == true;
+
+      // ✅ فقط إذا الحساب فعلاً مفعّل بالكامل نخليه أخضر
+      setState(() {
+        _isStripeConnected = payoutsEnabled && detailsSubmitted;
+      });
+
+      // ✅ نحفظ الحالة في petSitter (عشان نستخدمها في ProfilePage)
+      if (petSitterDocId != null) {
+        await FirebaseFirestore.instance
+            .collection('petSitter')
+            .doc(petSitterDocId)
+            .update({'isStripeConnected': _isStripeConnected});
+      }
+
+    } catch (e) {
+      debugPrint("⚠️ Error checking Stripe status: $e");
+    }
+  }
+
+
   Widget _buildProfileImage() {
     final user = context.read<UserProfileController>().currentUser;
 
@@ -1140,9 +1173,14 @@ class _EditProfilePageState extends State<EditProfilePage> {
                     final statusResult = await callable.call();
                     final statusData = statusResult.data as Map<String, dynamic>;
 
+                    final payoutsEnabled = statusData['payoutsEnabled'] == true;
+                    final detailsSubmitted = statusData['detailsSubmitted'] == true;
+
+                    // ✅ تأكد أن الحساب فعلاً مفعّل بالكامل
                     setState(() {
-                      _isStripeConnected = statusData['payoutsEnabled'] == true;
+                      _isStripeConnected = payoutsEnabled && detailsSubmitted;
                     });
+
 
                     if (_isStripeConnected) {
                       ScaffoldMessenger.of(context).showSnackBar(
