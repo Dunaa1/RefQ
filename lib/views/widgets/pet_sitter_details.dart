@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:refq_app/data/theme_colors.dart';
-
 import '../pages/boarding_booking_page.dart';
 import '../pages/pet_sitter_models.dart';
+import '../pages/chat_page.dart'; // Import the chat page
 
 class PetSitterDetailPage extends StatelessWidget {
   final PetSitter sitter;
@@ -23,7 +23,7 @@ class PetSitterDetailPage extends StatelessWidget {
           'Sitter Profile',
           style: TextStyle(
             fontWeight: FontWeight.bold,
-            color: Color(0xFF0C1B4D),
+            color: Colors.white,
           ),
         ),
         flexibleSpace: Container(
@@ -32,7 +32,6 @@ class PetSitterDetailPage extends StatelessWidget {
               colors: [
                 Color(0xFF64ADEF),
                 Color(0xFFC2EBFF),
-                Color(0xFF64ADEF),
               ],
               begin: Alignment.topLeft,
               end: Alignment.bottomRight,
@@ -40,7 +39,7 @@ class PetSitterDetailPage extends StatelessWidget {
           ),
         ),
         elevation: 0,
-        iconTheme: const IconThemeData(color: Color(0xFF0C1B4D)),
+        iconTheme: const IconThemeData(color: Colors.white),
       ),
       body: SingleChildScrollView(
         child: Column(
@@ -300,12 +299,14 @@ class PetSitterDetailPage extends StatelessWidget {
                                   vertical: 4,
                                 ),
                                 decoration: BoxDecoration(
-                                  color: const Color(0xFF0C1B4D).withOpacity(0.1),
+                                  color: const Color(0xFF0C1B4D)
+                                      .withOpacity(0.1),
                                   borderRadius: BorderRadius.circular(8),
                                 ),
                                 child: Row(
                                   mainAxisSize: MainAxisSize.min,
-                                  crossAxisAlignment: CrossAxisAlignment.end,
+                                  crossAxisAlignment:
+                                  CrossAxisAlignment.end,
                                   children: [
                                     Text(
                                       '${pricing.pricePerDay.toStringAsFixed(0)} SAR',
@@ -351,37 +352,81 @@ class PetSitterDetailPage extends StatelessWidget {
           ],
         ),
         child: SafeArea(
-          child: ElevatedButton(
-            onPressed: sitter.isAvailable
-                ? () {
-              Navigator.push(
-                context,
-                MaterialPageRoute(
-                  builder: (context) => BoardingBookingPage(
-                    sitter: sitter,
-                    userId: userId,
+          child: Row(
+            children: [
+              // Chat Button
+              Expanded(
+                flex: 1,
+                child: OutlinedButton.icon(
+                  onPressed: () {
+                    Navigator.push(
+                      context,
+                      MaterialPageRoute(
+                        builder: (context) => ChatPage(
+                          currentUserId: userId,
+                          otherUserId: sitter.id,
+                          otherUserName: sitter.name,
+                          otherUserImage: sitter.imageUrl,
+                        ),
+                      ),
+                    );
+                  },
+                  icon: const Icon(Icons.chat_bubble_outline, size: 20),
+                  label: const Text(
+                    'Chat',
+                    style: TextStyle(
+                      fontSize: 16,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                  style: OutlinedButton.styleFrom(
+                    foregroundColor: const Color(0xFF0C1B4D),
+                    side: const BorderSide(color: Color(0xFF0C1B4D), width: 2),
+                    padding: const EdgeInsets.symmetric(vertical: 16),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(12),
+                    ),
                   ),
                 ),
-              );
-            }
-                : null,
-            style: ElevatedButton.styleFrom(
-              backgroundColor: const Color(0xFF0C1B4D),
-              disabledBackgroundColor: Colors.grey[300],
-              padding: const EdgeInsets.symmetric(vertical: 16),
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(12),
               ),
-              elevation: 0,
-            ),
-            child: const Text(
-              'Book Now',
-              style: TextStyle(
-                fontSize: 18,
-                fontWeight: FontWeight.bold,
-                color: Colors.white,
+              const SizedBox(width: 12),
+              // Book Now Button
+              Expanded(
+                flex: 2,
+                child: ElevatedButton(
+                  onPressed: sitter.isAvailable
+                      ? () {
+                    Navigator.push(
+                      context,
+                      MaterialPageRoute(
+                        builder: (context) => BoardingBookingPage(
+                          sitter: sitter,
+                          userId: userId,
+                        ),
+                      ),
+                    );
+                  }
+                      : null,
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: const Color(0xFF0C1B4D),
+                    disabledBackgroundColor: Colors.grey[300],
+                    padding: const EdgeInsets.symmetric(vertical: 16),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                    elevation: 0,
+                  ),
+                  child: const Text(
+                    'Book Now',
+                    style: TextStyle(
+                      fontSize: 18,
+                      fontWeight: FontWeight.bold,
+                      color: Colors.white,
+                    ),
+                  ),
+                ),
               ),
-            ),
+            ],
           ),
         ),
       ),

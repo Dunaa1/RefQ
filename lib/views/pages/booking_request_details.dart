@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:intl/intl.dart';
 import 'package:refq_app/data/notifications_helper.dart';
+import 'package:firebase_auth/firebase_auth.dart';
+import 'package:refq_app/views/pages/chat_page.dart';
 
 class BookingRequestDetailsPage extends StatefulWidget {
   final String bookingId;
@@ -143,6 +145,63 @@ class _BookingRequestDetailsPageState extends State<BookingRequestDetailsPage> {
     }
   }
 
+  Future<void> _openChat() async {
+    final currentUserId = FirebaseAuth.instance.currentUser?.uid;
+
+    if (currentUserId == null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Please log in to chat'),
+          backgroundColor: Colors.red,
+        ),
+      );
+      return;
+    }
+
+    if (bookingDoc == null) return;
+
+    final data = bookingDoc!.data() as Map<String, dynamic>;
+    final requestUserId = data['userId'];
+
+    if (requestUserId == null || requestUserId.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Request sender information not available'),
+          backgroundColor: Colors.red,
+        ),
+      );
+      return;
+    }
+
+    try {
+      // Get user information
+      final userName = userData?['name'] ?? 'User';
+      final userImage = userData?['imageUrl'] ??
+          userData?['profile_photo'] ??
+          userData?['profileImage'] ?? '';
+
+      await Navigator.push(
+        context,
+        MaterialPageRoute(
+          builder: (context) => ChatPage(
+            currentUserId: currentUserId,
+            otherUserId: requestUserId,
+            otherUserName: userName,
+            otherUserImage: userImage,
+          ),
+        ),
+      );
+    } catch (e) {
+      print('Error opening chat: $e');
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('Error opening chat: $e'),
+          backgroundColor: Colors.red,
+        ),
+      );
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     if (isLoading) {
@@ -215,7 +274,6 @@ class _BookingRequestDetailsPageState extends State<BookingRequestDetailsPage> {
         ),
       );
     }
-
 
     final data = bookingDoc!.data() as Map<String, dynamic>;
     final status = data['request_status'] ?? 'pending';
@@ -296,13 +354,25 @@ class _BookingRequestDetailsPageState extends State<BookingRequestDetailsPage> {
                               const Icon(Icons.person,
                                   color: Color(0xFF0C1B4D), size: 24),
                               const SizedBox(width: 8),
-                              Text(
-                                userName,
-                                style: const TextStyle(
-                                  fontSize: 18,
-                                  fontWeight: FontWeight.bold,
-                                  color: Color(0xFF0C1B4D),
+                              Expanded(
+                                child: Text(
+                                  userName,
+                                  style: const TextStyle(
+                                    fontSize: 18,
+                                    fontWeight: FontWeight.bold,
+                                    color: Color(0xFF0C1B4D),
+                                  ),
                                 ),
+                              ),
+                              // Chat button next to name
+                              IconButton(
+                                icon: const Icon(
+                                  Icons.chat_bubble_outline,
+                                  color: Color(0xFF64ADEF),
+                                  size: 22,
+                                ),
+                                onPressed: _openChat,
+                                tooltip: 'Chat',
                               ),
                             ],
                           ),
@@ -312,12 +382,14 @@ class _BookingRequestDetailsPageState extends State<BookingRequestDetailsPage> {
                               const Icon(Icons.date_range,
                                   color: Color(0xFF0C1B4D), size: 22),
                               const SizedBox(width: 8),
-                              Text(
-                                dateRange,
-                                style: const TextStyle(
-                                  fontSize: 15,
-                                  color: Color(0xFF0C1B4D),
-                                  fontWeight: FontWeight.w500,
+                              Expanded(
+                                child: Text(
+                                  dateRange,
+                                  style: const TextStyle(
+                                    fontSize: 15,
+                                    color: Color(0xFF0C1B4D),
+                                    fontWeight: FontWeight.w500,
+                                  ),
                                 ),
                               ),
                             ],
@@ -376,15 +448,25 @@ class _BookingRequestDetailsPageState extends State<BookingRequestDetailsPage> {
                                 // زر Reject على اليسار
                                 Expanded(
                                   child: ElevatedButton(
-                                    onPressed: () => _updateStatus('rejected'),
+                                    onPressed: isSubmitting ? null : () => _updateStatus('rejected'),
                                     style: ElevatedButton.styleFrom(
                                       backgroundColor: Colors.red.shade400,
+                                      disabledBackgroundColor: Colors.grey,
                                       shape: RoundedRectangleBorder(
                                         borderRadius: BorderRadius.circular(10),
                                       ),
                                       padding: const EdgeInsets.symmetric(vertical: 14),
                                     ),
-                                    child: const Text(
+                                    child: isSubmitting
+                                        ? const SizedBox(
+                                      height: 20,
+                                      width: 20,
+                                      child: CircularProgressIndicator(
+                                        strokeWidth: 2,
+                                        color: Colors.white,
+                                      ),
+                                    )
+                                        : const Text(
                                       'Reject',
                                       style: TextStyle(
                                         fontWeight: FontWeight.bold,
@@ -397,15 +479,25 @@ class _BookingRequestDetailsPageState extends State<BookingRequestDetailsPage> {
                                 // زر Accept على اليمين
                                 Expanded(
                                   child: ElevatedButton(
-                                    onPressed: () => _updateStatus('accepted'),
+                                    onPressed: isSubmitting ? null : () => _updateStatus('accepted'),
                                     style: ElevatedButton.styleFrom(
-                                      backgroundColor: Colors.green.shade600, // أخضر
+                                      backgroundColor: Colors.green.shade600,
+                                      disabledBackgroundColor: Colors.grey,
                                       shape: RoundedRectangleBorder(
                                         borderRadius: BorderRadius.circular(10),
                                       ),
                                       padding: const EdgeInsets.symmetric(vertical: 14),
                                     ),
-                                    child: const Text(
+                                    child: isSubmitting
+                                        ? const SizedBox(
+                                      height: 20,
+                                      width: 20,
+                                      child: CircularProgressIndicator(
+                                        strokeWidth: 2,
+                                        color: Colors.white,
+                                      ),
+                                    )
+                                        : const Text(
                                       'Accept',
                                       style: TextStyle(
                                         fontWeight: FontWeight.bold,
@@ -416,7 +508,6 @@ class _BookingRequestDetailsPageState extends State<BookingRequestDetailsPage> {
                                 ),
                               ],
                             )
-
                           else
                             Container(
                               width: double.infinity,

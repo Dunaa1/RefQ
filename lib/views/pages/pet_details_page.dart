@@ -1,5 +1,8 @@
 import 'package:flutter/material.dart';
+import 'package:firebase_auth/firebase_auth.dart';
+import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:refq_app/views/pages/pet.dart';
+import 'package:refq_app/views/pages/chat_page.dart';
 
 const kLightBlue = Color(0xFFC2EBFF);
 const kBlue      = Color(0xFF64ADEF);
@@ -11,11 +14,13 @@ class PetDetailsPage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final ageLabel   = _formatAgePretty(pet.age);      // يقبل num/ double/ int
+    final ageLabel   = _formatAgePretty(pet.age);
     final gender     = _orDash(pet.gender);
     final species    = _orDash(pet.species);
     final breed      = _orDash(pet.breed);
     final weightText = _numOrDash(pet.weight, suffix: 'kg');
+    final currentUserId = FirebaseAuth.instance.currentUser?.uid ?? '';
+    final isOwner = currentUserId == pet.ownerId;
 
     return Scaffold(
       backgroundColor: kLightBlue,
@@ -49,7 +54,7 @@ class PetDetailsPage extends StatelessWidget {
 
                 // الشيت قابل للسحب والتمرير
                 DraggableScrollableSheet(
-                  initialChildSize: 0.46, // يبدأ أعلى قليلًا
+                  initialChildSize: 0.46,
                   minChildSize: 0.42,
                   maxChildSize: 0.9,
                   builder: (context, scrollController) {
@@ -130,7 +135,7 @@ class PetDetailsPage extends StatelessWidget {
                               ),
                             ),
 
-                            // مسافة أمان عشان ما يتغطّى النص بزر التبنّي
+                            // مسافة أمان عشان ما يتغطّى النص بالأزرار
                             const SizedBox(height: 110),
                           ],
                         ),
@@ -139,33 +144,14 @@ class PetDetailsPage extends StatelessWidget {
                   },
                 ),
 
-                // زر التبنّي ثابت أسفل
+                // الأزرار ثابتة أسفل
                 Positioned(
                   left: 20,
                   right: 20,
                   bottom: 12 + MediaQuery.of(context).padding.bottom,
-                  child: SizedBox(
-                    width: double.infinity,
-                    child: ElevatedButton(
-                      onPressed: () {
-                        // TODO: adoption logic
-                      },
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: kBlue,
-                        foregroundColor: Colors.white,
-                        padding: const EdgeInsets.symmetric(vertical: 16),
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(18),
-                        ),
-                        textStyle: const TextStyle(
-                          fontSize: 16,
-                          fontWeight: FontWeight.w700,
-                        ),
-                        elevation: 2,
-                      ),
-                      child: const Text('Adopt Me'),
-                    ),
-                  ),
+                  child: isOwner
+                      ? _buildOwnerButton(context)
+                      : _buildVisitorButtons(context, currentUserId),
                 ),
               ],
             );
@@ -175,18 +161,177 @@ class PetDetailsPage extends StatelessWidget {
     );
   }
 
+  // زر للمالك (فقط Adopt Me)
+  Widget _buildOwnerButton(BuildContext context) {
+    return SizedBox(
+      width: double.infinity,
+      child: ElevatedButton(
+        onPressed: () {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(
+              content: Text('This is your pet'),
+              duration: Duration(seconds: 2),
+            ),
+          );
+        },
+        style: ElevatedButton.styleFrom(
+          backgroundColor: Colors.grey,
+          foregroundColor: Colors.white,
+          padding: const EdgeInsets.symmetric(vertical: 16),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(18),
+          ),
+          textStyle: const TextStyle(
+            fontSize: 16,
+            fontWeight: FontWeight.w700,
+          ),
+          elevation: 2,
+        ),
+        child: const Text('Your Pet'),
+      ),
+    );
+  }
+
+  // أزرار للزائر (Chat + Adopt)
+  Widget _buildVisitorButtons(BuildContext context, String currentUserId) {
+    return Row(
+      children: [
+        // زر Chat
+        Expanded(
+          flex: 1,
+          child: OutlinedButton.icon(
+            onPressed: () async {
+              if (currentUserId.isEmpty) {
+                ScaffoldMessenger.of(context).showSnackBar(
+                  const SnackBar(
+                    content: Text('Please log in to chat'),
+                    backgroundColor: Colors.red,
+                  ),
+                );
+                return;
+              }
+
+              if (pet.ownerId.isEmpty) {
+                ScaffoldMessenger.of(context).showSnackBar(
+                  const SnackBar(
+                    content: Text('Owner information not available'),
+                    backgroundColor: Colors.red,
+                  ),
+                );
+                return;
+              }
+
+              try {
+                // Get owner information
+                final ownerDoc = await FirebaseFirestore.instance
+                    .collection('users')
+                    .doc(pet.ownerId)
+                    .get();
+
+                if (!ownerDoc.exists) {
+                  if (context.mounted) {
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      const SnackBar(
+                        content: Text('Owner not found'),
+                        backgroundColor: Colors.red,
+                      ),
+                    );
+                  }
+                  return;
+                }
+
+                final ownerData = ownerDoc.data() as Map<String, dynamic>;
+                final ownerName = ownerData['name'] ?? 'Pet Owner';
+                final ownerImage = ownerData['imageUrl'] ??
+                    ownerData['profile_photo'] ??
+                    ownerData['profileImage'] ?? '';
+
+                if (context.mounted) {
+                  await Navigator.push(
+                    context,
+                    MaterialPageRoute(
+                      builder: (context) => ChatPage(
+                        currentUserId: currentUserId,
+                        otherUserId: pet.ownerId,
+                        otherUserName: ownerName,
+                        otherUserImage: ownerImage,
+                      ),
+                    ),
+                  );
+                }
+              } catch (e) {
+                print('Error opening chat: $e');
+                if (context.mounted) {
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    SnackBar(
+                      content: Text('Error opening chat: $e'),
+                      backgroundColor: Colors.red,
+                    ),
+                  );
+                }
+              }
+            },
+            icon: const Icon(Icons.chat_bubble_outline, size: 20),
+            label: const Text(
+              'Chat',
+              style: TextStyle(
+                fontSize: 15,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+            style: OutlinedButton.styleFrom(
+              foregroundColor: kNavy,
+              side: const BorderSide(color: kNavy, width: 2),
+              padding: const EdgeInsets.symmetric(vertical: 16),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(18),
+              ),
+            ),
+          ),
+        ),
+        const SizedBox(width: 12),
+        // زر Adopt Me
+        Expanded(
+          flex: 2,
+          child: ElevatedButton(
+            onPressed: () {
+              // TODO: adoption logic
+              ScaffoldMessenger.of(context).showSnackBar(
+                const SnackBar(
+                  content: Text('Adoption feature coming soon!'),
+                  duration: Duration(seconds: 2),
+                ),
+              );
+            },
+            style: ElevatedButton.styleFrom(
+              backgroundColor: kBlue,
+              foregroundColor: Colors.white,
+              padding: const EdgeInsets.symmetric(vertical: 16),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(18),
+              ),
+              textStyle: const TextStyle(
+                fontSize: 16,
+                fontWeight: FontWeight.w700,
+              ),
+              elevation: 2,
+            ),
+            child: const Text('Adopt Me'),
+          ),
+        ),
+      ],
+    );
+  }
+
   // ---------- Helpers ----------
-  /// يقبل int/num/double. أقل من شهر => أيام (تقريب 30 يوم).
   static String _formatAgePretty(num monthsRaw) {
     if (monthsRaw.isNaN || monthsRaw.isInfinite) return '-';
 
-    // أقل من شهر: إلى أيام
     if (monthsRaw > 0 && monthsRaw < 1) {
-      final days = (monthsRaw * 30).round(); // 0.5 => 15 d
+      final days = (monthsRaw * 30).round();
       return '$days d';
     }
 
-    // من شهر فأكثر: yr/mo
     final intMonths = monthsRaw.floor();
     final y = intMonths ~/ 12;
     final m = intMonths % 12;
@@ -208,7 +353,6 @@ class PetDetailsPage extends StatelessWidget {
     if (v == null || v == 0) return '-';
     return suffix == null ? '$v' : '$v$suffix';
   }
-
 }
 
 // ---------- Info Pill ----------
@@ -219,7 +363,6 @@ class _InfoPill extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    // حدّ أعلى للعرض عشان النص الطويل يلف بدل ما يقطع
     final maxPillWidth = MediaQuery.of(context).size.width * 0.42;
 
     return ConstrainedBox(
@@ -253,7 +396,7 @@ class _InfoPill extends StatelessWidget {
               value,
               textAlign: TextAlign.center,
               softWrap: true,
-              maxLines: 5,                  // يسمح بعرض أطول
+              maxLines: 5,
               overflow: TextOverflow.visible,
               style: const TextStyle(
                 color: kNavy,
