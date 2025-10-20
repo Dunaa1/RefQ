@@ -49,7 +49,7 @@ class _OnboardingScreenState extends State<OnboardingScreen>
       title: "Pet Boarding",
       subtitle: "Care Beyond Boundaries",
       description:
-      "Travel worry-free knowing your beloved companion is in trusted hands. Browse verified pet sitters, read real reviews, and book the perfect home away from home.",
+      "Travel worry-free knowing your beloved companion is in trusted hands. Browse pet sitters, and book the perfect home away from home.",
       icon: Icons.home_rounded,
       primaryColor: const Color(0xFF064273), // Navy Blue
       secondaryColor: const Color(0xFF0A5A8A), // Medium Blue

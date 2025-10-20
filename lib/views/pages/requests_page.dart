@@ -108,6 +108,7 @@ class _RequestsPageState extends State<RequestsPage> {
       stream: FirebaseFirestore.instance
           .collection('Boarding_Service')
           .where('userId', isEqualTo: widget.currentUserId)
+          .orderBy('createdAt', descending: true) // 👈 sort by newest first
           .snapshots(),
       builder: (context, snapshot) {
         if (snapshot.connectionState == ConnectionState.waiting) {
@@ -144,6 +145,7 @@ class _RequestsPageState extends State<RequestsPage> {
     return StreamBuilder<QuerySnapshot>(
       stream: FirebaseFirestore.instance
           .collection('Boarding_Service')
+          .orderBy('createdAt', descending: true) // 👈 sort by newest first
           .snapshots(),
       builder: (context, snapshot) {
         if (snapshot.connectionState == ConnectionState.waiting) {

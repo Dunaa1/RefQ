@@ -8,8 +8,13 @@ import 'chat_service.dart';
 
 class CustomTopBar extends StatelessWidget {
   final String title;
+  final bool showLogout; // NEW
 
-  const CustomTopBar({super.key, required this.title});
+  const CustomTopBar({
+    super.key,
+    required this.title,
+    this.showLogout = false, // default false
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -39,28 +44,31 @@ class CustomTopBar extends StatelessWidget {
           child: Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              // Left side - Logout icon
-              IconButton(
-                onPressed: () async {
-                  try {
-                    await FirebaseAuth.instance.signOut();
-                    Navigator.of(context).pushReplacement(
-                      MaterialPageRoute(
-                        builder: (context) => const WelcomePage(),
-                      ),
-                    );
-                  } catch (e) {
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      SnackBar(content: Text('Logout failed: $e')),
-                    );
-                  }
-                },
-                icon: const Icon(
-                  Icons.logout_rounded,
-                  color: Colors.white,
-                  size: 24,
-                ),
-              ),
+              // Left side - Logout icon only if showLogout is true
+              if (showLogout)
+                IconButton(
+                  onPressed: () async {
+                    try {
+                      await FirebaseAuth.instance.signOut();
+                      Navigator.of(context).pushReplacement(
+                        MaterialPageRoute(
+                          builder: (context) => const WelcomePage(),
+                        ),
+                      );
+                    } catch (e) {
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        SnackBar(content: Text('Logout failed: $e')),
+                      );
+                    }
+                  },
+                  icon: const Icon(
+                    Icons.logout_rounded,
+                    color: Colors.white,
+                    size: 24,
+                  ),
+                )
+              else
+                const SizedBox(width: 48), // preserve spacing
 
               // Center - Title
               Text(

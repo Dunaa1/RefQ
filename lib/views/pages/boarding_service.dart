@@ -525,7 +525,7 @@ class _BoardingServicePageState extends State<BoardingServicePage> {
           'Pet Boarding Service',
           style: TextStyle(
             fontWeight: FontWeight.bold,
-            color: Color(0xFF0C1B4D),
+            color: Colors.white,
           ),
         ),
         flexibleSpace: Container(
@@ -534,7 +534,6 @@ class _BoardingServicePageState extends State<BoardingServicePage> {
               colors: [
                 Color(0xFF64ADEF),
                 Color(0xFFC2EBFF),
-                Color(0xFF64ADEF),
               ],
               begin: Alignment.topLeft,
               end: Alignment.bottomRight,

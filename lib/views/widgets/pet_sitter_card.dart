@@ -51,11 +51,21 @@ class PetSitterCard extends StatelessWidget {
                   child: Container(
                     decoration: BoxDecoration(
                       shape: BoxShape.circle,
-                      image: DecorationImage(
+                      color: Colors.grey[200],
+                      image: sitter.imageUrl.isNotEmpty
+                          ? DecorationImage(
                         image: NetworkImage(sitter.imageUrl),
                         fit: BoxFit.cover,
-                      ),
+                      )
+                          : null,
                     ),
+                    child: sitter.imageUrl.isEmpty
+                        ? const Icon(
+                      Icons.person,
+                      size: 40,
+                      color: Color(0xFF429FF2),
+                    )
+                        : null,
                   ),
                 ),
                 const SizedBox(width: 16),
@@ -109,10 +119,10 @@ class PetSitterCard extends StatelessWidget {
                       // Location
                       Row(
                         children: [
-                          Icon(
+                          const Icon(
                             Icons.location_on,
                             size: 16,
-                            color: const Color(0xFF429FF2),
+                            color: Color(0xFF429FF2),
                           ),
                           const SizedBox(width: 4),
                           Expanded(
@@ -179,12 +189,7 @@ class PetSitterCard extends StatelessWidget {
                             color: Color(0xFF429FF2),
                             size: 22,
                           ),
-                          onPressed: () {
-                            print('Chat button pressed for sitter: ${sitter.id}');
-                            if (onChatTap != null) {
-                              onChatTap!();
-                            }
-                          },
+                          onPressed: onChatTap,
                           tooltip: 'Chat with sitter',
                         ),
                       ),
