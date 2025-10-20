@@ -2,7 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:refq_app/views/pages/pet.dart';
-import 'package:refq_app/data/notifications_helper.dart'; // نفس ملف الإشعارات اللي تستخدمينه
+import 'package:refq_app/data/notifications_helper.dart';
+import 'chat_page.dart'; // Import your ChatPage
 
 const kLightBlue = Color(0xFFC2EBFF);
 const kBlue = Color(0xFF64ADEF);
@@ -18,6 +19,17 @@ class PetDetailsPage extends StatelessWidget {
     if (currentUser == null) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('Please log in first')),
+      );
+      return;
+    }
+
+    // Check if user is trying to adopt their own pet
+    if (currentUser.uid == pet.ownerId) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('You cannot adopt your own pet'),
+          backgroundColor: Colors.orange,
+        ),
       );
       return;
     }
@@ -71,6 +83,61 @@ class PetDetailsPage extends StatelessWidget {
     } catch (e) {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text('Error sending adoption request: $e')),
+      );
+    }
+  }
+
+  Future<void> _openChatWithOwner(BuildContext context) async {
+    final currentUser = FirebaseAuth.instance.currentUser;
+
+    if (currentUser == null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Please log in first')),
+      );
+      return;
+    }
+
+    // Check if user is trying to chat with themselves
+    if (currentUser.uid == pet.ownerId) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('You cannot chat with yourself')),
+      );
+      return;
+    }
+
+    try {
+      // Fetch owner's information
+      final ownerDoc = await FirebaseFirestore.instance
+          .collection('users')
+          .doc(pet.ownerId)
+          .get();
+
+      if (!ownerDoc.exists) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Owner information not found')),
+        );
+        return;
+      }
+
+      final ownerData = ownerDoc.data();
+      final ownerName = ownerData?['name'] ?? 'Pet Owner';
+      final ownerImage = ownerData?['profileImageUrl'] ?? '';
+
+      // Navigate to chat page
+      Navigator.push(
+        context,
+        MaterialPageRoute(
+          builder: (context) => ChatPage(
+            currentUserId: currentUser.uid,
+            otherUserId: pet.ownerId,
+            otherUserName: ownerName,
+            otherUserImage: ownerImage,
+          ),
+        ),
+      );
+    } catch (e) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Error opening chat: $e')),
       );
     }
   }
@@ -197,32 +264,63 @@ class PetDetailsPage extends StatelessWidget {
                   },
                 ),
 
-                // زر التبنّي ثابت أسفل
-                Positioned(
-                  left: 20,
-                  right: 20,
-                  bottom: 12 + MediaQuery.of(context).padding.bottom,
-                  child: SizedBox(
-                    width: double.infinity,
-                    child: ElevatedButton(
-                      onPressed: () => _adoptPet(context),
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: kBlue,
-                        foregroundColor: Colors.white,
-                        padding: const EdgeInsets.symmetric(vertical: 16),
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(18),
+                // Adopt button and Chat button at the bottom (only if not owner)
+                if (FirebaseAuth.instance.currentUser?.uid != pet.ownerId)
+                  Positioned(
+                    left: 20,
+                    right: 20,
+                    bottom: 12 + MediaQuery.of(context).padding.bottom,
+                    child: Row(
+                      children: [
+                        // Chat Icon Button
+                        Container(
+                          decoration: BoxDecoration(
+                            color: Colors.white,
+                            borderRadius: BorderRadius.circular(18),
+                            border: Border.all(color: kBlue, width: 2),
+                            boxShadow: [
+                              BoxShadow(
+                                color: Colors.black.withOpacity(0.1),
+                                blurRadius: 8,
+                                offset: const Offset(0, 2),
+                              ),
+                            ],
+                          ),
+                          child: IconButton(
+                            onPressed: () => _openChatWithOwner(context),
+                            icon: const Icon(
+                              Icons.chat_bubble_outline,
+                              color: kBlue,
+                              size: 26,
+                            ),
+                            tooltip: 'Chat with owner',
+                            padding: const EdgeInsets.all(12),
+                          ),
                         ),
-                        textStyle: const TextStyle(
-                          fontSize: 16,
-                          fontWeight: FontWeight.w700,
+                        const SizedBox(width: 12),
+                        // Adopt Button
+                        Expanded(
+                          child: ElevatedButton(
+                            onPressed: () => _adoptPet(context),
+                            style: ElevatedButton.styleFrom(
+                              backgroundColor: kBlue,
+                              foregroundColor: Colors.white,
+                              padding: const EdgeInsets.symmetric(vertical: 16),
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(18),
+                              ),
+                              textStyle: const TextStyle(
+                                fontSize: 16,
+                                fontWeight: FontWeight.w700,
+                              ),
+                              elevation: 2,
+                            ),
+                            child: const Text('Adopt Me'),
+                          ),
                         ),
-                        elevation: 2,
-                      ),
-                      child: const Text('Adopt Me'),
+                      ],
                     ),
                   ),
-                ),
               ],
             );
           },
