@@ -236,8 +236,33 @@ class _RequestsPageState extends State<RequestsPage> {
               child: ElevatedButton(
                 onPressed: () async {
                   Navigator.of(context).pop();
-                  await _cancelRequest(docId);
+
+                  final currentUserId = FirebaseAuth.instance.currentUser!.uid;
+
+                  // نجيب بيانات الحجز أول
+                  final bookingSnapshot = await FirebaseFirestore.instance
+                      .collection('Boarding_Service')
+                      .doc(docId)
+                      .get();
+
+                  if (!bookingSnapshot.exists) {
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      const SnackBar(content: Text('Booking not found')),
+                    );
+                    return;
+                  }
+
+                  final bookingData = bookingSnapshot.data() as Map<String, dynamic>;
+                  final userId = bookingData['userId'];
+                  final petSitterId = bookingData['petSitterId'];
+
+                  // نحدد من اللي ألغى الطلب
+                  final isSitter = currentUserId == petSitterId;
+
+                  await _cancelRequest(docId, cancelledBySitter: isSitter);
                 },
+
+
                 style: ElevatedButton.styleFrom(
                   backgroundColor: Colors.transparent,
                   shadowColor: Colors.transparent,
@@ -261,9 +286,8 @@ class _RequestsPageState extends State<RequestsPage> {
     );
   }
 
-  Future<void> _cancelRequest(String docId) async {
+  Future<void> _cancelRequest(String docId, {required bool cancelledBySitter}) async {
     try {
-      // جلب بيانات الطلب قبل الحذف حتى نعرف لمن نرسل الإشعار
       final bookingSnapshot = await FirebaseFirestore.instance
           .collection('Boarding_Service')
           .doc(docId)
@@ -277,43 +301,81 @@ class _RequestsPageState extends State<RequestsPage> {
       final petSitterId = bookingData['petSitterId'];
       final userId = bookingData['userId'];
 
-      // حذف الطلب
+      // نحذف الطلب
       await FirebaseFirestore.instance
           .collection('Boarding_Service')
           .doc(docId)
           .delete();
 
-      // إرسال إشعار للـ Pet Sitter أن المستخدم ألغى الطلب
-      // إرسال إشعار للـ Pet Sitter أن المستخدم ألغى الطلب
-      if (petSitterId != null && userId != null) {
-        // جلب اسم المستخدم اللي ألغى الطلب
+      // نعرف من اللي ألغى
+      if (cancelledBySitter) {
+        // ---------------------------
+        // 🏠 الحالة: البيت سيتر ألغى الطلب
+        // ---------------------------
+
+        // جلب اسم البيت سيتر
+        final sitterDoc = await FirebaseFirestore.instance
+            .collection('users')
+            .doc(petSitterId)
+            .get();
+        final sitterName = sitterDoc.data()?['name'] ?? 'Pet Sitter';
+
+        // إنشاء إشعار للمستخدم
+        await FirebaseFirestore.instance.collection('notifications').add({
+          'receiverId': userId,
+          'senderId': petSitterId,
+          'title': 'Request Cancelled by Pet Sitter',
+          'body': '$sitterName has cancelled your boarding request.',
+          'type': 'boarding_cancellation_sitter',
+          'relatedBookingId': docId,
+          'isRead': false,
+          'timestamp': FieldValue.serverTimestamp(),
+        });
+
+        // إرسال إشعار FCM للمستخدم
+        final userDoc = await FirebaseFirestore.instance
+            .collection('users')
+            .doc(userId)
+            .get();
+        final userToken = userDoc.data()?['fcmToken'];
+        if (userToken != null && userToken.isNotEmpty) {
+          await sendPushNotification(
+            userToken,
+            title: 'Request Cancelled',
+            body: '$sitterName has cancelled your boarding request.',
+            bookingId: docId,
+          );
+        }
+
+      } else {
+        // ---------------------------
+        // 👤 الحالة: المستخدم ألغى الطلب
+        // ---------------------------
+
         final userDoc = await FirebaseFirestore.instance
             .collection('users')
             .doc(userId)
             .get();
         final userName = userDoc.data()?['name'] ?? 'A user';
 
-        // إنشاء إشعار جديد في قاعدة البيانات
+        // إنشاء إشعار للجليس
         await FirebaseFirestore.instance.collection('notifications').add({
           'receiverId': petSitterId,
-          'senderId': FirebaseAuth.instance.currentUser?.uid, // الشخص اللي أرسل الإشعار
-
+          'senderId': userId,
           'title': 'Request Cancelled',
           'body': '$userName has cancelled their boarding request.',
-          'type': 'boarding_cancellation',
+          'type': 'boarding_cancellation_user',
           'relatedBookingId': docId,
           'isRead': false,
           'timestamp': FieldValue.serverTimestamp(),
         });
 
-        // 🔹 جلب توكن الـ pet sitter من Firestore
+        // إرسال إشعار FCM للجليس
         final sitterDoc = await FirebaseFirestore.instance
             .collection('users')
             .doc(petSitterId)
             .get();
         final sitterToken = sitterDoc.data()?['fcmToken'];
-
-        // 🔹 إرسال الإشعار فعليًا عبر FCM
         if (sitterToken != null && sitterToken.isNotEmpty) {
           await sendPushNotification(
             sitterToken,
@@ -324,13 +386,15 @@ class _RequestsPageState extends State<RequestsPage> {
         }
       }
 
-
+      // رسالة نجاح
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('Request cancelled successfully'),
+          SnackBar(
+            content: Text(cancelledBySitter
+                ? 'Request cancelled successfully by pet sitter.'
+                : 'Request cancelled successfully.'),
             backgroundColor: Colors.green,
-            duration: Duration(seconds: 2),
+            duration: const Duration(seconds: 2),
           ),
         );
       }
@@ -346,6 +410,7 @@ class _RequestsPageState extends State<RequestsPage> {
       }
     }
   }
+
 
 
   Widget _buildRequestCard(Map<String, dynamic> data, {required bool isSent, required String docId}) {
