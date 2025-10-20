@@ -45,7 +45,7 @@ class PetSitterDetailPage extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            // Profile Image - Circular
+            // Profile Image - Circular with default icon
             Center(
               child: Container(
                 margin: const EdgeInsets.symmetric(vertical: 24),
@@ -66,11 +66,21 @@ class PetSitterDetailPage extends StatelessWidget {
                 child: Container(
                   decoration: BoxDecoration(
                     shape: BoxShape.circle,
-                    image: DecorationImage(
+                    color: Colors.grey[200],
+                    image: sitter.imageUrl.isNotEmpty
+                        ? DecorationImage(
                       image: NetworkImage(sitter.imageUrl),
                       fit: BoxFit.cover,
-                    ),
+                    )
+                        : null,
                   ),
+                  child: sitter.imageUrl.isEmpty
+                      ? const Icon(
+                    Icons.person,
+                    size: 70,
+                    color: Color(0xFF429FF2),
+                  )
+                      : null,
                 ),
               ),
             ),
@@ -158,7 +168,7 @@ class PetSitterDetailPage extends StatelessWidget {
                   ],
                   const SizedBox(height: 24),
 
-                  // Availability Status - Elegant Badge
+                  // Availability Status
                   Center(
                     child: Container(
                       padding: const EdgeInsets.symmetric(
@@ -259,10 +269,12 @@ class PetSitterDetailPage extends StatelessWidget {
                       final pricing = sitter.speciesPricing[index];
                       return Container(
                         decoration: BoxDecoration(
-                          color: const Color(0xFFC2EBFF).withOpacity(0.3),
+                          color:
+                          const Color(0xFFC2EBFF).withOpacity(0.3),
                           borderRadius: BorderRadius.circular(16),
                           border: Border.all(
-                            color: const Color(0xFF429FF2).withOpacity(0.3),
+                            color:
+                            const Color(0xFF429FF2).withOpacity(0.3),
                             width: 1,
                           ),
                         ),
@@ -366,7 +378,9 @@ class PetSitterDetailPage extends StatelessWidget {
                           currentUserId: userId,
                           otherUserId: sitter.id,
                           otherUserName: sitter.name,
-                          otherUserImage: sitter.imageUrl,
+                          otherUserImage: sitter.imageUrl.isNotEmpty
+                              ? sitter.imageUrl
+                              : '', // fallback handled in ChatPage
                         ),
                       ),
                     );
@@ -381,7 +395,8 @@ class PetSitterDetailPage extends StatelessWidget {
                   ),
                   style: OutlinedButton.styleFrom(
                     foregroundColor: const Color(0xFF0C1B4D),
-                    side: const BorderSide(color: Color(0xFF0C1B4D), width: 2),
+                    side: const BorderSide(
+                        color: Color(0xFF0C1B4D), width: 2),
                     padding: const EdgeInsets.symmetric(vertical: 16),
                     shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(12),

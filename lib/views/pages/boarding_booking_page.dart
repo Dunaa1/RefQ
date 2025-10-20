@@ -748,7 +748,7 @@ class _BoardingBookingPageState extends State<BoardingBookingPage> {
                   ),
                   child: isSubmitting
                       ? const SizedBox(
-                    height: 20,
+                    height: 10,
                     width: 20,
                     child: CircularProgressIndicator(
                       strokeWidth: 2,
