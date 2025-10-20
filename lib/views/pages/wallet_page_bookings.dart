@@ -229,10 +229,9 @@ class _WalletPageState extends State<WalletPage> {
                     ),
                   );
                 }
-
                 final docs = snapshot.data!.docs;
 
-                // Filter bookings based on selected filter
+// Filter bookings based on selected filter
                 final filteredDocs = docs.where((doc) {
                   if (_selectedFilter == 'all') return true;
 
@@ -242,6 +241,17 @@ class _WalletPageState extends State<WalletPage> {
 
                   return currentStatus == _selectedFilter;
                 }).toList();
+
+// Sort the filtered list by createdAt descending (most recent first)
+                filteredDocs.sort((a, b) {
+                  final aBooking = a.data() as Map<String, dynamic>;
+                  final bBooking = b.data() as Map<String, dynamic>;
+
+                  final aDate = (aBooking['createdAt'] as Timestamp).toDate();
+                  final bDate = (bBooking['createdAt'] as Timestamp).toDate();
+
+                  return bDate.compareTo(aDate); // Descending: latest first
+                });
 
                 if (filteredDocs.isEmpty) {
                   return Center(
@@ -288,6 +298,7 @@ class _WalletPageState extends State<WalletPage> {
                     return _buildBookingSummaryCard(booking, bookingId);
                   },
                 );
+
               },
             ),
           ),
