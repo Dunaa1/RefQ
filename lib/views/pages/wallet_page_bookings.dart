@@ -181,6 +181,7 @@ class _WalletPageState extends State<WalletPage> {
                   .collection('Boarding_Service')
                   .where('userId', isEqualTo: widget.userId)
                   .where('request_status', isEqualTo: 'accepted')
+                  .orderBy('createdAt', descending: true)
                   .snapshots(),
               builder: (context, snapshot) {
                 if (snapshot.connectionState == ConnectionState.waiting) {
