@@ -1115,126 +1115,126 @@ class _EditProfilePageState extends State<EditProfilePage> {
             //عشان يربط حساب ال pet sitter*****************************************
             const SizedBox(height: 20),
 
-    Center(
-    child:ElevatedButton.icon(
-              onPressed: () async {
-                final user = FirebaseAuth.instance.currentUser;
-                if (user == null) {
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    const SnackBar(
-                      content: Text('No user logged in'),
-                      backgroundColor: Colors.red,
-                    ),
-                  );
-                  return;
-                }
-
-                setState(() => _isSaving = true);
-
-                try {
-                  // ✅ 1. إنشاء حساب Stripe إن لم يكن موجودًا
-                  final createAccountCallable = FirebaseFunctions.instance.httpsCallable('createConnectAccountIfNeeded');
-                  final createAccountResult = await createAccountCallable.call();
-                  final accountData = createAccountResult.data as Map<String, dynamic>?;
-
-                  final stripeAccountId = accountData?['accountId'] as String?;
-                  if (stripeAccountId != null && stripeAccountId.isNotEmpty) {
-                    final saveCallable = FirebaseFunctions.instance.httpsCallable('saveStripeAccountId');
-                    await saveCallable.call({'stripeAccountId': stripeAccountId});
+            Center(
+              child:ElevatedButton.icon(
+                onPressed: () async {
+                  final user = FirebaseAuth.instance.currentUser;
+                  if (user == null) {
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      const SnackBar(
+                        content: Text('No user logged in'),
+                        backgroundColor: Colors.red,
+                      ),
+                    );
+                    return;
                   }
 
-                  // ✅ 2. إنشاء رابط الـ Onboarding
-                  final createLinkCallable = FirebaseFunctions.instance.httpsCallable('createOnboardingLink');
-                  final result = await createLinkCallable.call({
-                    'refreshUrl': 'https://refq-e43ce.web.app/stripe-refresh',
-                    'returnUrl': 'https://refq-e43ce.web.app/stripe-success',
-                  });
+                  setState(() => _isSaving = true);
 
-                  final data = result.data as Map<String, dynamic>;
-                  final onboardingUrl = data['url'] as String?;
+                  try {
+                    // ✅ 1. إنشاء حساب Stripe إن لم يكن موجودًا
+                    final createAccountCallable = FirebaseFunctions.instance.httpsCallable('createConnectAccountIfNeeded');
+                    final createAccountResult = await createAccountCallable.call();
+                    final accountData = createAccountResult.data as Map<String, dynamic>?;
 
-                  if (onboardingUrl == null || onboardingUrl.isEmpty) {
-                    throw Exception('No onboarding URL returned');
-                  }
+                    final stripeAccountId = accountData?['accountId'] as String?;
+                    if (stripeAccountId != null && stripeAccountId.isNotEmpty) {
+                      final saveCallable = FirebaseFunctions.instance.httpsCallable('saveStripeAccountId');
+                      await saveCallable.call({'stripeAccountId': stripeAccountId});
+                    }
 
-                  setState(() => _isSaving = false);
-
-                  // ✅ 3. فتح صفحة WebView مباشرة
-                  final resultFromWebView = await Navigator.push(
-                    context,
-                    MaterialPageRoute(
-                      builder: (_) => StripeWebViewPage(url: onboardingUrl),
-                    ),
-                  );
-
-                  // ✅ 4. بعد الرجوع من Stripe، نتحقق من حالة الدفع
-                  if (resultFromWebView == true) {
-                    final callable = FirebaseFunctions.instance.httpsCallable('getPayoutStatus');
-                    final statusResult = await callable.call();
-                    final statusData = statusResult.data as Map<String, dynamic>;
-
-                    final payoutsEnabled = statusData['payoutsEnabled'] == true;
-                    final detailsSubmitted = statusData['detailsSubmitted'] == true;
-
-                    // ✅ تأكد أن الحساب فعلاً مفعّل بالكامل
-                    setState(() {
-                      _isStripeConnected = payoutsEnabled && detailsSubmitted;
+                    // ✅ 2. إنشاء رابط الـ Onboarding
+                    final createLinkCallable = FirebaseFunctions.instance.httpsCallable('createOnboardingLink');
+                    final result = await createLinkCallable.call({
+                      'refreshUrl': 'https://refq-e43ce.web.app/stripe-refresh',
+                      'returnUrl': 'https://refq-e43ce.web.app/stripe-success',
                     });
 
+                    final data = result.data as Map<String, dynamic>;
+                    final onboardingUrl = data['url'] as String?;
 
-                    if (_isStripeConnected) {
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        const SnackBar(
-                          content: Text('✅ Stripe account connected successfully!'),
-                          backgroundColor: Colors.green,
-                          behavior: SnackBarBehavior.floating,
-                        ),
-                      );
-                    } else {
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        const SnackBar(
-                          content: Text('Stripe account not yet fully connected.'),
-                          backgroundColor: Colors.orange,
-                          behavior: SnackBarBehavior.floating,
-                        ),
-                      );
+                    if (onboardingUrl == null || onboardingUrl.isEmpty) {
+                      throw Exception('No onboarding URL returned');
                     }
+
+                    setState(() => _isSaving = false);
+
+                    // ✅ 3. فتح صفحة WebView مباشرة
+                    final resultFromWebView = await Navigator.push(
+                      context,
+                      MaterialPageRoute(
+                        builder: (_) => StripeWebViewPage(url: onboardingUrl),
+                      ),
+                    );
+
+                    // ✅ 4. بعد الرجوع من Stripe، نتحقق من حالة الدفع
+                    if (resultFromWebView == true) {
+                      final callable = FirebaseFunctions.instance.httpsCallable('getPayoutStatus');
+                      final statusResult = await callable.call();
+                      final statusData = statusResult.data as Map<String, dynamic>;
+
+                      final payoutsEnabled = statusData['payoutsEnabled'] == true;
+                      final detailsSubmitted = statusData['detailsSubmitted'] == true;
+
+                      // ✅ تأكد أن الحساب فعلاً مفعّل بالكامل
+                      setState(() {
+                        _isStripeConnected = payoutsEnabled && detailsSubmitted;
+                      });
+
+
+                      if (_isStripeConnected) {
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          const SnackBar(
+                            content: Text('✅ Stripe account connected successfully!'),
+                            backgroundColor: Colors.green,
+                            behavior: SnackBarBehavior.floating,
+                          ),
+                        );
+                      } else {
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          const SnackBar(
+                            content: Text('Stripe account not yet fully connected.'),
+                            backgroundColor: Colors.orange,
+                            behavior: SnackBarBehavior.floating,
+                          ),
+                        );
+                      }
+                    }
+                  } catch (e) {
+                    setState(() => _isSaving = false);
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      SnackBar(
+                        content: Text('Failed to connect Stripe: ${e.toString()}'),
+                        backgroundColor: Colors.red,
+                      ),
+                    );
                   }
-                } catch (e) {
-                  setState(() => _isSaving = false);
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    SnackBar(
-                      content: Text('Failed to connect Stripe: ${e.toString()}'),
-                      backgroundColor: Colors.red,
-                    ),
-                  );
-                }
-              },
-              icon: Icon(
-                _isStripeConnected ? Icons.check_circle : Icons.link,
-                color: Colors.white,
-              ),
-              label: Text(
-                _isStripeConnected
-                    ? 'Stripe Account Connected'
-                    : 'Connect Stripe Account',
-                style: const TextStyle(
-                  fontSize: 16,
-                  fontWeight: FontWeight.bold,
+                },
+                icon: Icon(
+                  _isStripeConnected ? Icons.check_circle : Icons.link,
                   color: Colors.white,
                 ),
-              ),
-              style: ElevatedButton.styleFrom(
-                backgroundColor:
-                _isStripeConnected ? Colors.green : const Color(0xFF429FF2),
-                foregroundColor: Colors.white,
-                padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 14),
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(10),
+                label: Text(
+                  _isStripeConnected
+                      ? 'Stripe Account Connected'
+                      : 'Connect Stripe Account',
+                  style: const TextStyle(
+                    fontSize: 16,
+                    fontWeight: FontWeight.bold,
+                    color: Colors.white,
+                  ),
+                ),
+                style: ElevatedButton.styleFrom(
+                  backgroundColor:
+                  _isStripeConnected ? Colors.green : const Color(0xFF429FF2),
+                  foregroundColor: Colors.white,
+                  padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 14),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(10),
+                  ),
                 ),
               ),
             ),
-    ),
 
           ],
 

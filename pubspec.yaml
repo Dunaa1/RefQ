@@ -63,6 +63,7 @@ dependencies:
   url_launcher: ^6.3.2
   webview_flutter: ^4.4.2
   flutter_native_splash: ^2.4.7
+  flutter_dotenv: ^6.0.0
 
 
 

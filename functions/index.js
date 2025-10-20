@@ -1,5 +1,6 @@
 const functions = require('firebase-functions');
 const admin = require('firebase-admin');
+const { GoogleGenerativeAI } = require('@google/generative-ai');
 
 // Initialize Firebase Admin
 admin.initializeApp();
@@ -155,4 +156,64 @@ exports.scheduledHealthCheck = functions.pubsub
     }
 
     return null;
+  });
+  // Add this import at the top with your other imports
+
+  // Add this somewhere in your file (after your existing functions)
+  exports.validatePetType = functions.https.onCall(async (data, context) => {
+    try {
+      const petType = data.petType;
+
+      // Basic validation
+      if (!petType || petType.trim().length === 0) {
+        return { isValid: false, message: 'Pet type cannot be empty.' };
+      }
+
+      // Initialize Gemini
+      const genAI = new GoogleGenerativeAI(functions.config().gemini.api_key);
+      const model = genAI.getGenerativeModel({ model: 'gemini-pro' });
+
+      const prompt = `You are a pet validation expert. Determine if the following text represents a real, legitimate pet animal that people commonly keep as pets.
+
+  Text to validate: "${petType}"
+
+  Rules:
+  - Accept: dogs, cats, birds, fish, rabbits, hamsters, guinea pigs, reptiles, and other legitimate pet animals
+  - Reject: furniture (table, chair), appliances, random objects, nonsensical text, or anything that is clearly not an animal
+  - Be strict but reasonable - exotic pets are acceptable if they are real animals
+
+  Respond with ONLY a JSON object in this exact format:
+  {
+    "isValid": true or false,
+    "reason": "brief explanation"
+  }`;
+
+      const result = await model.generateContent(prompt);
+      const response = await result.response;
+      const text = response.text();
+
+      console.log('Gemini response:', text);
+
+      // Parse the JSON response
+      const jsonMatch = text.match(/\{[\s\S]*\}/);
+      if (!jsonMatch) {
+        throw new Error('Invalid response format from Gemini');
+      }
+
+      const validation = JSON.parse(jsonMatch[0]);
+
+      return {
+        isValid: validation.isValid,
+        message: validation.isValid
+          ? 'Pet type validated successfully.'
+          : `Invalid pet type: ${validation.reason}`
+      };
+
+    } catch (error) {
+      console.error('Gemini validation error:', error);
+      return {
+        isValid: false,
+        message: 'Validation service unavailable. Please try again later.'
+      };
+    }
   });

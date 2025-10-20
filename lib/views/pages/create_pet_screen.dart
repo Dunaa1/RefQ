@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'dart:convert';
+import 'package:http/http.dart' as http;
 
 import 'package:refq_app/views/pages/pet_validators.dart';
 import 'package:refq_app/data/theme_colors.dart';
@@ -34,10 +36,13 @@ class _CreatePetViewState extends State<_CreatePetView> {
   late final TextEditingController nameController;
   late final TextEditingController ageController;
   late final TextEditingController weightController;
+  late final TextEditingController customSpeciesController;
 
   // Cache the species list
   List<String>? _speciesList;
   bool _isLoadingSpecies = true;
+  bool _showCustomSpeciesField = false;
+  String? _selectedSpecies;
 
   @override
   void initState() {
@@ -46,6 +51,7 @@ class _CreatePetViewState extends State<_CreatePetView> {
     nameController = TextEditingController(text: c.name);
     ageController = TextEditingController(text: c.ageMonths);
     weightController = TextEditingController(text: c.weight);
+    customSpeciesController = TextEditingController();
 
     // Load species once
     _loadSpecies();
@@ -59,6 +65,9 @@ class _CreatePetViewState extends State<_CreatePetView> {
           .where((s) => s.isNotEmpty)
           .toList();
 
+      // Add "Other" option
+      species.add('Other');
+
       if (mounted) {
         setState(() {
           _speciesList = species;
@@ -68,10 +77,84 @@ class _CreatePetViewState extends State<_CreatePetView> {
     } catch (e) {
       if (mounted) {
         setState(() {
-          _speciesList = [];
+          _speciesList = ['Other'];
           _isLoadingSpecies = false;
         });
       }
+    }
+  }
+
+  Future<bool> _validateAnimalSpecies(String species) async {
+    // First, check against a local list for quick validation (offline support)
+    final validAnimals = [
+      'dog', 'cat', 'bird', 'fish', 'rabbit', 'hamster', 'guinea pig',
+      'turtle', 'snake', 'lizard', 'ferret', 'chinchilla', 'rat', 'mouse',
+      'parrot', 'canary', 'parakeet', 'cockatiel', 'goldfish', 'betta',
+      'gerbil', 'hedgehog', 'frog', 'gecko', 'iguana', 'horse', 'pony',
+      'donkey', 'chicken', 'duck', 'goose', 'pig', 'goat', 'sheep', 'cow',
+      'llama', 'alpaca', 'bearded dragon', 'tortoise', 'salamander',
+    ];
+
+    final lowerSpecies = species.toLowerCase().trim();
+
+    // Quick check against local list first
+    if (validAnimals.any((animal) =>
+    lowerSpecies.contains(animal) || animal.contains(lowerSpecies)
+    )) {
+      return true;
+    }
+
+    // If not in local list, use AI validation
+    try {
+      // Using Gemini API (Google's free AI)
+      // You'll need to add google_generative_ai package to pubspec.yaml
+      // and get a free API key from https://makersuite.google.com/app/apikey
+
+      final response = await http.post(
+        Uri.parse('https://generativelanguage.googleapis.com/v1beta/models/gemini-pro:generateContent?key=YOUR_API_KEY'),
+        headers: {'Content-Type': 'application/json'},
+        body: jsonEncode({
+          'contents': [{
+            'parts': [{
+              'text': 'Is "$species" a real animal species or type of animal that can be kept as a pet or livestock? Answer only YES or NO.'
+            }]
+          }],
+          'generationConfig': {
+            'temperature': 0.1,
+            'maxOutputTokens': 10,
+          }
+        }),
+      );
+
+      if (response.statusCode == 200) {
+        final data = jsonDecode(response.body);
+        final aiResponse = data['candidates']?[0]?['content']?['parts']?[0]?['text']?.toString().toUpperCase() ?? '';
+        return aiResponse.contains('YES');
+      }
+    } catch (e) {
+      print('AI validation error: $e');
+    }
+
+    // Fallback: if AI fails, allow it (better UX than blocking valid entries)
+    return true;
+  }
+
+  Future<void> _saveCustomSpeciesToDatabase(String customSpecies) async {
+    try {
+      // Check if species already exists
+      final querySnapshot = await FirebaseFirestore.instance
+          .collection('type')
+          .where('species', isEqualTo: customSpecies)
+          .get();
+
+      // Only add if it doesn't exist
+      if (querySnapshot.docs.isEmpty) {
+        await FirebaseFirestore.instance.collection('type').add({
+          'species': customSpecies,
+        });
+      }
+    } catch (e) {
+      print('Error saving custom species: $e');
     }
   }
 
@@ -80,6 +163,7 @@ class _CreatePetViewState extends State<_CreatePetView> {
     nameController.dispose();
     ageController.dispose();
     weightController.dispose();
+    customSpeciesController.dispose();
     super.dispose();
   }
 
@@ -103,9 +187,43 @@ class _CreatePetViewState extends State<_CreatePetView> {
             ),
           ),
         );
-
       }
       return;
+    }
+
+    // If "Other" was selected and custom species was entered, validate and save it
+    if (_showCustomSpeciesField && customSpeciesController.text.isNotEmpty) {
+      final customSpecies = customSpeciesController.text.trim();
+
+      // Validate that it's an actual animal
+      final isValidAnimal = await _validateAnimalSpecies(customSpecies);
+      if (!isValidAnimal) {
+        if (context.mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              behavior: SnackBarBehavior.floating,
+              backgroundColor: Colors.orange,
+              content: Row(
+                children: const [
+                  Icon(Icons.warning_amber_rounded, color: Colors.white),
+                  SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      'Please enter a valid animal species',
+                      style: TextStyle(color: Colors.white),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          );
+        }
+        return;
+      }
+
+      await _saveCustomSpeciesToDatabase(customSpecies);
+      // Update the controller with the custom species
+      c.updateSpecies(customSpecies);
     }
 
     final id = await context.read<PetFormController>().save();
@@ -227,13 +345,13 @@ class _CreatePetViewState extends State<_CreatePetView> {
                               ),
                             ),
 
-                            // Species + Breed
-                            Row(
-                              children: [
-                                Expanded(
-                                  child: _Field(
-                                    label: 'Species *',
-                                    error: c.errors['species'],
+                            // Species
+                            _Field(
+                              label: 'Species *',
+                              error: c.errors['species'],
+                              child: Row(
+                                children: [
+                                  Expanded(
                                     child: _isLoadingSpecies
                                         ? const Center(
                                       child: Padding(
@@ -243,10 +361,17 @@ class _CreatePetViewState extends State<_CreatePetView> {
                                     )
                                         : DropdownButtonFormField<String>(
                                       isExpanded: true,
-                                      initialValue: (c.species != null && c.species!.isNotEmpty)
-                                          ? c.species
-                                          : null,
-                                      onChanged: (value) => c.updateSpecies(value ?? ''),
+                                      value: _selectedSpecies,
+                                      onChanged: (value) {
+                                        setState(() {
+                                          _selectedSpecies = value;
+                                          _showCustomSpeciesField = value == 'Other';
+                                          if (value != 'Other') {
+                                            customSpeciesController.clear();
+                                            c.updateSpecies(value ?? '');
+                                          }
+                                        });
+                                      },
                                       decoration: const InputDecoration(
                                         hintText: 'Select species',
                                         border: OutlineInputBorder(),
@@ -261,29 +386,53 @@ class _CreatePetViewState extends State<_CreatePetView> {
                                         if (v == null || v.isEmpty) {
                                           return 'Species is required';
                                         }
+                                        if (v == 'Other' && customSpeciesController.text.trim().isEmpty) {
+                                          return 'Please enter custom species';
+                                        }
                                         return null;
                                       },
                                     ),
                                   ),
-                                ),
-                                const SizedBox(width: 12),
-                                Expanded(
-                                  child: _Field(
-                                    label: 'Breed',
-                                    error: c.errors['breed'],
-                                    child: TextFormField(
-                                      initialValue: c.breed,
-                                      onChanged: c.updateBreed,
-                                      textInputAction: TextInputAction.next,
-                                      decoration: const InputDecoration(hintText: ''),
-                                      validator: PetValidators.validateBreed,
-                                      inputFormatters: [
-                                        FilteringTextInputFormatter.allow(RegExp(r'[A-Za-z0-9\s-]')),
-                                      ],
+                                  if (_showCustomSpeciesField) ...[
+                                    const SizedBox(width: 12),
+                                    Expanded(
+                                      child: TextFormField(
+                                        controller: customSpeciesController,
+                                        textInputAction: TextInputAction.next,
+                                        decoration: const InputDecoration(
+                                          hintText: 'Other',
+                                          border: OutlineInputBorder(),
+                                        ),
+                                        inputFormatters: [
+                                          FilteringTextInputFormatter.allow(RegExp(r'[A-Za-z\s]')),
+                                        ],
+                                        validator: (v) {
+                                          if (_showCustomSpeciesField && (v == null || v.trim().isEmpty)) {
+                                            return 'Required';
+                                          }
+                                          return null;
+                                        },
+                                      ),
                                     ),
-                                  ),
-                                ),
-                              ],
+                                  ],
+                                ],
+                              ),
+                            ),
+
+                            // Breed
+                            _Field(
+                              label: 'Breed',
+                              error: c.errors['breed'],
+                              child: TextFormField(
+                                initialValue: c.breed,
+                                onChanged: c.updateBreed,
+                                textInputAction: TextInputAction.next,
+                                decoration: const InputDecoration(hintText: ''),
+                                validator: PetValidators.validateBreed,
+                                inputFormatters: [
+                                  FilteringTextInputFormatter.allow(RegExp(r'[A-Za-z0-9\s-]')),
+                                ],
+                              ),
                             ),
 
                             // Gender
