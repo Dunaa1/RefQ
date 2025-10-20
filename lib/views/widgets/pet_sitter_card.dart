@@ -1,19 +1,23 @@
 import 'package:flutter/material.dart';
-
 import '../pages/pet_sitter_models.dart';
 
 class PetSitterCard extends StatelessWidget {
   final PetSitter sitter;
   final VoidCallback onTap;
+  final VoidCallback? onChatTap;
 
   const PetSitterCard({
     Key? key,
     required this.sitter,
     required this.onTap,
+    this.onChatTap,
   }) : super(key: key);
 
   @override
   Widget build(BuildContext context) {
+    // Debug: Print the sitter ID to console
+    print('PetSitter ID: ${sitter.id}');
+
     return Container(
       margin: const EdgeInsets.only(bottom: 16),
       child: Material(
@@ -158,10 +162,39 @@ class PetSitterCard extends StatelessWidget {
                   ),
                 ),
 
-                // Arrow Icon
-                Icon(
-                  Icons.chevron_right,
-                  color: const Color(0xFF429FF2).withOpacity(0.5),
+                // Chat Icon and Arrow Icon
+                Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    // Chat Icon Button
+                    if (onChatTap != null)
+                      Container(
+                        decoration: BoxDecoration(
+                          color: const Color(0xFF429FF2).withOpacity(0.1),
+                          shape: BoxShape.circle,
+                        ),
+                        child: IconButton(
+                          icon: const Icon(
+                            Icons.chat_bubble_outline,
+                            color: Color(0xFF429FF2),
+                            size: 22,
+                          ),
+                          onPressed: () {
+                            print('Chat button pressed for sitter: ${sitter.id}');
+                            if (onChatTap != null) {
+                              onChatTap!();
+                            }
+                          },
+                          tooltip: 'Chat with sitter',
+                        ),
+                      ),
+                    const SizedBox(height: 8),
+                    // Arrow Icon
+                    Icon(
+                      Icons.chevron_right,
+                      color: const Color(0xFF429FF2).withOpacity(0.5),
+                    ),
+                  ],
                 ),
               ],
             ),

@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:intl/intl.dart';
 import 'package:refq_app/data/notifications_helper.dart';
+import 'package:firebase_auth/firebase_auth.dart';
+
 
 class BookingRequestDetailsPage extends StatefulWidget {
   final String bookingId;
@@ -78,6 +80,7 @@ class _BookingRequestDetailsPageState extends State<BookingRequestDetailsPage> {
       // ✅ إنشاء إشعار داخلي جديد لكل عملية قبول أو رفض
       await FirebaseFirestore.instance.collection('notifications').add({
         'receiverId': userId,
+        'senderId': FirebaseAuth.instance.currentUser?.uid, // الشخص اللي أرسل الإشعار
         'title': status == 'accepted'
             ? 'Request Accepted'
             : 'Request Rejected',

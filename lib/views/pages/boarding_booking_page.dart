@@ -3,6 +3,8 @@ import 'package:refq_app/data/notifications_helper.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:intl/intl.dart';
 import 'package:refq_app/views/pages/pet_sitter_models.dart';
+import 'package:firebase_auth/firebase_auth.dart';
+
 
 import '../../features/pets/data/models/pet.dart';
 
@@ -305,6 +307,7 @@ class _BoardingBookingPageState extends State<BoardingBookingPage> {
 
       await FirebaseFirestore.instance.collection('notifications').add({
         'receiverId': widget.sitter.id,
+        'senderId': FirebaseAuth.instance.currentUser?.uid,
         'title': 'New Boarding Request',
         'body': 'You received a new boarding request',
         'relatedBookingId': bookingRef.id,
