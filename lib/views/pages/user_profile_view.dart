@@ -81,7 +81,7 @@ class _ProfilePageState extends State<ProfilePage> {
       backgroundColor: Colors.white,
       body: Column(
         children: [
-          const CustomTopBar(title: "Profile"),
+          const CustomTopBar(title: "Profile",showLogout: true,),
           Expanded(
             child: Consumer<UserProfileController>(
               builder: (context, controller, _) {
