@@ -7,7 +7,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:refq_app/views/pages/user_profile_controller.dart';
 import 'package:refq_app/views/pages/custom_top_bar.dart';
 import 'package:refq_app/views/pages/user_profile_model.dart';
-import 'package:refq_app/views/pages/stripe_connect_page.dart';//بشيله بعد ما اتأكد ان الأمور تمام
+import 'package:refq_app/views/pages/stripe_connect_page.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:cloud_functions/cloud_functions.dart';
 import 'package:refq_app/views/pages/stripe_webview_page.dart';
@@ -23,6 +23,7 @@ class _EditProfilePageState extends State<EditProfilePage> {
   late TextEditingController _nameController;
   final TextEditingController _districtController = TextEditingController();
   final TextEditingController _searchController = TextEditingController();
+  final TextEditingController _otherSpeciesController = TextEditingController();
   final GlobalKey<FormState> _formKey = GlobalKey<FormState>();
 
   File? _pickedImageFile;
@@ -32,6 +33,10 @@ class _EditProfilePageState extends State<EditProfilePage> {
   bool _isPetSitter = false;
   bool _isAvailable = false;
   bool _isStripeConnected = false;
+  bool _showOtherSpeciesField = false;
+  String _otherSpeciesError = '';
+  String _otherSpeciesSuccess = '';
+  String _validatedOtherSpecies = '';
 
   final ImagePicker _picker = ImagePicker();
 
@@ -48,6 +53,12 @@ class _EditProfilePageState extends State<EditProfilePage> {
   List<String> filteredNeighborhoods = [];
   bool isLoadingNeighborhoods = false;
 
+  // Validation lists
+  final List<String> notAnimals = [
+    'table', 'chair', 'car', 'house', 'book', 'phone', 'computer',
+    'pen', 'paper', 'door', 'window', 'wall', 'floor', 'ceiling'
+  ];
+
   @override
   void initState() {
     super.initState();
@@ -62,8 +73,7 @@ class _EditProfilePageState extends State<EditProfilePage> {
     if (_isPetSitter) {
       _loadPetSitterData();
     }
-    _checkStripeStatus(); // ✅ يتحقق تلقائي أول ما تفتح الصفحة
-
+    _checkStripeStatus();
   }
 
   @override
@@ -71,6 +81,7 @@ class _EditProfilePageState extends State<EditProfilePage> {
     _nameController.dispose();
     _districtController.dispose();
     _searchController.dispose();
+    _otherSpeciesController.dispose();
     for (var controller in speciesPriceControllers.values) {
       controller.dispose();
     }
@@ -98,7 +109,6 @@ class _EditProfilePageState extends State<EditProfilePage> {
         }
       }
 
-      // Sort neighborhoods
       fetchedNeighborhoods.sort((a, b) {
         String aChar = a.length >= 3 ? a[2].toLowerCase() : a.toLowerCase();
         String bChar = b.length >= 3 ? b[2].toLowerCase() : b.toLowerCase();
@@ -188,6 +198,111 @@ class _EditProfilePageState extends State<EditProfilePage> {
     } catch (e) {
       print('Error loading pet sitter data: $e');
     }
+  }
+
+  void _validateOtherSpeciesRealtime(String value) {
+    value = value.trim();
+
+    if (value.isEmpty) {
+      setState(() {
+        _otherSpeciesError = '';
+        _otherSpeciesSuccess = '';
+        _validatedOtherSpecies = '';
+        if (speciesPriceControllers.containsKey('__temp_other__')) {
+          speciesPriceControllers['__temp_other__']?.dispose();
+          speciesPriceControllers.remove('__temp_other__');
+        }
+      });
+      return;
+    }
+
+    String lowerValue = value.toLowerCase();
+    String capitalizedValue = value[0].toUpperCase() + value.substring(1).toLowerCase();
+
+    // Check if it's already in the main species list
+    if (speciesList.any((s) => s.toLowerCase() == lowerValue)) {
+      setState(() {
+        _otherSpeciesError = 'This species is already in the list. Please select it from above.';
+        _otherSpeciesSuccess = '';
+        _validatedOtherSpecies = '';
+      });
+      return;
+    }
+
+    // Check if it's already selected
+    if (selectedSpeciesNames.any((s) => s.toLowerCase() == lowerValue)) {
+      setState(() {
+        _otherSpeciesError = 'This species has already been added.';
+        _otherSpeciesSuccess = '';
+        _validatedOtherSpecies = '';
+      });
+      return;
+    }
+
+    // Check if it's clearly not an animal
+    if (notAnimals.contains(lowerValue)) {
+      setState(() {
+        _otherSpeciesError = 'Please enter a valid animal type, not an object.';
+        _otherSpeciesSuccess = '';
+        _validatedOtherSpecies = '';
+      });
+      return;
+    }
+
+    // Basic validation: should contain only letters and spaces
+    if (!RegExp(r'^[a-zA-Z\s]+$').hasMatch(value)) {
+      setState(() {
+        _otherSpeciesError = 'Please use only letters for the animal name.';
+        _otherSpeciesSuccess = '';
+        _validatedOtherSpecies = '';
+      });
+      return;
+    }
+
+    // Minimum length check
+    if (value.length < 2) {
+      setState(() {
+        _otherSpeciesError = 'Animal name must be at least 2 characters long.';
+        _otherSpeciesSuccess = '';
+        _validatedOtherSpecies = '';
+      });
+      return;
+    }
+
+    // Valid animal name
+    setState(() {
+      _otherSpeciesError = '';
+      _otherSpeciesSuccess = '✓ "$capitalizedValue" looks valid! Add a price below.';
+      _validatedOtherSpecies = capitalizedValue;
+
+      if (!speciesPriceControllers.containsKey('__temp_other__')) {
+        speciesPriceControllers['__temp_other__'] = TextEditingController();
+      }
+    });
+  }
+
+  void _handleOtherSpeciesCheckbox(bool? value) {
+    setState(() {
+      if (value == true) {
+        _showOtherSpeciesField = true;
+        fieldErrors['Species'] = '';
+      } else {
+        _showOtherSpeciesField = false;
+        _otherSpeciesController.clear();
+        _otherSpeciesError = '';
+        _otherSpeciesSuccess = '';
+        _validatedOtherSpecies = '';
+
+        if (speciesPriceControllers.containsKey('__temp_other__')) {
+          speciesPriceControllers['__temp_other__']?.dispose();
+          speciesPriceControllers.remove('__temp_other__');
+        }
+
+        selectedSpeciesNames.removeWhere((species) =>
+        !speciesList.contains(species) && species != 'Other'
+        );
+      }
+    });
   }
 
   void _showNeighborhoodSelector(BuildContext context) {
@@ -409,7 +524,6 @@ class _EditProfilePageState extends State<EditProfilePage> {
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                // Warning Icon
                 Container(
                   padding: const EdgeInsets.all(16),
                   decoration: BoxDecoration(
@@ -425,7 +539,6 @@ class _EditProfilePageState extends State<EditProfilePage> {
 
                 const SizedBox(height: 20),
 
-                // Title
                 const Text(
                   'Important Notice',
                   style: TextStyle(
@@ -438,7 +551,6 @@ class _EditProfilePageState extends State<EditProfilePage> {
 
                 const SizedBox(height: 16),
 
-                // Message
                 const Text(
                   'If you choose to disable or turn off your PetSitter status, please be aware that your information will be permanently deleted.\n\nHowever, you have another option: instead of disabling your status, you can simply switch to "unavailable."',
                   style: TextStyle(
@@ -451,22 +563,18 @@ class _EditProfilePageState extends State<EditProfilePage> {
 
                 const SizedBox(height: 24),
 
-                // Buttons
                 Column(
                   children: [
-                    // Delete Button
                     SizedBox(
                       width: double.infinity,
                       height: 50,
                       child: ElevatedButton(
                         onPressed: () async {
                           Navigator.pop(context);
-                          // Delete the pet sitter information
                           setState(() {
                             _isPetSitter = false;
                           });
 
-                          // Show confirmation
                           ScaffoldMessenger.of(context).showSnackBar(
                             SnackBar(
                               content: Text('Pet Sitter information will be deleted when you save changes'),
@@ -494,7 +602,6 @@ class _EditProfilePageState extends State<EditProfilePage> {
 
                     const SizedBox(height: 12),
 
-                    // Switch to Unavailable Button
                     SizedBox(
                       width: double.infinity,
                       height: 50,
@@ -533,7 +640,6 @@ class _EditProfilePageState extends State<EditProfilePage> {
 
                     const SizedBox(height: 12),
 
-                    // Cancel Button
                     SizedBox(
                       width: double.infinity,
                       height: 50,
@@ -576,6 +682,28 @@ class _EditProfilePageState extends State<EditProfilePage> {
     if (!_isPetSitter) return true;
 
     bool valid = true;
+
+    // Handle "Other" species if valid
+    if (_showOtherSpeciesField && _validatedOtherSpecies.isNotEmpty) {
+      if (!selectedSpeciesNames.contains(_validatedOtherSpecies)) {
+        selectedSpeciesNames.add(_validatedOtherSpecies);
+
+        if (speciesPriceControllers.containsKey('__temp_other__')) {
+          speciesPriceControllers[_validatedOtherSpecies] = speciesPriceControllers['__temp_other__']!;
+          speciesPriceControllers.remove('__temp_other__');
+        } else {
+          speciesPriceControllers[_validatedOtherSpecies] = TextEditingController();
+        }
+      }
+    } else if (_showOtherSpeciesField && _otherSpeciesController.text.trim().isNotEmpty) {
+      valid = false;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(_otherSpeciesError.isNotEmpty ? _otherSpeciesError : 'Please enter a valid animal name.'),
+          backgroundColor: Colors.red,
+        ),
+      );
+    }
 
     // Validate that at least one species is selected
     if (selectedSpeciesNames.isEmpty) {
@@ -622,7 +750,6 @@ class _EditProfilePageState extends State<EditProfilePage> {
         });
         valid = false;
       } else {
-        // Check if price is greater than 0
         double price = double.tryParse(priceText) ?? 0;
         if (price <= 0) {
           setState(() {
@@ -691,6 +818,18 @@ class _EditProfilePageState extends State<EditProfilePage> {
 
       // Save or update pet sitter info
       if (_isPetSitter) {
+        // Add new species to type collection if it's from "Other"
+        if (_validatedOtherSpecies.isNotEmpty && !speciesList.contains(_validatedOtherSpecies)) {
+          try {
+            await FirebaseFirestore.instance.collection('type').add({
+              'species': _validatedOtherSpecies,
+            });
+            print('New species added to type collection: $_validatedOtherSpecies');
+          } catch (e) {
+            print('Error adding species to type collection: $e');
+          }
+        }
+
         Map<String, dynamic> petSitterData = {
           'allowed_species': selectedSpeciesNames,
           'availability': _isAvailable,
@@ -700,19 +839,16 @@ class _EditProfilePageState extends State<EditProfilePage> {
         };
 
         if (petSitterDocId != null) {
-          // Update existing document
           await FirebaseFirestore.instance
               .collection('petSitter')
               .doc(petSitterDocId)
               .update(petSitterData);
         } else {
-          // Create new document
           await FirebaseFirestore.instance
               .collection('petSitter')
               .add(petSitterData);
         }
       } else if (!_isPetSitter && petSitterDocId != null) {
-        // Delete pet sitter data if toggle is disabled
         await FirebaseFirestore.instance
             .collection('petSitter')
             .doc(petSitterDocId)
@@ -746,12 +882,10 @@ class _EditProfilePageState extends State<EditProfilePage> {
       final payoutsEnabled = statusData['payoutsEnabled'] == true;
       final detailsSubmitted = statusData['detailsSubmitted'] == true;
 
-      // ✅ فقط إذا الحساب فعلاً مفعّل بالكامل نخليه أخضر
       setState(() {
         _isStripeConnected = payoutsEnabled && detailsSubmitted;
       });
 
-      // ✅ نحفظ الحالة في petSitter (عشان نستخدمها في ProfilePage)
       if (petSitterDocId != null) {
         await FirebaseFirestore.instance
             .collection('petSitter')
@@ -763,7 +897,6 @@ class _EditProfilePageState extends State<EditProfilePage> {
       debugPrint("⚠️ Error checking Stripe status: $e");
     }
   }
-
 
   Widget _buildProfileImage() {
     final user = context.read<UserProfileController>().currentUser;
@@ -908,7 +1041,6 @@ class _EditProfilePageState extends State<EditProfilePage> {
               Switch(
                 value: _isPetSitter,
                 onChanged: (val) {
-                  // If trying to disable and has existing data, show warning dialog
                   if (!val && _isPetSitter && petSitterDocId != null) {
                     _showDisablePetSitterDialog();
                   } else {
@@ -925,7 +1057,7 @@ class _EditProfilePageState extends State<EditProfilePage> {
             ],
           ),
 
-          // Pet Sitter Form (appears when toggle is enabled)
+          // Pet Sitter Form
           if (_isPetSitter) ...[
             const SizedBox(height: 32),
             const Divider(thickness: 2),
@@ -958,7 +1090,6 @@ class _EditProfilePageState extends State<EditProfilePage> {
                             if (value == true) {
                               selectedSpeciesNames.add(species);
                               speciesPriceControllers[species] = TextEditingController();
-                              // Clear error when user selects a species
                               fieldErrors['Species'] = '';
                             } else {
                               selectedSpeciesNames.remove(species);
@@ -969,6 +1100,66 @@ class _EditProfilePageState extends State<EditProfilePage> {
                         },
                       );
                     }).toList(),
+
+                  // "Other" checkbox
+                  CheckboxListTile(
+                    title: Text('Other', style: TextStyle(fontWeight: FontWeight.w500)),
+                    value: _showOtherSpeciesField,
+                    onChanged: _handleOtherSpeciesCheckbox,
+                  ),
+
+                  // Custom species input field
+                  if (_showOtherSpeciesField)
+                    Padding(
+                      padding: const EdgeInsets.only(left: 16.0, right: 16.0, top: 8.0, bottom: 8.0),
+                      child: TextField(
+                        controller: _otherSpeciesController,
+                        decoration: InputDecoration(
+                          labelText: 'Specify animal type',
+                          hintText: 'e.g., Parrot, Turtle',
+                          filled: true,
+                          fillColor: Colors.white,
+                          border: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(10),
+                          ),
+                          errorText: _otherSpeciesError.isNotEmpty ? _otherSpeciesError : null,
+                          helperText: _otherSpeciesSuccess.isNotEmpty ? _otherSpeciesSuccess : null,
+                          helperStyle: TextStyle(color: Colors.green, fontWeight: FontWeight.w500),
+                        ),
+                        onChanged: _validateOtherSpeciesRealtime,
+                      ),
+                    ),
+
+                  // Show price field for validated custom species
+                  if (_showOtherSpeciesField && _validatedOtherSpecies.isNotEmpty)
+                    Padding(
+                      padding: const EdgeInsets.only(left: 16.0, right: 16.0, bottom: 8.0),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            'Price for $_validatedOtherSpecies: *',
+                            style: TextStyle(fontSize: 14, fontWeight: FontWeight.w500),
+                          ),
+                          const SizedBox(height: 5),
+                          TextField(
+                            controller: speciesPriceControllers['__temp_other__'],
+                            decoration: InputDecoration(
+                              labelText: 'Enter price for $_validatedOtherSpecies',
+                              filled: true,
+                              fillColor: Colors.white,
+                              border: OutlineInputBorder(
+                                borderRadius: BorderRadius.circular(10),
+                              ),
+                              suffixText: 'SAR',
+                              suffixStyle: TextStyle(color: Colors.black, fontWeight: FontWeight.w500),
+                            ),
+                            keyboardType: TextInputType.numberWithOptions(decimal: true),
+                          ),
+                        ],
+                      ),
+                    ),
+
                   if (fieldErrors['Species'] != null && fieldErrors['Species']!.isNotEmpty)
                     Padding(
                       padding: const EdgeInsets.only(top: 8.0),
@@ -1025,7 +1216,6 @@ class _EditProfilePageState extends State<EditProfilePage> {
                             ),
                             keyboardType: TextInputType.numberWithOptions(decimal: true),
                             onChanged: (value) {
-                              // Clear error when user starts typing
                               if (value.isNotEmpty) {
                                 setState(() {
                                   priceErrors[species] = '';
@@ -1112,11 +1302,11 @@ class _EditProfilePageState extends State<EditProfilePage> {
                 activeColor: Color(0xFF429FF2),
               ),
             ),
-            //عشان يربط حساب ال pet sitter*****************************************
+
             const SizedBox(height: 20),
 
             Center(
-              child:ElevatedButton.icon(
+              child: ElevatedButton.icon(
                 onPressed: () async {
                   final user = FirebaseAuth.instance.currentUser;
                   if (user == null) {
@@ -1132,7 +1322,6 @@ class _EditProfilePageState extends State<EditProfilePage> {
                   setState(() => _isSaving = true);
 
                   try {
-                    // ✅ 1. إنشاء حساب Stripe إن لم يكن موجودًا
                     final createAccountCallable = FirebaseFunctions.instance.httpsCallable('createConnectAccountIfNeeded');
                     final createAccountResult = await createAccountCallable.call();
                     final accountData = createAccountResult.data as Map<String, dynamic>?;
@@ -1143,7 +1332,6 @@ class _EditProfilePageState extends State<EditProfilePage> {
                       await saveCallable.call({'stripeAccountId': stripeAccountId});
                     }
 
-                    // ✅ 2. إنشاء رابط الـ Onboarding
                     final createLinkCallable = FirebaseFunctions.instance.httpsCallable('createOnboardingLink');
                     final result = await createLinkCallable.call({
                       'refreshUrl': 'https://refq-e43ce.web.app/stripe-refresh',
@@ -1159,7 +1347,6 @@ class _EditProfilePageState extends State<EditProfilePage> {
 
                     setState(() => _isSaving = false);
 
-                    // ✅ 3. فتح صفحة WebView مباشرة
                     final resultFromWebView = await Navigator.push(
                       context,
                       MaterialPageRoute(
@@ -1167,7 +1354,6 @@ class _EditProfilePageState extends State<EditProfilePage> {
                       ),
                     );
 
-                    // ✅ 4. بعد الرجوع من Stripe، نتحقق من حالة الدفع
                     if (resultFromWebView == true) {
                       final callable = FirebaseFunctions.instance.httpsCallable('getPayoutStatus');
                       final statusResult = await callable.call();
@@ -1176,11 +1362,9 @@ class _EditProfilePageState extends State<EditProfilePage> {
                       final payoutsEnabled = statusData['payoutsEnabled'] == true;
                       final detailsSubmitted = statusData['detailsSubmitted'] == true;
 
-                      // ✅ تأكد أن الحساب فعلاً مفعّل بالكامل
                       setState(() {
                         _isStripeConnected = payoutsEnabled && detailsSubmitted;
                       });
-
 
                       if (_isStripeConnected) {
                         ScaffoldMessenger.of(context).showSnackBar(
@@ -1235,7 +1419,6 @@ class _EditProfilePageState extends State<EditProfilePage> {
                 ),
               ),
             ),
-
           ],
 
           const SizedBox(height: 32),

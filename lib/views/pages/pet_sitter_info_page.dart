@@ -18,10 +18,14 @@ class PetSitterInfoPage extends StatefulWidget {
 class _PetSitterInfoPageState extends State<PetSitterInfoPage> {
   final TextEditingController _districtController = TextEditingController();
   final TextEditingController _searchController = TextEditingController();
+  final TextEditingController _otherSpeciesController = TextEditingController();
   bool isAvailable = false;
   bool _isSaving = false;
   bool _isStripeConnected = false;
-
+  bool _showOtherSpeciesField = false;
+  String _otherSpeciesError = '';
+  String _otherSpeciesSuccess = '';
+  String _validatedOtherSpecies = '';
 
   String userName = '';
   List<String> speciesList = [];
@@ -34,6 +38,19 @@ class _PetSitterInfoPageState extends State<PetSitterInfoPage> {
   List<String> filteredNeighborhoods = [];
   bool isLoading = false;
   bool isLoadingNeighborhoods = false;
+
+  // Common animal names for validation
+  final List<String> commonAnimals = [
+    'dog', 'cat', 'bird', 'fish', 'rabbit', 'hamster', 'guinea pig',
+    'ferret', 'turtle', 'snake', 'lizard', 'parrot', 'canary', 'horse',
+    'goat', 'sheep', 'chicken', 'duck', 'goose', 'mouse', 'rat',
+    'chinchilla', 'hedgehog', 'iguana', 'gecko', 'frog', 'salamander'
+  ];
+
+  final List<String> notAnimals = [
+    'table', 'chair', 'car', 'house', 'book', 'phone', 'computer',
+    'pen', 'paper', 'door', 'window', 'wall', 'floor', 'ceiling'
+  ];
 
   @override
   void initState() {
@@ -48,6 +65,7 @@ class _PetSitterInfoPageState extends State<PetSitterInfoPage> {
   void dispose() {
     _searchController.dispose();
     _districtController.dispose();
+    _otherSpeciesController.dispose();
     speciesPriceControllers.values.forEach((controller) => controller.dispose());
     super.dispose();
   }
@@ -73,7 +91,6 @@ class _PetSitterInfoPageState extends State<PetSitterInfoPage> {
         }
       }
 
-      // Sort neighborhoods
       fetchedNeighborhoods.sort((a, b) {
         String aChar = a.length >= 3 ? a[2].toLowerCase() : a.toLowerCase();
         String bChar = b.length >= 3 ? b[2].toLowerCase() : b.toLowerCase();
@@ -131,7 +148,6 @@ class _PetSitterInfoPageState extends State<PetSitterInfoPage> {
               builder: (context, scrollController) {
                 return Column(
                   children: [
-                    // Header
                     Container(
                       padding: EdgeInsets.all(16),
                       decoration: BoxDecoration(
@@ -160,7 +176,6 @@ class _PetSitterInfoPageState extends State<PetSitterInfoPage> {
                             ],
                           ),
                           SizedBox(height: 10),
-                          // Search Bar
                           TextField(
                             controller: localSearchController,
                             decoration: InputDecoration(
@@ -190,7 +205,6 @@ class _PetSitterInfoPageState extends State<PetSitterInfoPage> {
                         ],
                       ),
                     ),
-                    // List of neighborhoods with white background
                     Expanded(
                       child: isLoadingNeighborhoods
                           ? Center(child: CircularProgressIndicator())
@@ -244,9 +258,8 @@ class _PetSitterInfoPageState extends State<PetSitterInfoPage> {
 
   Future<void> _fetchUserData() async {
     try {
-      // Fetch user data from Firestore using the userId
       DocumentSnapshot userDoc = await FirebaseFirestore.instance
-          .collection('users') // Replace 'users' with your actual collection name
+          .collection('users')
           .doc(widget.userId)
           .get();
 
@@ -258,18 +271,18 @@ class _PetSitterInfoPageState extends State<PetSitterInfoPage> {
           });
         } else {
           setState(() {
-            userName = 'User'; // Fallback if name field doesn't exist
+            userName = 'User';
           });
         }
       } else {
         setState(() {
-          userName = 'User'; // Fallback if document doesn't exist
+          userName = 'User';
         });
       }
     } catch (e) {
       print('Error fetching user data: $e');
       setState(() {
-        userName = 'User'; // Fallback on error
+        userName = 'User';
       });
     }
   }
@@ -305,6 +318,115 @@ class _PetSitterInfoPageState extends State<PetSitterInfoPage> {
     }
   }
 
+  void _validateOtherSpeciesRealtime(String value) {
+    value = value.trim();
+
+    if (value.isEmpty) {
+      setState(() {
+        _otherSpeciesError = '';
+        _otherSpeciesSuccess = '';
+        _validatedOtherSpecies = '';
+        // Remove the price controller if it exists
+        if (speciesPriceControllers.containsKey('__temp_other__')) {
+          speciesPriceControllers['__temp_other__']?.dispose();
+          speciesPriceControllers.remove('__temp_other__');
+        }
+      });
+      return;
+    }
+
+    String lowerValue = value.toLowerCase();
+    String capitalizedValue = value[0].toUpperCase() + value.substring(1).toLowerCase();
+
+    // Check if it's already in the main species list
+    if (speciesList.any((s) => s.toLowerCase() == lowerValue)) {
+      setState(() {
+        _otherSpeciesError = 'This species is already in the list. Please select it from above.';
+        _otherSpeciesSuccess = '';
+        _validatedOtherSpecies = '';
+      });
+      return;
+    }
+
+    // Check if it's already selected
+    if (selectedSpeciesNames.any((s) => s.toLowerCase() == lowerValue)) {
+      setState(() {
+        _otherSpeciesError = 'This species has already been added.';
+        _otherSpeciesSuccess = '';
+        _validatedOtherSpecies = '';
+      });
+      return;
+    }
+
+    // Check if it's clearly not an animal
+    if (notAnimals.contains(lowerValue)) {
+      setState(() {
+        _otherSpeciesError = 'Please enter a valid animal type, not an object.';
+        _otherSpeciesSuccess = '';
+        _validatedOtherSpecies = '';
+      });
+      return;
+    }
+
+    // Basic validation: should contain only letters and spaces
+    if (!RegExp(r'^[a-zA-Z\s]+$').hasMatch(value)) {
+      setState(() {
+        _otherSpeciesError = 'Please use only letters for the animal name.';
+        _otherSpeciesSuccess = '';
+        _validatedOtherSpecies = '';
+      });
+      return;
+    }
+
+    // Minimum length check
+    if (value.length < 2) {
+      setState(() {
+        _otherSpeciesError = 'Animal name must be at least 2 characters long.';
+        _otherSpeciesSuccess = '';
+        _validatedOtherSpecies = '';
+      });
+      return;
+    }
+
+    // Valid animal name
+    setState(() {
+      _otherSpeciesError = '';
+      _otherSpeciesSuccess = '✓ "$capitalizedValue" looks valid! Add a price below.';
+      _validatedOtherSpecies = capitalizedValue;
+
+      // Create a temporary price controller if it doesn't exist
+      if (!speciesPriceControllers.containsKey('__temp_other__')) {
+        speciesPriceControllers['__temp_other__'] = TextEditingController();
+      }
+    });
+  }
+
+  void _handleOtherSpeciesCheckbox(bool? value) {
+    setState(() {
+      if (value == true) {
+        _showOtherSpeciesField = true;
+        fieldErrors['Species'] = '';
+      } else {
+        _showOtherSpeciesField = false;
+        _otherSpeciesController.clear();
+        _otherSpeciesError = '';
+        _otherSpeciesSuccess = '';
+        _validatedOtherSpecies = '';
+
+        // Remove temporary price controller
+        if (speciesPriceControllers.containsKey('__temp_other__')) {
+          speciesPriceControllers['__temp_other__']?.dispose();
+          speciesPriceControllers.remove('__temp_other__');
+        }
+
+        // Remove any custom species from selected list
+        selectedSpeciesNames.removeWhere((species) =>
+        !speciesList.contains(species) && species != 'Other'
+        );
+      }
+    });
+  }
+
   bool _validatePrice(String price) {
     final regex = RegExp(r'^\d+(\.\d+)?$');
     return regex.hasMatch(price) && price.isNotEmpty;
@@ -328,6 +450,42 @@ class _PetSitterInfoPageState extends State<PetSitterInfoPage> {
     final String neighborhood = _districtController.text.trim();
 
     bool valid = true;
+
+    // Handle "Other" species if valid
+    if (_showOtherSpeciesField && _validatedOtherSpecies.isNotEmpty) {
+      // Add the validated species to the list
+      if (!selectedSpeciesNames.contains(_validatedOtherSpecies)) {
+        selectedSpeciesNames.add(_validatedOtherSpecies);
+
+        // Move the temporary price controller to the actual species
+        if (speciesPriceControllers.containsKey('__temp_other__')) {
+          speciesPriceControllers[_validatedOtherSpecies] = speciesPriceControllers['__temp_other__']!;
+          speciesPriceControllers.remove('__temp_other__');
+        } else {
+          speciesPriceControllers[_validatedOtherSpecies] = TextEditingController();
+        }
+
+        // Add the new species to Firestore 'type' collection
+        try {
+          await FirebaseFirestore.instance.collection('type').add({
+            'species': _validatedOtherSpecies,
+          });
+          print('New species added to type collection: $_validatedOtherSpecies');
+        } catch (e) {
+          print('Error adding species to type collection: $e');
+          // Don't stop the save process if this fails
+        }
+      }
+    } else if (_showOtherSpeciesField && _otherSpeciesController.text.trim().isNotEmpty) {
+      // There's text but it's not validated
+      valid = false;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(_otherSpeciesError.isNotEmpty ? _otherSpeciesError : 'Please enter a valid animal name.'),
+          backgroundColor: Colors.red,
+        ),
+      );
+    }
 
     // Validate that at least one species is selected
     if (selectedSpeciesNames.isEmpty) {
@@ -364,7 +522,6 @@ class _PetSitterInfoPageState extends State<PetSitterInfoPage> {
         });
         valid = false;
       } else {
-        // Check if price is greater than 0
         double price = double.tryParse(priceText) ?? 0;
         if (price <= 0) {
           setState(() {
@@ -380,7 +537,6 @@ class _PetSitterInfoPageState extends State<PetSitterInfoPage> {
     }
 
     if (!valid) {
-      // Scroll to show errors if needed
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text('Please fix all errors before submitting.'),
@@ -456,7 +612,6 @@ class _PetSitterInfoPageState extends State<PetSitterInfoPage> {
                               if (value == true) {
                                 selectedSpeciesNames.add(species);
                                 speciesPriceControllers[species] = TextEditingController();
-                                // Clear error when user selects a species
                                 fieldErrors['Species'] = '';
                               } else {
                                 selectedSpeciesNames.remove(species);
@@ -466,6 +621,66 @@ class _PetSitterInfoPageState extends State<PetSitterInfoPage> {
                           },
                         );
                       }).toList(),
+
+                    // "Other" checkbox
+                    CheckboxListTile(
+                      title: Text('Other', style: TextStyle(color: black, fontWeight: FontWeight.w500)),
+                      value: _showOtherSpeciesField,
+                      onChanged: _handleOtherSpeciesCheckbox,
+                    ),
+
+                    // Custom species input field
+                    if (_showOtherSpeciesField)
+                      Padding(
+                        padding: const EdgeInsets.only(left: 16.0, right: 16.0, top: 8.0, bottom: 8.0),
+                        child: TextField(
+                          controller: _otherSpeciesController,
+                          decoration: InputDecoration(
+                            labelText: 'Specify animal type',
+                            hintText: 'e.g., Parrot, Turtle',
+                            filled: true,
+                            fillColor: Colors.grey[50],
+                            border: OutlineInputBorder(
+                              borderRadius: BorderRadius.circular(10),
+                            ),
+                            errorText: _otherSpeciesError.isNotEmpty ? _otherSpeciesError : null,
+                            helperText: _otherSpeciesSuccess.isNotEmpty ? _otherSpeciesSuccess : null,
+                            helperStyle: TextStyle(color: Colors.green, fontWeight: FontWeight.w500),
+                          ),
+                          onChanged: _validateOtherSpeciesRealtime,
+                        ),
+                      ),
+
+                    // Show price field for validated custom species
+                    if (_showOtherSpeciesField && _validatedOtherSpecies.isNotEmpty)
+                      Padding(
+                        padding: const EdgeInsets.only(left: 16.0, right: 16.0, bottom: 8.0),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              'Price for $_validatedOtherSpecies: *',
+                              style: TextStyle(fontSize: 14, color: black, fontWeight: FontWeight.w500),
+                            ),
+                            const SizedBox(height: 5),
+                            TextField(
+                              controller: speciesPriceControllers['__temp_other__'],
+                              decoration: InputDecoration(
+                                labelText: 'Enter price for $_validatedOtherSpecies',
+                                filled: true,
+                                fillColor: Colors.white,
+                                border: OutlineInputBorder(
+                                  borderRadius: BorderRadius.circular(10),
+                                ),
+                                suffixText: 'SAR',
+                                suffixStyle: TextStyle(color: Colors.black, fontWeight: FontWeight.w500),
+                              ),
+                              keyboardType: TextInputType.numberWithOptions(decimal: true),
+                            ),
+                          ],
+                        ),
+                      ),
+
                     if (fieldErrors['Species'] != null && fieldErrors['Species']!.isNotEmpty)
                       Padding(
                         padding: const EdgeInsets.only(top: 8.0),
@@ -504,7 +719,6 @@ class _PetSitterInfoPageState extends State<PetSitterInfoPage> {
                             ),
                             keyboardType: TextInputType.numberWithOptions(decimal: true),
                             onChanged: (value) {
-                              // Clear error when user starts typing
                               if (value.isNotEmpty) {
                                 setState(() {
                                   priceErrors[species] = '';
@@ -594,7 +808,6 @@ class _PetSitterInfoPageState extends State<PetSitterInfoPage> {
               Center(
                 child: Column(
                   children: [
-                    // Connect Stripe Button
                     SizedBox(
                       width: double.infinity,
                       height: 48,
@@ -614,7 +827,6 @@ class _PetSitterInfoPageState extends State<PetSitterInfoPage> {
                           setState(() => _isSaving = true);
 
                           try {
-                            // 1. Create Stripe account if needed
                             final createAccountCallable = FirebaseFunctions.instance
                                 .httpsCallable('createConnectAccountIfNeeded');
                             final createAccountResult = await createAccountCallable.call();
@@ -628,7 +840,6 @@ class _PetSitterInfoPageState extends State<PetSitterInfoPage> {
                               await saveCallable.call({'stripeAccountId': stripeAccountId});
                             }
 
-                            // 2. Create onboarding link
                             final createLinkCallable = FirebaseFunctions.instance
                                 .httpsCallable('createOnboardingLink');
                             final result = await createLinkCallable.call({
@@ -645,7 +856,6 @@ class _PetSitterInfoPageState extends State<PetSitterInfoPage> {
 
                             setState(() => _isSaving = false);
 
-                            // 3. Open WebView directly
                             final resultFromWebView = await Navigator.push(
                               context,
                               MaterialPageRoute(
@@ -653,7 +863,6 @@ class _PetSitterInfoPageState extends State<PetSitterInfoPage> {
                               ),
                             );
 
-                            // 4. Check payout status after returning
                             if (resultFromWebView == true) {
                               final callable = FirebaseFunctions.instance
                                   .httpsCallable('getPayoutStatus');
@@ -661,14 +870,12 @@ class _PetSitterInfoPageState extends State<PetSitterInfoPage> {
                               final statusData =
                               statusResult.data as Map<String, dynamic>;
 
-                          final payoutsEnabled = statusData['payoutsEnabled'] == true;
-                          final detailsSubmitted = statusData['detailsSubmitted'] == true;
+                              final payoutsEnabled = statusData['payoutsEnabled'] == true;
+                              final detailsSubmitted = statusData['detailsSubmitted'] == true;
 
-                        // ✅ تأكد أن الحساب فعلاً مفعّل بالكامل
-                          setState(() {
-                            _isStripeConnected = payoutsEnabled && detailsSubmitted;
-                          });
-
+                              setState(() {
+                                _isStripeConnected = payoutsEnabled && detailsSubmitted;
+                              });
 
                               if (_isStripeConnected) {
                                 ScaffoldMessenger.of(context).showSnackBar(
@@ -730,7 +937,6 @@ class _PetSitterInfoPageState extends State<PetSitterInfoPage> {
 
                     const SizedBox(height: 20),
 
-                    // Save Info Button
                     SizedBox(
                       width: double.infinity,
                       child: ElevatedButton(
@@ -754,7 +960,6 @@ class _PetSitterInfoPageState extends State<PetSitterInfoPage> {
                 ),
               ),
 
-              // Extra scroll space at the bottom
               const SizedBox(height: 80),
             ],
           ),
