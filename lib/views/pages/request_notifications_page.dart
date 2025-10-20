@@ -4,7 +4,6 @@ import 'package:intl/intl.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:refq_app/data/notifications_helper.dart'; // نفس ملف الإشعارات اللي تستخدمينه
 
-
 class RequestNotificationsPage extends StatefulWidget {
   const RequestNotificationsPage({super.key});
 
@@ -157,78 +156,81 @@ class _RequestsPageState extends State<RequestNotificationsPage> {
 
     return Scaffold(
       body: Column(
-          children: [
-      // الهيدر مثل Notification Center
-      Container(
-      height: MediaQuery.of(context).padding.top + 80,
-      width: double.infinity,
-      decoration: const BoxDecoration(
-        gradient: LinearGradient(
-          colors: [
-            Color(0xFF64ADEF),
-            Color(0xFFC2EBFF),
-            Color(0xFF64ADEF),
-          ],
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-        ),
-        borderRadius: BorderRadius.only(
-          bottomLeft: Radius.circular(25),
-          bottomRight: Radius.circular(25),
-        ),
-      ),
-      child: SafeArea(
-        child: Stack(
-          alignment: Alignment.center,
-          children: [
-            const Text(
-              'Requests',
-              style: TextStyle(
-                color: Color(0xFF0C1B4D),
-                fontWeight: FontWeight.bold,
-                fontSize: 22,
-              ),
-            ),
-            Positioned(
-              left: 10,
-              child: IconButton(
-                icon: const Icon(Icons.arrow_back,
-                    color: Color(0xFF0C1B4D), size: 26),
-                onPressed: () => Navigator.pop(context),
-              ),
-            ),
-          ],
-        ),
-      ),
-    ),
-    Expanded(
-    child: SingleChildScrollView(
-      child: Column(
         children: [
-          if (boardingRequests.isEmpty && adoptionRequests.isEmpty)
-            const Padding(
-              padding: EdgeInsets.all(16),
-              child: Text(
-                "You have no requests.",
-                style: TextStyle(fontSize: 16, color: Colors.grey),
+          // الهيدر مثل Notification Center
+          Container(
+            height: MediaQuery.of(context).padding.top + 80,
+            width: double.infinity,
+            decoration: const BoxDecoration(
+              gradient: LinearGradient(
+                colors: [
+                  Color(0xFF64ADEF),
+                  Color(0xFFC2EBFF),
+                ],
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
               ),
-            )
-          else ...[
-            // Boarding Requests
-            if (boardingRequests.isNotEmpty) ...[
-              ...boardingRequests.map((doc) => _buildBoardingCard(doc)).toList(),
-            ],
+              borderRadius: BorderRadius.only(
+                bottomLeft: Radius.circular(25),
+                bottomRight: Radius.circular(25),
+              ),
+            ),
+            child: SafeArea(
+              child: Stack(
+                alignment: Alignment.center,
+                children: [
+                  const Text(
+                    'Requests',
+                    style: TextStyle(
+                      color: Color(0xFF0C1B4D),
+                      fontWeight: FontWeight.bold,
+                      fontSize: 22,
+                    ),
+                  ),
+                  Positioned(
+                    left: 10,
+                    child: IconButton(
+                      icon: const Icon(Icons.arrow_back,
+                          color: Color(0xFF0C1B4D), size: 26),
+                      onPressed: () => Navigator.pop(context),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+          Expanded(
+            child: SingleChildScrollView(
+              child: Column(
+                children: [
+                  if (boardingRequests.isEmpty && adoptionRequests.isEmpty)
+                    const Padding(
+                      padding: EdgeInsets.all(16),
+                      child: Text(
+                        "You have no requests.",
+                        style: TextStyle(fontSize: 16, color: Colors.grey),
+                      ),
+                    )
+                  else ...[
+                    // Boarding Requests
+                    if (boardingRequests.isNotEmpty) ...[
+                      ...boardingRequests
+                          .map((doc) => _buildBoardingCard(doc))
+                          .toList(),
+                    ],
 
-            // Adoption Requests
-            if (adoptionRequests.isNotEmpty) ...[
-              ...adoptionRequests.map((doc) => _buildAdoptionCard(doc)).toList(),
-            ],
-          ],
+                    // Adoption Requests
+                    if (adoptionRequests.isNotEmpty) ...[
+                      ...adoptionRequests
+                          .map((doc) => _buildAdoptionCard(doc))
+                          .toList(),
+                    ],
+                  ],
+                ],
+              ),
+            ),
+          ),
         ],
-      ),
-    ),
-    ),
-          ],
       ),
     );
   }
@@ -362,8 +364,6 @@ class _RequestsPageState extends State<RequestNotificationsPage> {
     );
   }
 
-
-
   Widget _buildAdoptionCard(DocumentSnapshot doc) {
     final data = doc.data() as Map<String, dynamic>;
     final petName = data['petName'] ?? 'Unknown Pet';
@@ -453,4 +453,5 @@ class _RequestsPageState extends State<RequestNotificationsPage> {
         );
       },
     );
-  }}
+  }
+}

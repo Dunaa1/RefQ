@@ -311,7 +311,6 @@ class _BoardingBookingPageState extends State<BoardingBookingPage> {
         'title': 'New Boarding Request',
         'body': 'You received a new boarding request',
         'relatedBookingId': bookingRef.id,
-        'isRead': false,
         'timestamp': FieldValue.serverTimestamp(),
       });
 

@@ -3,8 +3,8 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'welcome_page.dart';
 import 'package:refq_app/views/pages/notification_center.dart';
-import 'chat_list_page.dart'; // Add this import
-import 'chat_service.dart'; // Add this import
+import 'chat_list_page.dart';
+import 'chat_service.dart';
 
 class CustomTopBar extends StatelessWidget {
   final String title;
@@ -14,7 +14,12 @@ class CustomTopBar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final user = FirebaseAuth.instance.currentUser;
-    final ChatService chatService = ChatService();
+
+    if (user == null) {
+      return Container();
+    }
+
+    final userId = user.uid;
 
     return Container(
       decoration: const BoxDecoration(
@@ -72,161 +77,159 @@ class CustomTopBar extends StatelessWidget {
               Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  // Notification icon with badge
-                  if (user != null)
-                    StreamBuilder<QuerySnapshot>(
-                      stream: FirebaseFirestore.instance
-                          .collection('notifications')
-                          .where('receiverId', isEqualTo: user.uid)
-                          .where('isRead', isEqualTo: false)
-                          .snapshots(),
-                      builder: (context, snapshot) {
-                        final unreadCount = snapshot.data?.docs.length ?? 0;
-                        return Stack(
-                          clipBehavior: Clip.none,
-                          children: [
-                            IconButton(
-                              onPressed: () {
-                                Navigator.push(
-                                  context,
-                                  MaterialPageRoute(
-                                    builder: (_) => const NotificationsPage(),
-                                  ),
-                                );
-                              },
-                              icon: const Icon(
-                                Icons.notifications_outlined,
-                                color: Colors.white,
-                                size: 24,
-                              ),
-                            ),
-                            if (unreadCount > 0)
-                              Positioned(
-                                right: 8,
-                                top: 8,
-                                child: Container(
-                                  padding: const EdgeInsets.all(5),
-                                  decoration: const BoxDecoration(
-                                    color: Colors.red,
-                                    shape: BoxShape.circle,
-                                  ),
-                                  constraints: const BoxConstraints(
-                                    minWidth: 18,
-                                    minHeight: 18,
-                                  ),
-                                  child: Text(
-                                    unreadCount > 9 ? '9+' : unreadCount.toString(),
-                                    textAlign: TextAlign.center,
-                                    style: const TextStyle(
+                  // Notification icon with combined badge
+                  StreamBuilder<QuerySnapshot>(
+                    stream: FirebaseFirestore.instance
+                        .collection('Boarding_Service')
+                        .where('petSitterId', isEqualTo: userId)
+                        .where('request_status', isEqualTo: 'pending')
+                        .snapshots(),
+                    builder: (context, boardingSnap) {
+                      int boardingCount = boardingSnap.data?.docs.length ?? 0;
+
+                      return StreamBuilder<QuerySnapshot>(
+                        stream: FirebaseFirestore.instance
+                            .collection('Adoption_Service')
+                            .where('ownerId', isEqualTo: userId)
+                            .where('request_status', isEqualTo: 'pending')
+                            .snapshots(),
+                        builder: (context, adoptionSnap) {
+                          int adoptionCount = adoptionSnap.data?.docs.length ?? 0;
+
+                          return StreamBuilder<QuerySnapshot>(
+                            stream: FirebaseFirestore.instance
+                                .collection('notifications')
+                                .where('receiverId', isEqualTo: userId)
+                                .where('isRead', isEqualTo: false)
+                                .snapshots(),
+                            builder: (context, notifSnap) {
+                              int notificationCount = notifSnap.data?.docs.length ?? 0;
+                              final totalCount =
+                                  boardingCount + adoptionCount + notificationCount;
+
+                              return Stack(
+                                clipBehavior: Clip.none,
+                                children: [
+                                  IconButton(
+                                    onPressed: () {
+                                      Navigator.push(
+                                        context,
+                                        MaterialPageRoute(
+                                          builder: (_) =>
+                                          const NotificationsPage(),
+                                        ),
+                                      );
+                                    },
+                                    icon: const Icon(
+                                      Icons.notifications_outlined,
                                       color: Colors.white,
-                                      fontSize: 10,
-                                      fontWeight: FontWeight.bold,
+                                      size: 24,
                                     ),
                                   ),
-                                ),
-                              ),
-                          ],
-                        );
-                      },
-                    )
-                  else
-                    IconButton(
-                      onPressed: () {
-                        Navigator.push(
-                          context,
-                          MaterialPageRoute(
-                            builder: (_) => const NotificationsPage(),
-                          ),
-                        );
-                      },
-                      icon: const Icon(
-                        Icons.notifications_outlined,
-                        color: Colors.white,
-                        size: 24,
-                      ),
-                    ),
+                                  if (totalCount > 0)
+                                    Positioned(
+                                      right: 8,
+                                      top: 8,
+                                      child: Container(
+                                        padding: const EdgeInsets.all(5),
+                                        decoration: const BoxDecoration(
+                                          color: Colors.red,
+                                          shape: BoxShape.circle,
+                                        ),
+                                        constraints: const BoxConstraints(
+                                          minWidth: 18,
+                                          minHeight: 18,
+                                        ),
+                                        child: Text(
+                                          totalCount > 9
+                                              ? '9+'
+                                              : totalCount.toString(),
+                                          textAlign: TextAlign.center,
+                                          style: const TextStyle(
+                                            color: Colors.white,
+                                            fontSize: 10,
+                                            fontWeight: FontWeight.bold,
+                                          ),
+                                        ),
+                                      ),
+                                    ),
+                                ],
+                              );
+                            },
+                          );
+                        },
+                      );
+                    },
+                  ),
 
                   // Chat icon with unread count badge
-                  if (user != null)
-                    StreamBuilder<QuerySnapshot>(
-                      stream: FirebaseFirestore.instance
-                          .collection('chatRooms')
-                          .where('participants', arrayContains: user.uid)
-                          .snapshots(),
-                      builder: (context, snapshot) {
-                        int totalUnreadCount = 0;
+                  StreamBuilder<QuerySnapshot>(
+                    stream: FirebaseFirestore.instance
+                        .collection('chatRooms')
+                        .where('participants', arrayContains: user.uid)
+                        .snapshots(),
+                    builder: (context, snapshot) {
+                      int totalUnreadCount = 0;
 
-                        if (snapshot.hasData) {
-                          for (var doc in snapshot.data!.docs) {
-                            Map<String, dynamic> data = doc.data() as Map<String, dynamic>;
-                            Map<String, dynamic> unreadCount = data['unreadCount'] ?? {};
-                            totalUnreadCount += (unreadCount[user.uid] as int?) ?? 0;
-                          }
+                      if (snapshot.hasData) {
+                        for (var doc in snapshot.data!.docs) {
+                          Map<String, dynamic> data =
+                          doc.data() as Map<String, dynamic>;
+                          Map<String, dynamic> unreadCount =
+                              data['unreadCount'] ?? {};
+                          totalUnreadCount += (unreadCount[user.uid] as int?) ?? 0;
                         }
+                      }
 
-                        return Stack(
-                          clipBehavior: Clip.none,
-                          children: [
-                            IconButton(
-                              onPressed: () {
-                                Navigator.push(
-                                  context,
-                                  MaterialPageRoute(
-                                    builder: (_) => const ChatListPage(),
-                                  ),
-                                );
-                              },
-                              icon: const Icon(
-                                Icons.chat_bubble_outline_rounded,
-                                color: Colors.white,
-                                size: 24,
-                              ),
+                      return Stack(
+                        clipBehavior: Clip.none,
+                        children: [
+                          IconButton(
+                            onPressed: () {
+                              Navigator.push(
+                                context,
+                                MaterialPageRoute(
+                                  builder: (_) => const ChatListPage(),
+                                ),
+                              );
+                            },
+                            icon: const Icon(
+                              Icons.chat_bubble_outline_rounded,
+                              color: Colors.white,
+                              size: 24,
                             ),
-                            if (totalUnreadCount > 0)
-                              Positioned(
-                                right: 8,
-                                top: 8,
-                                child: Container(
-                                  padding: const EdgeInsets.all(5),
-                                  decoration: const BoxDecoration(
-                                    color: Colors.red,
-                                    shape: BoxShape.circle,
-                                  ),
-                                  constraints: const BoxConstraints(
-                                    minWidth: 18,
-                                    minHeight: 18,
-                                  ),
-                                  child: Text(
-                                    totalUnreadCount > 9 ? '9+' : totalUnreadCount.toString(),
-                                    textAlign: TextAlign.center,
-                                    style: const TextStyle(
-                                      color: Colors.white,
-                                      fontSize: 10,
-                                      fontWeight: FontWeight.bold,
-                                    ),
+                          ),
+                          if (totalUnreadCount > 0)
+                            Positioned(
+                              right: 8,
+                              top: 8,
+                              child: Container(
+                                padding: const EdgeInsets.all(5),
+                                decoration: const BoxDecoration(
+                                  color: Colors.red,
+                                  shape: BoxShape.circle,
+                                ),
+                                constraints: const BoxConstraints(
+                                  minWidth: 18,
+                                  minHeight: 18,
+                                ),
+                                child: Text(
+                                  totalUnreadCount > 9
+                                      ? '9+'
+                                      : totalUnreadCount.toString(),
+                                  textAlign: TextAlign.center,
+                                  style: const TextStyle(
+                                    color: Colors.white,
+                                    fontSize: 10,
+                                    fontWeight: FontWeight.bold,
                                   ),
                                 ),
                               ),
-                          ],
-                        );
-                      },
-                    )
-                  else
-                    IconButton(
-                      onPressed: () {
-                        Navigator.push(
-                          context,
-                          MaterialPageRoute(
-                            builder: (_) => const ChatListPage(),
-                          ),
-                        );
-                      },
-                      icon: const Icon(
-                        Icons.chat_bubble_outline_rounded,
-                        color: Colors.white,
-                        size: 24,
-                      ),
-                    ),
+                            ),
+                        ],
+                      );
+                    },
+                  ),
                 ],
               ),
             ],

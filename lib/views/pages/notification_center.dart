@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:intl/intl.dart';
-import 'package:refq_app/views/pages/booking_request_details.dart';
 import 'package:refq_app/views/pages/request_notifications_page.dart';
 
 class NotificationsPage extends StatefulWidget {
@@ -32,7 +31,8 @@ class _NotificationsPageState extends State<NotificationsPage> {
 
       for (var doc in snapshot.docs) {
         final title = (doc.data()['title'] ?? '').toString();
-        if (!title.contains('New Boarding Request')) {
+        if (!title.contains('New Boarding Request') &&
+            !title.contains('New Adoption Request')) {
           await doc.reference.update({'isRead': true});
         }
       }
@@ -67,9 +67,24 @@ class _NotificationsPageState extends State<NotificationsPage> {
 
         userId = user.uid;
 
+        // Streams لكل من Boarding و Adoption Requests
+        final boardingStream = FirebaseFirestore.instance
+            .collection('Boarding_Service')
+            .where('petSitterId', isEqualTo: userId)
+            .where('request_status', isEqualTo: 'pending')
+            .snapshots();
+
+        final adoptionStream = FirebaseFirestore.instance
+            .collection('Adoption_Service')
+            .where('ownerId', isEqualTo: userId)
+            .where('request_status', isEqualTo: 'pending')
+            .snapshots();
+
+        // Stream الإشعارات غير المقروءة
         final notificationsStream = FirebaseFirestore.instance
             .collection('notifications')
             .where('receiverId', isEqualTo: userId)
+            .where('isRead', isEqualTo: false)
             .snapshots();
 
         return Scaffold(
@@ -85,7 +100,6 @@ class _NotificationsPageState extends State<NotificationsPage> {
                     colors: [
                       Color(0xFF64ADEF),
                       Color(0xFFC2EBFF),
-                      Color(0xFF64ADEF),
                     ],
                     begin: Alignment.topLeft,
                     end: Alignment.bottomRight,
@@ -122,103 +136,115 @@ class _NotificationsPageState extends State<NotificationsPage> {
                 ),
               ),
 
-              // ✅ زر Requests
+              // ✅ زر Requests مع عداد مباشر
               Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
                 child: StreamBuilder<QuerySnapshot>(
-                  stream: FirebaseFirestore.instance
-                      .collection('notifications')
-                      .where('receiverId', isEqualTo: userId)
-                      .where('isRead', isEqualTo: false)
-                      .where('title', whereIn: ['New Boarding Request', 'New Adoption Request'])
-                      .snapshots(),
-                  builder: (context, snapshot) {
-                    final newRequestsCount = snapshot.data?.docs.length ?? 0; // عداد واحد لكل الريكوستات
+                  stream: boardingStream,
+                  builder: (context, boardingSnap) {
+                    int boardingCount = boardingSnap.data?.docs.length ?? 0;
 
-                    return InkWell(
-                      onTap: () {
-                        Navigator.push(
-                          context,
-                          MaterialPageRoute(
-                            builder: (_) => const RequestNotificationsPage(),
-                          ),
-                        );
-                      },
-                      borderRadius: BorderRadius.circular(20),
-                      splashColor: Colors.blue.withOpacity(0.1),
-                      highlightColor: Colors.blue.withOpacity(0.05),
-                      child: Container(
-                        height: 55,
-                        decoration: BoxDecoration(
-                          color: Colors.white,
-                          borderRadius: BorderRadius.circular(20),
-                          boxShadow: [
-                            BoxShadow(
-                              color: Colors.blue.withOpacity(0.18),
-                              blurRadius: 14,
-                              spreadRadius: 2,
-                              offset: const Offset(0, 6),
-                            ),
-                            BoxShadow(
-                              color: Colors.white.withOpacity(0.6),
-                              blurRadius: 8,
-                              offset: const Offset(-2, -2),
-                            ),
-                          ],
-                        ),
-                        padding: const EdgeInsets.symmetric(horizontal: 20),
-                        child: Row(
-                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                          children: [
-                            Row(
-                              crossAxisAlignment: CrossAxisAlignment.center,
-                              children: [
-                                if (newRequestsCount > 0)
-                                  Container(
-                                    width: 20,
-                                    height: 20,
-                                    margin: const EdgeInsets.only(right: 8),
-                                    decoration: BoxDecoration(
-                                      color: Colors.blue,
-                                      shape: BoxShape.circle,
-                                      boxShadow: [
-                                        BoxShadow(
-                                          color: Colors.blue.withOpacity(0.5),
-                                          blurRadius: 4,
-                                          offset: const Offset(0, 2),
+                    return StreamBuilder<QuerySnapshot>(
+                      stream: adoptionStream,
+                      builder: (context, adoptionSnap) {
+                        int adoptionCount = adoptionSnap.data?.docs.length ?? 0;
+                        final newRequestsCount = boardingCount + adoptionCount;
+
+                        return StreamBuilder<QuerySnapshot>(
+                          stream: notificationsStream,
+                          builder: (context, notificationsSnap) {
+                            int unreadNotificationsCount =
+                                notificationsSnap.data?.docs.length ?? 0;
+
+                            final totalCount = newRequestsCount + unreadNotificationsCount;
+
+                            return InkWell(
+                              onTap: () {
+                                Navigator.push(
+                                  context,
+                                  MaterialPageRoute(
+                                    builder: (_) => const RequestNotificationsPage(),
+                                  ),
+                                );
+                              },
+                              borderRadius: BorderRadius.circular(20),
+                              splashColor: Colors.blue.withOpacity(0.1),
+                              highlightColor: Colors.blue.withOpacity(0.05),
+                              child: Container(
+                                height: 55,
+                                decoration: BoxDecoration(
+                                  color: Colors.white,
+                                  borderRadius: BorderRadius.circular(20),
+                                  boxShadow: [
+                                    BoxShadow(
+                                      color: Colors.blue.withOpacity(0.18),
+                                      blurRadius: 14,
+                                      spreadRadius: 2,
+                                      offset: const Offset(0, 6),
+                                    ),
+                                    BoxShadow(
+                                      color: Colors.white.withOpacity(0.6),
+                                      blurRadius: 8,
+                                      offset: const Offset(-2, -2),
+                                    ),
+                                  ],
+                                ),
+                                padding: const EdgeInsets.symmetric(horizontal: 20),
+                                child: Row(
+                                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                                  children: [
+                                    Row(
+                                      mainAxisSize: MainAxisSize.min,
+                                      crossAxisAlignment: CrossAxisAlignment.center,
+                                      children: [
+                                        if (totalCount > 0)
+                                          Container(
+                                            padding: const EdgeInsets.all(4),
+                                            margin: const EdgeInsets.only(right: 8),
+                                            decoration: BoxDecoration(
+                                              color: Colors.blue,
+                                              shape: BoxShape.circle,
+                                              boxShadow: [
+                                                BoxShadow(
+                                                  color: Colors.blue.withOpacity(0.5),
+                                                  blurRadius: 4,
+                                                  offset: const Offset(0, 2),
+                                                ),
+                                              ],
+                                            ),
+                                            alignment: Alignment.center,
+                                            child: Text(
+                                              '$totalCount',
+                                              style: const TextStyle(
+                                                color: Colors.white,
+                                                fontSize: 12,
+                                                fontWeight: FontWeight.bold,
+                                              ),
+                                            ),
+                                          ),
+                                        const Text(
+                                          'Requests',
+                                          style: TextStyle(
+                                            fontSize: 17,
+                                            fontWeight: FontWeight.bold,
+                                            color: Color(0xFF0C1B4D),
+                                            letterSpacing: 0.3,
+                                          ),
                                         ),
                                       ],
                                     ),
-                                    alignment: Alignment.center,
-                                    child: Text(
-                                      '$newRequestsCount',
-                                      style: const TextStyle(
-                                        color: Colors.white,
-                                        fontSize: 12,
-                                        fontWeight: FontWeight.bold,
-                                      ),
+                                    const Icon(
+                                      Icons.arrow_forward_ios,
+                                      size: 18,
+                                      color: Color(0xFF0C1B4D),
                                     ),
-                                  ),
-
-                                const Text(
-                                  'Requests',
-                                  style: TextStyle(
-                                    fontSize: 17,
-                                    fontWeight: FontWeight.bold,
-                                    color: Color(0xFF0C1B4D),
-                                    letterSpacing: 0.3,
-                                  ),
+                                  ],
                                 ),
-                              ],
-                            ),
-                            const Icon(
-                              Icons.arrow_forward_ios,
-                              size: 18,
-                              color: Color(0xFF0C1B4D),
-                            ),
-                          ],
-                        ),
-                      ),
+                              ),
+                            );
+                          },
+                        );
+                      },
                     );
                   },
                 ),
@@ -227,7 +253,10 @@ class _NotificationsPageState extends State<NotificationsPage> {
               // ✅ قائمة الإشعارات
               Expanded(
                 child: StreamBuilder<QuerySnapshot>(
-                  stream: notificationsStream,
+                  stream: FirebaseFirestore.instance
+                      .collection('notifications')
+                      .where('receiverId', isEqualTo: userId)
+                      .snapshots(),
                   builder: (context, snapshot) {
                     if (snapshot.connectionState == ConnectionState.waiting) {
                       return const Center(child: CircularProgressIndicator());
@@ -251,8 +280,8 @@ class _NotificationsPageState extends State<NotificationsPage> {
                     });
 
                     return ListView.builder(
-                      padding: const EdgeInsets.symmetric(
-                          horizontal: 20, vertical: 16),
+                      padding:
+                      const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
                       itemCount: notifications.length,
                       itemBuilder: (context, index) {
                         final data =
@@ -265,6 +294,7 @@ class _NotificationsPageState extends State<NotificationsPage> {
                             : '';
                         final title = (data['title'] ?? '').toString();
 
+                        // نستثني Requests من قائمة النوتيفيكيشنز
                         if (title == 'New Boarding Request' ||
                             title == 'New Adoption Request') {
                           return const SizedBox.shrink();
@@ -282,7 +312,8 @@ class _NotificationsPageState extends State<NotificationsPage> {
                               child: Icon(Icons.person, color: Colors.white),
                             );
 
-                            if (userSnapshot.hasData && userSnapshot.data!.exists) {
+                            if (userSnapshot.hasData &&
+                                userSnapshot.data!.exists) {
                               final userData =
                               userSnapshot.data!.data() as Map<String, dynamic>;
                               final photoUrl = userData['profile_photo'] as String?;
@@ -310,7 +341,8 @@ class _NotificationsPageState extends State<NotificationsPage> {
                             return Container(
                               margin: const EdgeInsets.only(bottom: 18),
                               decoration: BoxDecoration(
-                                color: isRead ? Colors.white : Colors.grey.shade200,
+                                color:
+                                isRead ? Colors.white : Colors.grey.shade200,
                                 borderRadius: BorderRadius.circular(18),
                                 boxShadow: [
                                   BoxShadow(
@@ -327,19 +359,24 @@ class _NotificationsPageState extends State<NotificationsPage> {
                               child: Row(
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
-                                  senderAvatar, // الصورة على اليسار
+                                  senderAvatar,
                                   const SizedBox(width: 12),
                                   Expanded(
                                     child: Column(
-                                      crossAxisAlignment: CrossAxisAlignment.start,
+                                      crossAxisAlignment:
+                                      CrossAxisAlignment.start,
                                       children: [
                                         Row(
                                           children: [
                                             Icon(
-                                              title.toLowerCase().contains('cancel')
+                                              title
+                                                  .toLowerCase()
+                                                  .contains('cancel')
                                                   ? Icons.cancel
                                                   : Icons.notifications_active,
-                                              color: title.toLowerCase().contains('cancel')
+                                              color: title
+                                                  .toLowerCase()
+                                                  .contains('cancel')
                                                   ? Colors.red
                                                   : const Color(0xFF0C1B4D),
                                               size: 22,
@@ -363,7 +400,8 @@ class _NotificationsPageState extends State<NotificationsPage> {
                                         Text(
                                           data['body'] ?? '',
                                           style: const TextStyle(
-                                              fontSize: 14, color: Color(0xFF0C1B4D)),
+                                              fontSize: 14,
+                                              color: Color(0xFF0C1B4D)),
                                         ),
                                         if (timeText.isNotEmpty) ...[
                                           const SizedBox(height: 8),

@@ -53,7 +53,7 @@ class PetDetailsPage extends StatelessWidget {
         'title': 'New Adoption Request',
         'body': 'Someone wants to adopt ${pet.name}!',
         'relatedAdoptionId': adoptionRef.id,
-        'isRead': false,
+
         'timestamp': FieldValue.serverTimestamp(),
       });
 
