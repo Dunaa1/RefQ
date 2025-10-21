@@ -149,17 +149,19 @@ class _RatePetSitterPageState extends State<RatePetSitterPage> {
             .get();
 
         if (petSitterQuery.docs.isNotEmpty) {
+          // Use set with merge to create fields if they don't exist
           await FirebaseFirestore.instance
               .collection('petSitter')
               .doc(petSitterQuery.docs.first.id)
-              .update({
+              .set({
             'average_rating': averageRating,
             'total_ratings': ratingsSnapshot.docs.length,
-          });
+          }, SetOptions(merge: true));
         }
       }
     } catch (e) {
       print('Error updating average rating: $e');
+      rethrow;
     }
   }
 

@@ -108,7 +108,7 @@ class _RequestsPageState extends State<RequestsPage> {
       stream: FirebaseFirestore.instance
           .collection('Boarding_Service')
           .where('userId', isEqualTo: widget.currentUserId)
-          .orderBy('createdAt', descending: true) // 👈 sort by newest first
+          .orderBy('createdAt', descending: true)
           .snapshots(),
       builder: (context, snapshot) {
         if (snapshot.connectionState == ConnectionState.waiting) {
@@ -145,7 +145,7 @@ class _RequestsPageState extends State<RequestsPage> {
     return StreamBuilder<QuerySnapshot>(
       stream: FirebaseFirestore.instance
           .collection('Boarding_Service')
-          .orderBy('createdAt', descending: true) // 👈 sort by newest first
+          .orderBy('createdAt', descending: true)
           .snapshots(),
       builder: (context, snapshot) {
         if (snapshot.connectionState == ConnectionState.waiting) {
@@ -241,7 +241,6 @@ class _RequestsPageState extends State<RequestsPage> {
 
                   final currentUserId = FirebaseAuth.instance.currentUser!.uid;
 
-                  // نجيب بيانات الحجز أول
                   final bookingSnapshot = await FirebaseFirestore.instance
                       .collection('Boarding_Service')
                       .doc(docId)
@@ -258,7 +257,6 @@ class _RequestsPageState extends State<RequestsPage> {
                   final userId = bookingData['userId'];
                   final petSitterId = bookingData['petSitterId'];
 
-                  // نحدد من اللي ألغى الطلب
                   final isSitter = currentUserId == petSitterId;
 
                   await _cancelRequest(docId, cancelledBySitter: isSitter);
@@ -303,26 +301,18 @@ class _RequestsPageState extends State<RequestsPage> {
       final petSitterId = bookingData['petSitterId'];
       final userId = bookingData['userId'];
 
-      // نحذف الطلب
       await FirebaseFirestore.instance
           .collection('Boarding_Service')
           .doc(docId)
           .delete();
 
-      // نعرف من اللي ألغى
       if (cancelledBySitter) {
-        // ---------------------------
-        // 🏠 الحالة: البيت سيتر ألغى الطلب
-        // ---------------------------
-
-        // جلب اسم البيت سيتر
         final sitterDoc = await FirebaseFirestore.instance
             .collection('users')
             .doc(petSitterId)
             .get();
         final sitterName = sitterDoc.data()?['name'] ?? 'Pet Sitter';
 
-        // إنشاء إشعار للمستخدم
         await FirebaseFirestore.instance.collection('notifications').add({
           'receiverId': userId,
           'senderId': petSitterId,
@@ -334,7 +324,6 @@ class _RequestsPageState extends State<RequestsPage> {
           'timestamp': FieldValue.serverTimestamp(),
         });
 
-        // إرسال إشعار FCM للمستخدم
         final userDoc = await FirebaseFirestore.instance
             .collection('users')
             .doc(userId)
@@ -350,17 +339,12 @@ class _RequestsPageState extends State<RequestsPage> {
         }
 
       } else {
-        // ---------------------------
-        // 👤 الحالة: المستخدم ألغى الطلب
-        // ---------------------------
-
         final userDoc = await FirebaseFirestore.instance
             .collection('users')
             .doc(userId)
             .get();
         final userName = userDoc.data()?['name'] ?? 'A user';
 
-        // إنشاء إشعار للجليس
         await FirebaseFirestore.instance.collection('notifications').add({
           'receiverId': petSitterId,
           'senderId': userId,
@@ -372,7 +356,6 @@ class _RequestsPageState extends State<RequestsPage> {
           'timestamp': FieldValue.serverTimestamp(),
         });
 
-        // إرسال إشعار FCM للجليس
         final sitterDoc = await FirebaseFirestore.instance
             .collection('users')
             .doc(petSitterId)
@@ -388,7 +371,6 @@ class _RequestsPageState extends State<RequestsPage> {
         }
       }
 
-      // رسالة نجاح
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
@@ -430,8 +412,7 @@ class _RequestsPageState extends State<RequestsPage> {
     final bookingStatus = data['booking_status'] ?? 'pending';
     final requestStatus = data['request_status'] ?? 'pending';
 
-    // Check if cancel button should be shown
-    // Show if: request_status is pending OR (request_status is accepted AND booking_status is pending)
+    // Show cancel button for pending or accepted requests
     final bool showCancelButton = requestStatus.toLowerCase() == 'pending' ||
         (requestStatus.toLowerCase() == 'accepted' && bookingStatus.toLowerCase() == 'pending');
 
@@ -600,38 +581,37 @@ class _RequestsPageState extends State<RequestsPage> {
                       isHighlight: true,
                     ),
 
-                    if (bookingStatus != 'pending') ...[
-                      const SizedBox(height: 8),
-                      Container(
-                        padding: const EdgeInsets.all(8),
-                        decoration: BoxDecoration(
-                          color: const Color(0xFF0C1B4D).withOpacity(0.05),
-                          borderRadius: BorderRadius.circular(8),
-                          border: Border.all(
-                            color: const Color(0xFF0C1B4D).withOpacity(0.1),
-                            width: 1,
-                          ),
-                        ),
-                        child: Row(
-                          children: [
-                            Icon(
-                              Icons.info_outline,
-                              color: const Color(0xFF0C1B4D),
-                              size: 16,
-                            ),
-                            const SizedBox(width: 6),
-                            Text(
-                              'Booking: ${bookingStatus.toUpperCase()}',
-                              style: const TextStyle(
-                                fontSize: 12,
-                                color: Color(0xFF0C1B4D),
-                                fontWeight: FontWeight.w600,
-                              ),
-                            ),
-                          ],
+                    // Always show booking status from database
+                    const SizedBox(height: 8),
+                    Container(
+                      padding: const EdgeInsets.all(8),
+                      decoration: BoxDecoration(
+                        color: const Color(0xFF0C1B4D).withOpacity(0.05),
+                        borderRadius: BorderRadius.circular(8),
+                        border: Border.all(
+                          color: const Color(0xFF0C1B4D).withOpacity(0.1),
+                          width: 1,
                         ),
                       ),
-                    ],
+                      child: Row(
+                        children: [
+                          Icon(
+                            Icons.info_outline,
+                            color: const Color(0xFF0C1B4D),
+                            size: 16,
+                          ),
+                          const SizedBox(width: 6),
+                          Text(
+                            'Booking: ${bookingStatus.toUpperCase()}',
+                            style: const TextStyle(
+                              fontSize: 12,
+                              color: Color(0xFF0C1B4D),
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
 
                     // Cancel button - aligned to the right
                     if (showCancelButton) ...[

@@ -561,6 +561,8 @@ class _PetSitterInfoPageState extends State<PetSitterInfoPage> {
       'district_of_residence': neighborhood,
       'price_of_pet_day': _getSpeciesPrices(),
       'user_id': widget.userId,
+      'average_rating': 0.0,
+      'total_ratings': 0,
     };
 
     try {
