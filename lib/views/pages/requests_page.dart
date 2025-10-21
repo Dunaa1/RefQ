@@ -301,74 +301,83 @@ class _RequestsPageState extends State<RequestsPage> {
       final petSitterId = bookingData['petSitterId'];
       final userId = bookingData['userId'];
 
+      // احذف الحجز أولاً
       await FirebaseFirestore.instance
           .collection('Boarding_Service')
           .doc(docId)
           .delete();
 
+      String senderName = '';
+      String receiverToken = '';
+
       if (cancelledBySitter) {
+        // pet sitter ألغى
         final sitterDoc = await FirebaseFirestore.instance
             .collection('users')
             .doc(petSitterId)
             .get();
-        final sitterName = sitterDoc.data()?['name'] ?? 'Pet Sitter';
+        senderName = sitterDoc.data()?['name'] ?? 'Pet Sitter';
+
+        final userDoc = await FirebaseFirestore.instance
+            .collection('users')
+            .doc(userId)
+            .get();
+        receiverToken = userDoc.data()?['fcmToken'] ?? '';
+
+        // debug prints
+        print('Cancel by sitter: SenderName=$senderName, ReceiverId=$userId, Token=$receiverToken');
 
         await FirebaseFirestore.instance.collection('notifications').add({
           'receiverId': userId,
           'senderId': petSitterId,
           'title': 'Request Cancelled by Pet Sitter',
-          'body': '$sitterName has cancelled your boarding request.',
+          'body': '$senderName has cancelled your boarding request.',
           'type': 'boarding_cancellation_sitter',
           'relatedBookingId': docId,
           'isRead': false,
           'timestamp': FieldValue.serverTimestamp(),
         });
 
-        final userDoc = await FirebaseFirestore.instance
-            .collection('users')
-            .doc(userId)
-            .get();
-        final userToken = userDoc.data()?['fcmToken'];
-        if (userToken != null && userToken.isNotEmpty) {
-          await sendPushNotification(
-            userToken,
-            title: 'Request Cancelled',
-            body: '$sitterName has cancelled your boarding request.',
-            bookingId: docId,
-          );
-        }
-
       } else {
+        // user ألغى
         final userDoc = await FirebaseFirestore.instance
             .collection('users')
             .doc(userId)
             .get();
-        final userName = userDoc.data()?['name'] ?? 'A user';
-
-        await FirebaseFirestore.instance.collection('notifications').add({
-          'receiverId': petSitterId,
-          'senderId': userId,
-          'title': 'Request Cancelled',
-          'body': '$userName has cancelled their boarding request.',
-          'type': 'boarding_cancellation_user',
-          'relatedBookingId': docId,
-          'isRead': false,
-          'timestamp': FieldValue.serverTimestamp(),
-        });
+        senderName = userDoc.data()?['name'] ?? 'A user';
 
         final sitterDoc = await FirebaseFirestore.instance
             .collection('users')
             .doc(petSitterId)
             .get();
-        final sitterToken = sitterDoc.data()?['fcmToken'];
-        if (sitterToken != null && sitterToken.isNotEmpty) {
-          await sendPushNotification(
-            sitterToken,
-            title: 'Request Cancelled',
-            body: '$userName has cancelled their boarding request.',
-            bookingId: docId,
-          );
-        }
+        receiverToken = sitterDoc.data()?['fcmToken'] ?? '';
+
+        // debug prints
+        print('Cancel by user: SenderName=$senderName, ReceiverId=$petSitterId, Token=$receiverToken');
+
+        await FirebaseFirestore.instance.collection('notifications').add({
+          'receiverId': petSitterId,
+          'senderId': userId,
+          'title': 'Request Cancelled',
+          'body': '$senderName has cancelled their boarding request.',
+          'type': 'boarding_cancellation_user',
+          'relatedBookingId': docId,
+          'isRead': false,
+          'timestamp': FieldValue.serverTimestamp(),
+        });
+      }
+
+      // إرسال الإشعار الفعلي فقط إذا التوكن موجود
+      if (receiverToken.isNotEmpty) {
+        await sendPushNotification(
+          receiverToken,
+          title: 'Request Cancelled',
+          body: '$senderName has cancelled the request.',
+          bookingId: docId,
+        );
+        print('FCM sent successfully.');
+      } else {
+        print('No FCM token found. Notification not sent.');
       }
 
       if (mounted) {
@@ -383,6 +392,7 @@ class _RequestsPageState extends State<RequestsPage> {
         );
       }
     } catch (e) {
+      print('Error cancelling request: $e');
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(

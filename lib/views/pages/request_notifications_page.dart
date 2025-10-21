@@ -85,7 +85,7 @@ class _RequestsPageState extends State<RequestNotificationsPage> {
           userToken,
           title: status == 'accepted' ? 'Request Accepted' : 'Request Rejected',
           body: status == 'accepted'
-              ? '$senderName has accepted your $type request. You have 24 hours to proceed.'
+              ? '$senderName has accepted your $type request. You have 24 hours to pay.'
               : '$senderName has rejected your $type request.',
           bookingId: requestId,
         );
@@ -121,8 +121,12 @@ class _RequestsPageState extends State<RequestNotificationsPage> {
       final senderName = senderDoc.data()?['name'] ?? 'Someone';
 
       // Send notification to requester
-      final userId =
-      isBoarding ? doc['userId'] : doc['requesterId']; // Boarding or Adoption
+      final data = doc.data() as Map<String, dynamic>;
+      final userId = isBoarding
+          ? (data['userId'] ?? '')
+          : (data['requesterId'] ??'');
+
+
       await _sendRequestNotification(
           userId: userId,
           senderName: senderName,
