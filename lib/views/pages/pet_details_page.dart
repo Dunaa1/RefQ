@@ -50,7 +50,7 @@ class PetDetailsPage extends StatelessWidget {
       // 2️⃣ إنشاء إشعار داخل مجموعة notifications
       await FirebaseFirestore.instance.collection('notifications').add({
         'receiverId': pet.ownerId,
-        'isRead': false,
+
         'title': 'New Adoption Request',
         'body': 'Someone wants to adopt ${pet.name}!',
         'relatedAdoptionId': adoptionRef.id,

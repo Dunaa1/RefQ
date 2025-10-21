@@ -22,7 +22,6 @@ Future<void> _firebaseMessagingBackgroundHandler(RemoteMessage message) async {
   await Firebase.initializeApp();
   print('🔹 رسالة بالخلفية: ${message.messageId}');
 }
-
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
   FirebaseMessaging.onBackgroundMessage(_firebaseMessagingBackgroundHandler);// This line criticallll لحححد يفيرررر مكان هذا السطررررررر
