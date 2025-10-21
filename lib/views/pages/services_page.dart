@@ -749,68 +749,90 @@ class _ServicesPageState extends State<ServicesPage> with TickerProviderStateMix
                             ),
                             Row(
                               children: [
-                                // Notifications Icon with badge
                                 StreamBuilder<QuerySnapshot>(
                                   stream: FirebaseFirestore.instance
-                                      .collection('notifications')
-                                      .where('receiverId', isEqualTo: widget.currentUserId)
-                                      .where('isRead', isEqualTo: false)
+                                      .collection('Boarding_Service')
+                                      .where('petSitterId', isEqualTo: widget.currentUserId)
+                                      .where('request_status', isEqualTo: 'pending')
                                       .snapshots(),
-                                  builder: (context, snapshot) {
-                                    final unreadNotifications = snapshot.data?.docs.length ?? 0;
+                                  builder: (context, boardingSnap) {
+                                    int boardingCount = boardingSnap.data?.docs.length ?? 0;
 
-                                    return Stack(
-                                      clipBehavior: Clip.none,
-                                      children: [
-                                        GestureDetector(
-                                          onTap: () {
-                                            Navigator.push(
-                                              context,
-                                              MaterialPageRoute(
-                                                builder: (context) => const NotificationsPage(),
-                                              ),
+                                    return StreamBuilder<QuerySnapshot>(
+                                      stream: FirebaseFirestore.instance
+                                          .collection('Adoption_Service')
+                                          .where('ownerId', isEqualTo: widget.currentUserId)
+                                          .where('request_status', isEqualTo: 'pending')
+                                          .snapshots(),
+                                      builder: (context, adoptionSnap) {
+                                        int adoptionCount = adoptionSnap.data?.docs.length ?? 0;
+
+                                        return StreamBuilder<QuerySnapshot>(
+                                          stream: FirebaseFirestore.instance
+                                              .collection('notifications')
+                                              .where('receiverId', isEqualTo: widget.currentUserId)
+                                              .where('isRead', isEqualTo: false)
+                                              .snapshots(),
+                                          builder: (context, notifSnap) {
+                                            int notificationCount = notifSnap.data?.docs.length ?? 0;
+                                            final totalCount = boardingCount + adoptionCount + notificationCount;
+
+                                            return Stack(
+                                              clipBehavior: Clip.none,
+                                              children: [
+                                                GestureDetector(
+                                                  onTap: () {
+                                                    Navigator.push(
+                                                      context,
+                                                      MaterialPageRoute(
+                                                        builder: (context) => const NotificationsPage(),
+                                                      ),
+                                                    );
+                                                  },
+                                                  child: Container(
+                                                    padding: const EdgeInsets.all(8),
+                                                    decoration: BoxDecoration(
+                                                      color: Colors.white.withOpacity(0.3),
+                                                      borderRadius: BorderRadius.circular(12),
+                                                    ),
+                                                    child: const Icon(
+                                                      Icons.notifications_outlined,
+                                                      color: Colors.white,
+                                                      size: 22,
+                                                    ),
+                                                  ),
+                                                ),
+                                                // Combined badge for all notifications
+                                                if (totalCount > 0)
+                                                  Positioned(
+                                                    right: 4,
+                                                    top: 4,
+                                                    child: Container(
+                                                      padding: const EdgeInsets.all(4),
+                                                      decoration: const BoxDecoration(
+                                                        color: Colors.red,
+                                                        shape: BoxShape.circle,
+                                                      ),
+                                                      constraints: const BoxConstraints(
+                                                        minWidth: 16,
+                                                        minHeight: 16,
+                                                      ),
+                                                      child: Text(
+                                                        totalCount > 9 ? '9+' : totalCount.toString(),
+                                                        textAlign: TextAlign.center,
+                                                        style: const TextStyle(
+                                                          color: Colors.white,
+                                                          fontSize: 9,
+                                                          fontWeight: FontWeight.bold,
+                                                        ),
+                                                      ),
+                                                    ),
+                                                  ),
+                                              ],
                                             );
                                           },
-                                          child: Container(
-                                            padding: const EdgeInsets.all(8),
-                                            decoration: BoxDecoration(
-                                              color: Colors.white.withOpacity(0.3),
-                                              borderRadius: BorderRadius.circular(12),
-                                            ),
-                                            child: const Icon(
-                                              Icons.notifications_outlined,
-                                              color: Colors.white,
-                                              size: 22,
-                                            ),
-                                          ),
-                                        ),
-                                        // Unread notifications badge
-                                        if (unreadNotifications > 0)
-                                          Positioned(
-                                            right: 4,
-                                            top: 4,
-                                            child: Container(
-                                              padding: const EdgeInsets.all(4),
-                                              decoration: const BoxDecoration(
-                                                color: Colors.red,
-                                                shape: BoxShape.circle,
-                                              ),
-                                              constraints: const BoxConstraints(
-                                                minWidth: 16,
-                                                minHeight: 16,
-                                              ),
-                                              child: Text(
-                                                unreadNotifications > 9 ? '9+' : unreadNotifications.toString(),
-                                                textAlign: TextAlign.center,
-                                                style: const TextStyle(
-                                                  color: Colors.white,
-                                                  fontSize: 9,
-                                                  fontWeight: FontWeight.bold,
-                                                ),
-                                              ),
-                                            ),
-                                          ),
-                                      ],
+                                        );
+                                      },
                                     );
                                   },
                                 ),

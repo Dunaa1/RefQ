@@ -369,7 +369,7 @@ class _BoardingBookingPageState extends State<BoardingBookingPage> {
           'Boarding Request',
           style: TextStyle(
             fontWeight: FontWeight.bold,
-            color: Color(0xFF0C1B4D),
+            color: Colors.white,
           ),
         ),
         flexibleSpace: Container(
@@ -378,7 +378,6 @@ class _BoardingBookingPageState extends State<BoardingBookingPage> {
               colors: [
                 Color(0xFF64ADEF),
                 Color(0xFFC2EBFF),
-                Color(0xFF64ADEF),
               ],
               begin: Alignment.topLeft,
               end: Alignment.bottomRight,

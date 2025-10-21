@@ -43,6 +43,16 @@ class _CreatePetViewState extends State<_CreatePetView> {
   bool _isLoadingSpecies = true;
   bool _showCustomSpeciesField = false;
   String? _selectedSpecies;
+  String _customSpeciesError = '';
+  String _customSpeciesSuccess = '';
+  String _validatedCustomSpecies = '';
+
+  // Validation lists
+  final List<String> notAnimals = [
+    'table', 'chair', 'car', 'house', 'book', 'phone', 'computer',
+    'pen', 'paper', 'door', 'window', 'wall', 'floor', 'ceiling',
+    'desk', 'laptop', 'keyboard', 'monitor', 'screen', 'tv'
+  ];
 
   @override
   void initState() {
@@ -84,6 +94,69 @@ class _CreatePetViewState extends State<_CreatePetView> {
     }
   }
 
+  void _validateCustomSpeciesRealtime(String value) {
+    value = value.trim();
+
+    if (value.isEmpty) {
+      setState(() {
+        _customSpeciesError = '';
+        _customSpeciesSuccess = '';
+        _validatedCustomSpecies = '';
+      });
+      return;
+    }
+
+    String lowerValue = value.toLowerCase();
+    String capitalizedValue = value[0].toUpperCase() + value.substring(1).toLowerCase();
+
+    // Check if it's already in the main species list
+    if (_speciesList != null && _speciesList!.any((s) => s.toLowerCase() == lowerValue && s != 'Other')) {
+      setState(() {
+        _customSpeciesError = 'This species is already in the list. Please select it from the dropdown.';
+        _customSpeciesSuccess = '';
+        _validatedCustomSpecies = '';
+      });
+      return;
+    }
+
+    // Check if it's clearly not an animal
+    if (notAnimals.contains(lowerValue)) {
+      setState(() {
+        _customSpeciesError = 'Please enter a valid animal type, not an object.';
+        _customSpeciesSuccess = '';
+        _validatedCustomSpecies = '';
+      });
+      return;
+    }
+
+    // Basic validation: should contain only letters and spaces
+    if (!RegExp(r'^[a-zA-Z\s]+$').hasMatch(value)) {
+      setState(() {
+        _customSpeciesError = 'Please use only letters for the animal name.';
+        _customSpeciesSuccess = '';
+        _validatedCustomSpecies = '';
+      });
+      return;
+    }
+
+    // Minimum length check
+    if (value.length < 2) {
+      setState(() {
+        _customSpeciesError = 'Animal name must be at least 2 characters long.';
+        _customSpeciesSuccess = '';
+        _validatedCustomSpecies = '';
+      });
+      return;
+    }
+
+    // Valid animal name
+    setState(() {
+      _customSpeciesError = '';
+      _customSpeciesSuccess = '✓ "$capitalizedValue" looks valid!';
+      _validatedCustomSpecies = capitalizedValue;
+    });
+  }
+
   Future<bool> _validateAnimalSpecies(String species) async {
     // First, check against a local list for quick validation (offline support)
     final validAnimals = [
@@ -107,9 +180,6 @@ class _CreatePetViewState extends State<_CreatePetView> {
     // If not in local list, use AI validation
     try {
       // Using Gemini API (Google's free AI)
-      // You'll need to add google_generative_ai package to pubspec.yaml
-      // and get a free API key from https://makersuite.google.com/app/apikey
-
       final response = await http.post(
         Uri.parse('https://generativelanguage.googleapis.com/v1beta/models/gemini-pro:generateContent?key=YOUR_API_KEY'),
         headers: {'Content-Type': 'application/json'},
@@ -192,11 +262,9 @@ class _CreatePetViewState extends State<_CreatePetView> {
     }
 
     // If "Other" was selected and custom species was entered, validate and save it
-    if (_showCustomSpeciesField && customSpeciesController.text.isNotEmpty) {
-      final customSpecies = customSpeciesController.text.trim();
-
-      // Validate that it's an actual animal
-      final isValidAnimal = await _validateAnimalSpecies(customSpecies);
+    if (_showCustomSpeciesField && _validatedCustomSpecies.isNotEmpty) {
+      // Validate that it's an actual animal using AI
+      final isValidAnimal = await _validateAnimalSpecies(_validatedCustomSpecies);
       if (!isValidAnimal) {
         if (context.mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
@@ -221,9 +289,32 @@ class _CreatePetViewState extends State<_CreatePetView> {
         return;
       }
 
-      await _saveCustomSpeciesToDatabase(customSpecies);
+      await _saveCustomSpeciesToDatabase(_validatedCustomSpecies);
       // Update the controller with the custom species
-      c.updateSpecies(customSpecies);
+      c.updateSpecies(_validatedCustomSpecies);
+    } else if (_showCustomSpeciesField && customSpeciesController.text.trim().isNotEmpty) {
+      // There's text but it's not validated
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            behavior: SnackBarBehavior.floating,
+            backgroundColor: Colors.red,
+            content: Row(
+              children: [
+                Icon(Icons.error_outline, color: Colors.white),
+                SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    _customSpeciesError.isNotEmpty ? _customSpeciesError : 'Please enter a valid animal name',
+                    style: TextStyle(color: Colors.white),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        );
+      }
+      return;
     }
 
     final id = await context.read<PetFormController>().save();
@@ -349,70 +440,81 @@ class _CreatePetViewState extends State<_CreatePetView> {
                             _Field(
                               label: 'Species *',
                               error: c.errors['species'],
-                              child: Row(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
-                                  Expanded(
-                                    child: _isLoadingSpecies
-                                        ? const Center(
-                                      child: Padding(
-                                        padding: EdgeInsets.all(16.0),
-                                        child: CircularProgressIndicator(),
-                                      ),
-                                    )
-                                        : DropdownButtonFormField<String>(
-                                      isExpanded: true,
-                                      value: _selectedSpecies,
-                                      onChanged: (value) {
-                                        setState(() {
-                                          _selectedSpecies = value;
-                                          _showCustomSpeciesField = value == 'Other';
-                                          if (value != 'Other') {
-                                            customSpeciesController.clear();
-                                            c.updateSpecies(value ?? '');
-                                          }
-                                        });
-                                      },
-                                      decoration: const InputDecoration(
-                                        hintText: 'Select species',
-                                        border: OutlineInputBorder(),
-                                      ),
-                                      items: (_speciesList ?? []).map((species) {
-                                        return DropdownMenuItem<String>(
-                                          value: species,
-                                          child: Text(species),
-                                        );
-                                      }).toList(),
-                                      validator: (v) {
-                                        if (v == null || v.isEmpty) {
-                                          return 'Species is required';
+                                  _isLoadingSpecies
+                                      ? const Center(
+                                    child: Padding(
+                                      padding: EdgeInsets.all(16.0),
+                                      child: CircularProgressIndicator(),
+                                    ),
+                                  )
+                                      : DropdownButtonFormField<String>(
+                                    isExpanded: true,
+                                    value: _selectedSpecies,
+                                    onChanged: (value) {
+                                      setState(() {
+                                        _selectedSpecies = value;
+                                        _showCustomSpeciesField = value == 'Other';
+                                        if (value != 'Other') {
+                                          customSpeciesController.clear();
+                                          _customSpeciesError = '';
+                                          _customSpeciesSuccess = '';
+                                          _validatedCustomSpecies = '';
+                                          c.updateSpecies(value ?? '');
                                         }
-                                        if (v == 'Other' && customSpeciesController.text.trim().isEmpty) {
-                                          return 'Please enter custom species';
+                                      });
+                                    },
+                                    decoration: const InputDecoration(
+                                      hintText: 'Select species',
+                                      border: OutlineInputBorder(),
+                                    ),
+                                    items: (_speciesList ?? []).map((species) {
+                                      return DropdownMenuItem<String>(
+                                        value: species,
+                                        child: Text(species),
+                                      );
+                                    }).toList(),
+                                    validator: (v) {
+                                      if (v == null || v.isEmpty) {
+                                        return 'Species is required';
+                                      }
+                                      if (v == 'Other' && _validatedCustomSpecies.isEmpty) {
+                                        return 'Please enter a valid custom species';
+                                      }
+                                      return null;
+                                    },
+                                  ),
+
+                                  // Custom species field (appears below dropdown)
+                                  if (_showCustomSpeciesField) ...[
+                                    const SizedBox(height: 12),
+                                    TextFormField(
+                                      controller: customSpeciesController,
+                                      textInputAction: TextInputAction.next,
+                                      decoration: InputDecoration(
+                                        hintText: 'Enter animal type (e.g., Parrot, Turtle)',
+                                        border: OutlineInputBorder(
+                                          borderRadius: BorderRadius.circular(14),
+                                        ),
+                                        errorText: _customSpeciesError.isNotEmpty ? _customSpeciesError : null,
+                                        helperText: _customSpeciesSuccess.isNotEmpty ? _customSpeciesSuccess : null,
+                                        helperStyle: TextStyle(
+                                          color: Colors.green,
+                                          fontWeight: FontWeight.w500,
+                                        ),
+                                      ),
+                                      inputFormatters: [
+                                        FilteringTextInputFormatter.allow(RegExp(r'[A-Za-z\s]')),
+                                      ],
+                                      onChanged: _validateCustomSpeciesRealtime,
+                                      validator: (v) {
+                                        if (_showCustomSpeciesField && _validatedCustomSpecies.isEmpty) {
+                                          return 'Please enter a valid animal name';
                                         }
                                         return null;
                                       },
-                                    ),
-                                  ),
-                                  if (_showCustomSpeciesField) ...[
-                                    const SizedBox(width: 12),
-                                    Expanded(
-                                      child: TextFormField(
-                                        controller: customSpeciesController,
-                                        textInputAction: TextInputAction.next,
-                                        decoration: const InputDecoration(
-                                          hintText: 'Other',
-                                          border: OutlineInputBorder(),
-                                        ),
-                                        inputFormatters: [
-                                          FilteringTextInputFormatter.allow(RegExp(r'[A-Za-z\s]')),
-                                        ],
-                                        validator: (v) {
-                                          if (_showCustomSpeciesField && (v == null || v.trim().isEmpty)) {
-                                            return 'Required';
-                                          }
-                                          return null;
-                                        },
-                                      ),
                                     ),
                                   ],
                                 ],
