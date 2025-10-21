@@ -156,7 +156,8 @@ class _NotificationsPageState extends State<NotificationsPage> {
                             int unreadNotificationsCount =
                                 notificationsSnap.data?.docs.length ?? 0;
 
-                            final totalCount = newRequestsCount + unreadNotificationsCount;
+                            // ✅ Combine only pending requests (boarding + adoption)
+                            final totalPendingRequests = boardingCount + adoptionCount;
 
                             return InkWell(
                               onTap: () {
@@ -197,7 +198,7 @@ class _NotificationsPageState extends State<NotificationsPage> {
                                       mainAxisSize: MainAxisSize.min,
                                       crossAxisAlignment: CrossAxisAlignment.center,
                                       children: [
-                                        if (totalCount > 0)
+                                        if (totalPendingRequests > 0)
                                           Container(
                                             padding: const EdgeInsets.all(4),
                                             margin: const EdgeInsets.only(right: 8),
@@ -214,7 +215,7 @@ class _NotificationsPageState extends State<NotificationsPage> {
                                             ),
                                             alignment: Alignment.center,
                                             child: Text(
-                                              '$totalCount',
+                                              '$totalPendingRequests',
                                               style: const TextStyle(
                                                 color: Colors.white,
                                                 fontSize: 12,
@@ -242,6 +243,7 @@ class _NotificationsPageState extends State<NotificationsPage> {
                                 ),
                               ),
                             );
+
                           },
                         );
                       },
