@@ -75,7 +75,7 @@ class PetSitterCard extends StatelessWidget {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      // Name
+                      // Name with overflow handling
                       Text(
                         sitter.name,
                         style: const TextStyle(
@@ -83,6 +83,21 @@ class PetSitterCard extends StatelessWidget {
                           fontWeight: FontWeight.bold,
                           color: Color(0xFF0C1B4D),
                         ),
+                        overflow: TextOverflow.ellipsis,
+                        maxLines: 1,
+                      ),
+                      const SizedBox(height: 4),
+
+                      // Username with overflow handling
+                      Text(
+                        '@${sitter.name}',
+                        style: TextStyle(
+                          fontSize: 13,
+                          color: Colors.grey[600],
+                          fontWeight: FontWeight.w400,
+                        ),
+                        overflow: TextOverflow.ellipsis,
+                        maxLines: 1,
                       ),
                       const SizedBox(height: 8),
 

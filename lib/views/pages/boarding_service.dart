@@ -97,6 +97,22 @@ class _BoardingServicePageState extends State<BoardingServicePage> {
         }
       }
 
+      // Sort pet sitters by: availability (available first), average rating (high to low), total ratings (high to low)
+      loadedSitters.sort((a, b) {
+        // First priority: availability
+        if (a.isAvailable != b.isAvailable) {
+          return a.isAvailable ? -1 : 1;
+        }
+
+        // Second priority: average rating (higher is better)
+        if (a.averageRating != b.averageRating) {
+          return b.averageRating.compareTo(a.averageRating);
+        }
+
+        // Third priority: total ratings (more ratings is better)
+        return b.totalRatings.compareTo(a.totalRatings);
+      });
+
       // Update state
       setState(() {
         petSitters = loadedSitters;
@@ -157,6 +173,17 @@ class _BoardingServicePageState extends State<BoardingServicePage> {
 
         return true;
       }).toList();
+
+      // Apply same sorting to filtered list
+      filteredPetSitters.sort((a, b) {
+        if (a.isAvailable != b.isAvailable) {
+          return a.isAvailable ? -1 : 1;
+        }
+        if (a.averageRating != b.averageRating) {
+          return b.averageRating.compareTo(a.averageRating);
+        }
+        return b.totalRatings.compareTo(a.totalRatings);
+      });
     });
   }
 
@@ -172,8 +199,9 @@ class _BoardingServicePageState extends State<BoardingServicePage> {
   }
 
   // Show district selection sheet
-  void _showDistrictSheet() {
+  void _showDistrictSheet(StateSetter filterModalSetState) {
     String searchQuery = '';
+
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,
@@ -275,7 +303,10 @@ class _BoardingServicePageState extends State<BoardingServicePage> {
                             setState(() {
                               districtSearchQuery = district;
                             });
-                            _applyFilters();
+                            // Update the filter modal to show the selected district
+                            filterModalSetState(() {
+                              districtSearchQuery = district;
+                            });
                             Navigator.pop(context);
                           },
                         );
@@ -410,7 +441,7 @@ class _BoardingServicePageState extends State<BoardingServicePage> {
                           ),
                           const SizedBox(height: 8),
                           InkWell(
-                            onTap: _showDistrictSheet,
+                            onTap: () => _showDistrictSheet(setModalState),
                             child: Container(
                               padding: const EdgeInsets.symmetric(
                                 horizontal: 16,

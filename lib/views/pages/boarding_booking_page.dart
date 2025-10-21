@@ -59,8 +59,14 @@ class _BoardingBookingPageState extends State<BoardingBookingPage> {
 
       for (var bookingDoc in bookingSnapshot.docs) {
         final requestStatus = bookingDoc.data()['request_status'];
+        final bookingStatus = bookingDoc.data()['booking_status'];
 
-        // Only check bookings that are pending or accepted
+        // Only check bookings that are pending or (accepted AND not expired)
+        // Skip if booking_status is 'expired'
+        if (bookingStatus == 'expired') {
+          continue; // Skip expired bookings
+        }
+
         if (requestStatus == 'pending' || requestStatus == 'accepted') {
           final petDetails = List<Map<String, dynamic>>.from(
               bookingDoc.data()['petDetails'] ?? []
@@ -141,8 +147,23 @@ class _BoardingBookingPageState extends State<BoardingBookingPage> {
     );
   }
 
+  bool _hasPendingBooking(Pet pet) {
+    // Check if pet has any pending bookings
+    if (!petBookingPeriods.containsKey(pet.id)) {
+      return false;
+    }
+
+    final bookings = petBookingPeriods[pet.id]!;
+    return bookings.any((booking) => booking['status'] == 'pending');
+  }
+
   bool _isPetAvailable(Pet pet) {
-    // If no dates selected yet, consider all pets available
+    // If pet has a pending booking, it's unavailable regardless of dates
+    if (_hasPendingBooking(pet)) {
+      return false;
+    }
+
+    // If no dates selected yet, pet is available (if it has no pending bookings)
     if (startDate == null || endDate == null) {
       return true;
     }
@@ -159,11 +180,6 @@ class _BoardingBookingPageState extends State<BoardingBookingPage> {
       final bookingEnd = booking['end'] as DateTime;
       final status = booking['status'] as String;
 
-      // For pending bookings, always block the pet
-      if (status == 'pending') {
-        return false;
-      }
-
       // For accepted bookings, check if dates overlap
       if (status == 'accepted') {
         // Check if the new booking overlaps with existing booking
@@ -179,6 +195,11 @@ class _BoardingBookingPageState extends State<BoardingBookingPage> {
   }
 
   String _getPetUnavailableReason(Pet pet) {
+    // Check for pending booking first
+    if (_hasPendingBooking(pet)) {
+      return 'Pending booking';
+    }
+
     if (!petBookingPeriods.containsKey(pet.id)) {
       return '';
     }
@@ -187,10 +208,6 @@ class _BoardingBookingPageState extends State<BoardingBookingPage> {
 
     for (var booking in bookings) {
       final status = booking['status'] as String;
-
-      if (status == 'pending') {
-        return 'Pending booking';
-      }
 
       if (status == 'accepted' && startDate != null && endDate != null) {
         final bookingStart = booking['start'] as DateTime;
@@ -357,7 +374,7 @@ class _BoardingBookingPageState extends State<BoardingBookingPage> {
     final totalPrice = _calculateTotalPrice();
     final numberOfDays = _calculateNumberOfDays();
 
-    // Recalculate pet availability when dates change
+    // Categorize pets based on their status
     final allowedPets = userPets.where((pet) => _isPetAllowed(pet) && _isPetAvailable(pet)).toList();
     final disallowedPets = userPets.where((pet) => !_isPetAllowed(pet)).toList();
     final unavailablePets = userPets.where((pet) => _isPetAllowed(pet) && !_isPetAvailable(pet)).toList();
@@ -634,9 +651,7 @@ class _BoardingBookingPageState extends State<BoardingBookingPage> {
                             Icon(Icons.event_busy, size: 16, color: Colors.orange[700]),
                             const SizedBox(width: 8),
                             Text(
-                              startDate != null && endDate != null
-                                  ? 'Unavailable for Selected Dates'
-                                  : 'Pets with Pending/Active Bookings',
+                              'Unavailable Pets',
                               style: TextStyle(
                                 fontSize: 14,
                                 color: Colors.orange[700],
