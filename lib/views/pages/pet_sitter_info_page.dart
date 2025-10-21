@@ -447,6 +447,15 @@ class _PetSitterInfoPageState extends State<PetSitterInfoPage> {
   }
 
   Future<void> _savePetSitterInfo() async {
+    if (!_isStripeConnected) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('⚠️ Please connect your Stripe account before saving.'),
+          backgroundColor: Colors.red,
+        ),
+      );
+      return;
+    }
     final String neighborhood = _districtController.text.trim();
 
     bool valid = true;
