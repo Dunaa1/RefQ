@@ -322,13 +322,26 @@ class _RequestsPageState extends State<RequestsPage> {
             .collection('users')
             .doc(userId)
             .get();
-        if (userDocSnap.exists && userDocSnap.data()?['fcmToken'] != null) {
+
+        // التحقق من التوكن قبل الإرسال
+        if (userDocSnap.exists &&
+            userDocSnap.data()?['fcmToken'] != null &&
+            userDocSnap.data()?['fcmToken'] != '') {
           receiverToken = userDocSnap.data()!['fcmToken'];
+
+          // إرسال FCM
+          await sendPushNotification(
+            receiverToken,
+            title: 'Request Cancelled by Pet Sitter',
+            body: '$senderName has cancelled your boarding request.',
+            bookingId: docId,
+          );
+          print('FCM sent to user successfully.');
         } else {
-          receiverToken = '';
           print('No FCM token found for user $userId');
         }
 
+        // إضافة Notification في قاعدة البيانات
         await FirebaseFirestore.instance.collection('notifications').add({
           'receiverId': userId,
           'senderId': petSitterId,
