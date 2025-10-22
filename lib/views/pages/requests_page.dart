@@ -301,7 +301,7 @@ class _RequestsPageState extends State<RequestsPage> {
       final petSitterId = bookingData['petSitterId'];
       final userId = bookingData['userId'];
 
-      // احذف الحجز أولاً
+      // حذف الحجز أولاً
       await FirebaseFirestore.instance
           .collection('Boarding_Service')
           .doc(docId)
@@ -318,14 +318,16 @@ class _RequestsPageState extends State<RequestsPage> {
             .get();
         senderName = sitterDoc.data()?['name'] ?? 'Pet Sitter';
 
-        final userDoc = await FirebaseFirestore.instance
+        final userDocSnap = await FirebaseFirestore.instance
             .collection('users')
             .doc(userId)
             .get();
-        receiverToken = userDoc.data()?['fcmToken'] ?? '';
-
-        // debug prints
-        print('Cancel by sitter: SenderName=$senderName, ReceiverId=$userId, Token=$receiverToken');
+        if (userDocSnap.exists && userDocSnap.data()?['fcmToken'] != null) {
+          receiverToken = userDocSnap.data()!['fcmToken'];
+        } else {
+          receiverToken = '';
+          print('No FCM token found for user $userId');
+        }
 
         await FirebaseFirestore.instance.collection('notifications').add({
           'receiverId': userId,
@@ -346,14 +348,16 @@ class _RequestsPageState extends State<RequestsPage> {
             .get();
         senderName = userDoc.data()?['name'] ?? 'A user';
 
-        final sitterDoc = await FirebaseFirestore.instance
+        final sitterDocSnap = await FirebaseFirestore.instance
             .collection('users')
             .doc(petSitterId)
             .get();
-        receiverToken = sitterDoc.data()?['fcmToken'] ?? '';
-
-        // debug prints
-        print('Cancel by user: SenderName=$senderName, ReceiverId=$petSitterId, Token=$receiverToken');
+        if (sitterDocSnap.exists && sitterDocSnap.data()?['fcmToken'] != null) {
+          receiverToken = sitterDocSnap.data()!['fcmToken'];
+        } else {
+          receiverToken = '';
+          print('No FCM token found for sitter $petSitterId');
+        }
 
         await FirebaseFirestore.instance.collection('notifications').add({
           'receiverId': petSitterId,
