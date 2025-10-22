@@ -384,19 +384,6 @@ class _RequestsPageState extends State<RequestsPage> {
         });
       }
 
-      // إرسال الإشعار الفعلي فقط إذا التوكن موجود
-      if (receiverToken.isNotEmpty) {
-        await sendPushNotification(
-          receiverToken,
-          title: 'Request Cancelled',
-          body: '$senderName has cancelled the request.',
-          bookingId: docId,
-        );
-        print('FCM sent successfully.');
-      } else {
-        print('No FCM token found. Notification not sent.');
-      }
-
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
