@@ -15,6 +15,14 @@ class ChatListPage extends StatefulWidget {
 class _ChatListPageState extends State<ChatListPage> {
   final ChatService _chatService = ChatService();
   final String? _currentUserId = FirebaseAuth.instance.currentUser?.uid;
+  final TextEditingController _searchController = TextEditingController();
+  String _searchQuery = '';
+
+  @override
+  void dispose() {
+    _searchController.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -45,7 +53,6 @@ class _ChatListPageState extends State<ChatListPage> {
               colors: [
                 Color(0xFF64ADEF),
                 Color(0xFFC2EBFF),
-
               ],
               begin: Alignment.topLeft,
               end: Alignment.bottomRight,
@@ -55,128 +62,202 @@ class _ChatListPageState extends State<ChatListPage> {
         elevation: 0,
         iconTheme: const IconThemeData(color: Colors.white),
       ),
-      body: StreamBuilder<List<ChatRoom>>(
-        stream: _chatService.getUserChatRooms(_currentUserId!),
-        builder: (context, snapshot) {
-          if (snapshot.connectionState == ConnectionState.waiting) {
-            return const Center(
-              child: CircularProgressIndicator(
-                color: Color(0xFF429FF2),
-              ),
-            );
-          }
-
-          if (snapshot.hasError) {
-            return Center(
-              child: Column(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  Icon(
-                    Icons.error_outline,
-                    size: 64,
-                    color: Colors.red[400],
-                  ),
-                  const SizedBox(height: 16),
-                  Text(
-                    'Error loading chats',
-                    style: TextStyle(
-                      fontSize: 16,
-                      color: Colors.grey[600],
-                    ),
-                  ),
+      body: Column(
+        children: [
+          // Search Bar
+          Container(
+            padding: const EdgeInsets.all(16),
+            decoration: BoxDecoration(
+              gradient: const LinearGradient(
+                colors: [
+                  Color(0xFF64ADEF),
+                  Color(0xFFC2EBFF),
                 ],
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
               ),
-            );
-          }
-
-          if (!snapshot.hasData || snapshot.data!.isEmpty) {
-            return Center(
-              child: Column(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  Icon(
-                    Icons.chat_bubble_outline,
-                    size: 80,
-                    color: Colors.grey[400],
-                  ),
-                  const SizedBox(height: 16),
-                  Text(
-                    'No messages yet',
-                    style: TextStyle(
-                      fontSize: 20,
-                      fontWeight: FontWeight.w600,
-                      color: Colors.grey[700],
-                    ),
-                  ),
-                  const SizedBox(height: 8),
-                  Text(
-                    'Start a conversation with a pet sitter!',
-                    style: TextStyle(
-                      fontSize: 14,
-                      color: Colors.grey[500],
-                    ),
-                  ),
-                ],
+              boxShadow: [
+                BoxShadow(
+                  color: Colors.grey.withOpacity(0.1),
+                  blurRadius: 5,
+                  offset: const Offset(0, 2),
+                ),
+              ],
+            ),
+            child: Container(
+              decoration: BoxDecoration(
+                color: Colors.white,
+                borderRadius: BorderRadius.circular(25),
               ),
-            );
-          }
-
-          List<ChatRoom> chatRooms = snapshot.data!;
-
-          return ListView.builder(
-            padding: const EdgeInsets.symmetric(vertical: 8),
-            itemCount: chatRooms.length,
-            itemBuilder: (context, index) {
-              ChatRoom chatRoom = chatRooms[index];
-              String otherUserId = chatRoom.participants.firstWhere(
-                    (id) => id != _currentUserId,
-              );
-
-              return FutureBuilder<DocumentSnapshot>(
-                future: FirebaseFirestore.instance
-                    .collection('users')
-                    .doc(otherUserId)
-                    .get(),
-                builder: (context, userSnapshot) {
-                  if (!userSnapshot.hasData) {
-                    return const SizedBox.shrink();
-                  }
-
-                  Map<String, dynamic>? userData =
-                  userSnapshot.data?.data() as Map<String, dynamic>?;
-
-                  if (userData == null) {
-                    return const SizedBox.shrink();
-                  }
-
-                  String otherUserName = userData['name'] ?? 'Unknown User';
-                  // In the FutureBuilder for user data, replace the otherUserImage line with:
-                  String otherUserImage = userData['imageUrl'] ??
-                      userData['profile_photo'] ??
-                      userData['profileImage'] ??
-                      userData['image_url'] ??
-                      userData['photoURL'] ?? '';
-
-
-
-                  int unreadCount = chatRoom.unreadCount[_currentUserId] ?? 0;
-                  bool isLastMessageFromMe =
-                      chatRoom.lastSenderId == _currentUserId;
-
-                  return _buildChatListItem(
-                    context: context,
-                    chatRoom: chatRoom,
-                    otherUserId: otherUserId,
-                    otherUserName: otherUserName,
-                    otherUserImage: otherUserImage,
-                    unreadCount: unreadCount,
-                    isLastMessageFromMe: isLastMessageFromMe,
-                  );
+              child: TextField(
+                controller: _searchController,
+                decoration: InputDecoration(
+                  hintText: 'Search conversations...',
+                  hintStyle: TextStyle(color: Colors.grey[400]),
+                  prefixIcon: const Icon(
+                    Icons.search,
+                    color: Color(0xFF0C1B4D),
+                  ),
+                  suffixIcon: _searchQuery.isNotEmpty
+                      ? IconButton(
+                    icon: const Icon(
+                      Icons.clear,
+                      color: Color(0xFF0C1B4D),
+                    ),
+                    onPressed: () {
+                      setState(() {
+                        _searchController.clear();
+                        _searchQuery = '';
+                      });
+                    },
+                  )
+                      : null,
+                  border: InputBorder.none,
+                  contentPadding: const EdgeInsets.symmetric(
+                    horizontal: 20,
+                    vertical: 15,
+                  ),
+                ),
+                onChanged: (value) {
+                  setState(() {
+                    _searchQuery = value.toLowerCase().trim();
+                  });
                 },
-              );
-            },
-          );
-        },
+              ),
+            ),
+          ),
+
+          // Chat List
+          Expanded(
+            child: StreamBuilder<List<ChatRoom>>(
+              stream: _chatService.getUserChatRooms(_currentUserId!),
+              builder: (context, snapshot) {
+                if (snapshot.connectionState == ConnectionState.waiting) {
+                  return const Center(
+                    child: CircularProgressIndicator(
+                      color: Color(0xFF429FF2),
+                    ),
+                  );
+                }
+
+                if (snapshot.hasError) {
+                  return Center(
+                    child: Column(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        Icon(
+                          Icons.error_outline,
+                          size: 64,
+                          color: Colors.red[400],
+                        ),
+                        const SizedBox(height: 16),
+                        Text(
+                          'Error loading chats',
+                          style: TextStyle(
+                            fontSize: 16,
+                            color: Colors.grey[600],
+                          ),
+                        ),
+                      ],
+                    ),
+                  );
+                }
+
+                if (!snapshot.hasData || snapshot.data!.isEmpty) {
+                  return Center(
+                    child: Column(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        Icon(
+                          Icons.chat_bubble_outline,
+                          size: 80,
+                          color: Colors.grey[400],
+                        ),
+                        const SizedBox(height: 16),
+                        Text(
+                          'No messages yet',
+                          style: TextStyle(
+                            fontSize: 20,
+                            fontWeight: FontWeight.w600,
+                            color: Colors.grey[700],
+                          ),
+                        ),
+                        const SizedBox(height: 8),
+                        Text(
+                          'Start a conversation with a pet sitter!',
+                          style: TextStyle(
+                            fontSize: 14,
+                            color: Colors.grey[500],
+                          ),
+                        ),
+                      ],
+                    ),
+                  );
+                }
+
+                List<ChatRoom> chatRooms = snapshot.data!;
+
+                return ListView.builder(
+                  padding: const EdgeInsets.symmetric(vertical: 8),
+                  itemCount: chatRooms.length,
+                  itemBuilder: (context, index) {
+                    ChatRoom chatRoom = chatRooms[index];
+                    String otherUserId = chatRoom.participants.firstWhere(
+                          (id) => id != _currentUserId,
+                    );
+
+                    return FutureBuilder<DocumentSnapshot>(
+                      future: FirebaseFirestore.instance
+                          .collection('users')
+                          .doc(otherUserId)
+                          .get(),
+                      builder: (context, userSnapshot) {
+                        if (!userSnapshot.hasData) {
+                          return const SizedBox.shrink();
+                        }
+
+                        Map<String, dynamic>? userData =
+                        userSnapshot.data?.data() as Map<String, dynamic>?;
+
+                        if (userData == null) {
+                          return const SizedBox.shrink();
+                        }
+
+                        String otherUserName = userData['name'] ?? 'Unknown User';
+                        String otherUserImage = userData['imageUrl'] ??
+                            userData['profile_photo'] ??
+                            userData['profileImage'] ??
+                            userData['image_url'] ??
+                            userData['photoURL'] ??
+                            '';
+
+                        // Filter based on search query
+                        if (_searchQuery.isNotEmpty &&
+                            !otherUserName.toLowerCase().contains(_searchQuery)) {
+                          return const SizedBox.shrink();
+                        }
+
+                        int unreadCount = chatRoom.unreadCount[_currentUserId] ?? 0;
+                        bool isLastMessageFromMe =
+                            chatRoom.lastSenderId == _currentUserId;
+
+                        return _buildChatListItem(
+                          context: context,
+                          chatRoom: chatRoom,
+                          otherUserId: otherUserId,
+                          otherUserName: otherUserName,
+                          otherUserImage: otherUserImage,
+                          unreadCount: unreadCount,
+                          isLastMessageFromMe: isLastMessageFromMe,
+                        );
+                      },
+                    );
+                  },
+                );
+              },
+            ),
+          ),
+        ],
       ),
     );
   }
@@ -303,7 +384,8 @@ class _ChatListPageState extends State<ChatListPage> {
                   style: TextStyle(
                     fontSize: 14,
                     color: unreadCount > 0 ? Colors.black87 : Colors.grey[600],
-                    fontWeight: unreadCount > 0 ? FontWeight.w500 : FontWeight.normal,
+                    fontWeight:
+                    unreadCount > 0 ? FontWeight.w500 : FontWeight.normal,
                   ),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
@@ -323,7 +405,8 @@ class _ChatListPageState extends State<ChatListPage> {
                 color: unreadCount > 0
                     ? const Color(0xFF429FF2)
                     : Colors.grey[500],
-                fontWeight: unreadCount > 0 ? FontWeight.w600 : FontWeight.normal,
+                fontWeight:
+                unreadCount > 0 ? FontWeight.w600 : FontWeight.normal,
               ),
             ),
             if (unreadCount > 0) ...[

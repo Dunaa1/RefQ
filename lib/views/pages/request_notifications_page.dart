@@ -2,7 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:intl/intl.dart';
 import 'package:firebase_auth/firebase_auth.dart';
-import 'package:refq_app/data/notifications_helper.dart'; // نفس ملف الإشعارات اللي تستخدمينه
+import 'package:refq_app/data/notifications_helper.dart';
+import 'chat_page.dart'; // Import your ChatPage
 
 class RequestNotificationsPage extends StatefulWidget {
   const RequestNotificationsPage({super.key});
@@ -150,6 +151,23 @@ class _RequestsPageState extends State<RequestNotificationsPage> {
     }
   }
 
+  Future<void> _openChat(String otherUserId, String otherUserName, String otherUserImage) async {
+    final currentUserId = FirebaseAuth.instance.currentUser?.uid;
+    if (currentUserId == null) return;
+
+    Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (context) => ChatPage(
+          currentUserId: currentUserId,
+          otherUserId: otherUserId,
+          otherUserName: otherUserName,
+          otherUserImage: otherUserImage,
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     if (isLoading) {
@@ -255,8 +273,11 @@ class _RequestsPageState extends State<RequestNotificationsPage> {
       future: FirebaseFirestore.instance.collection('users').doc(requesterId).get(),
       builder: (context, snapshot) {
         String requesterName = 'Unknown User';
+        String requesterImage = '';
         if (snapshot.hasData && snapshot.data!.exists) {
-          requesterName = snapshot.data!['name'] ?? 'Unknown User';
+          final userData = snapshot.data!.data() as Map<String, dynamic>?;
+          requesterName = userData?['name'] ?? 'Unknown User';
+          requesterImage = userData?['profileImageUrl'] ?? '';
         }
 
         return Card(
@@ -278,17 +299,29 @@ class _RequestsPageState extends State<RequestNotificationsPage> {
                 ),
                 const SizedBox(height: 10),
 
-                // ✅ السطر الجديد لإظهار اسم الشخص مع أيقونة
+                // ✅ السطر الجديد لإظهار اسم الشخص مع أيقونة الرسائل
                 Row(
                   children: [
                     const Icon(Icons.person, color: Color(0xFF0C1B4D), size: 24),
                     const SizedBox(width: 6),
-                    Text(
-                      requesterName,
-                      style: const TextStyle(
-                        fontSize: 14,
-                        color: Color(0xFF0C1B4D),
+                    Expanded(
+                      child: Text(
+                        requesterName,
+                        style: const TextStyle(
+                          fontSize: 14,
+                          color: Color(0xFF0C1B4D),
+                        ),
                       ),
+                    ),
+                    // Chat Icon Button
+                    IconButton(
+                      icon: const Icon(
+                        Icons.chat_bubble_outline,
+                        color: Color(0xFF0C1B4D),
+                        size: 22,
+                      ),
+                      onPressed: () => _openChat(requesterId, requesterName, requesterImage),
+                      tooltip: 'Chat with requester',
                     ),
                   ],
                 ),
@@ -371,7 +404,6 @@ class _RequestsPageState extends State<RequestNotificationsPage> {
   Widget _buildAdoptionCard(DocumentSnapshot doc) {
     final data = doc.data() as Map<String, dynamic>;
     final petName = data['petName'] ?? 'Unknown Pet';
-
     final requesterId = data['requesterId'];
     final createdAt =
         (data['createdAt'] as Timestamp?)?.toDate() ?? DateTime.now();
@@ -380,8 +412,11 @@ class _RequestsPageState extends State<RequestNotificationsPage> {
       future: FirebaseFirestore.instance.collection('users').doc(requesterId).get(),
       builder: (context, snapshot) {
         String requesterName = 'Unknown User';
+        String requesterImage = '';
         if (snapshot.hasData && snapshot.data!.exists) {
-          requesterName = snapshot.data!['name'] ?? 'Unknown User';
+          final userData = snapshot.data!.data() as Map<String, dynamic>?;
+          requesterName = userData?['name'] ?? 'Unknown User';
+          requesterImage = userData?['profileImageUrl'] ?? '';
         }
 
         return Card(
@@ -407,8 +442,20 @@ class _RequestsPageState extends State<RequestNotificationsPage> {
                   children: [
                     const Icon(Icons.person, color: Color(0xFF0C1B4D)),
                     const SizedBox(width: 6),
-                    Text("$requesterName",
-                        style: const TextStyle(color: Color(0xFF0C1B4D))),
+                    Expanded(
+                      child: Text(requesterName,
+                          style: const TextStyle(color: Color(0xFF0C1B4D))),
+                    ),
+                    // Chat Icon Button
+                    IconButton(
+                      icon: const Icon(
+                        Icons.chat_bubble_outline,
+                        color: Color(0xFF0C1B4D),
+                        size: 22,
+                      ),
+                      onPressed: () => _openChat(requesterId, requesterName, requesterImage),
+                      tooltip: 'Chat with requester',
+                    ),
                   ],
                 ),
                 const SizedBox(height: 6),
