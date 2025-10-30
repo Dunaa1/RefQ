@@ -9,9 +9,15 @@ const kLightBlue = Color(0xFFC2EBFF);
 const kBlue = Color(0xFF64ADEF);
 const kNavy = Color(0xFF0C1B4D);
 
-class PetDetailsPage extends StatelessWidget {
+class PetDetailsPage extends StatefulWidget {
   final Pet pet;
   const PetDetailsPage({super.key, required this.pet});
+
+  @override
+  State<PetDetailsPage> createState() => _PetDetailsPageState();
+}
+
+class _PetDetailsPageState extends State<PetDetailsPage> {
 
   Future<void> _adoptPet(BuildContext context) async {
     final currentUser = FirebaseAuth.instance.currentUser;
@@ -23,8 +29,7 @@ class PetDetailsPage extends StatelessWidget {
       return;
     }
 
-    // Check if user is trying to adopt their own pet
-    if (currentUser.uid == pet.ownerId) {
+    if (currentUser.uid == widget.pet.ownerId) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
           content: Text('You cannot adopt your own pet'),
@@ -35,42 +40,36 @@ class PetDetailsPage extends StatelessWidget {
     }
 
     try {
-      // 1️⃣ إنشاء طلب تبنّي في Firestore
       final adoptionRef = await FirebaseFirestore.instance
           .collection('Adoption_Service')
           .add({
-        'petId': pet.id,
-        'petName': pet.name,
-        'ownerId': pet.ownerId,
+        'petId': widget.pet.id,
+        'petName': widget.pet.name,
+        'ownerId': widget.pet.ownerId,
         'requesterId': currentUser.uid,
         'request_status': 'pending',
         'requestedAt': FieldValue.serverTimestamp(),
       });
 
-      // 2️⃣ إنشاء إشعار داخل مجموعة notifications
       await FirebaseFirestore.instance.collection('notifications').add({
-        'receiverId': pet.ownerId,
-
+        'receiverId': widget.pet.ownerId,
         'title': 'New Adoption Request',
-        'body': 'Someone wants to adopt ${pet.name}!',
+        'body': 'Someone wants to adopt ${widget.pet.name}!',
         'relatedAdoptionId': adoptionRef.id,
-
         'timestamp': FieldValue.serverTimestamp(),
       });
 
-      // 3️⃣ إرسال إشعار Push بنفس أسلوبك الحالي
       final ownerDoc = await FirebaseFirestore.instance
           .collection('users')
-          .doc(pet.ownerId)
+          .doc(widget.pet.ownerId)
           .get();
 
       if (ownerDoc.exists && ownerDoc.data()?['fcmToken'] != null) {
         final ownerToken = ownerDoc['fcmToken'];
-
         await sendPushNotification(
           ownerToken,
           title: 'New Adoption Request',
-          body: 'Someone wants to adopt ${pet.name}!',
+          body: 'Someone wants to adopt ${widget.pet.name}!',
           bookingId: adoptionRef.id,
         );
       }
@@ -81,6 +80,7 @@ class PetDetailsPage extends StatelessWidget {
           backgroundColor: Colors.green,
         ),
       );
+
     } catch (e) {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text('Error sending adoption request: $e')),
@@ -90,16 +90,13 @@ class PetDetailsPage extends StatelessWidget {
 
   Future<void> _openChatWithOwner(BuildContext context) async {
     final currentUser = FirebaseAuth.instance.currentUser;
-
     if (currentUser == null) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('Please log in first')),
       );
       return;
     }
-
-    // Check if user is trying to chat with themselves
-    if (currentUser.uid == pet.ownerId) {
+    if (currentUser.uid == widget.pet.ownerId) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('You cannot chat with yourself')),
       );
@@ -107,10 +104,9 @@ class PetDetailsPage extends StatelessWidget {
     }
 
     try {
-      // Fetch owner's information
       final ownerDoc = await FirebaseFirestore.instance
           .collection('users')
-          .doc(pet.ownerId)
+          .doc(widget.pet.ownerId)
           .get();
 
       if (!ownerDoc.exists) {
@@ -124,13 +120,12 @@ class PetDetailsPage extends StatelessWidget {
       final ownerName = ownerData?['name'] ?? 'Pet Owner';
       final ownerImage = ownerData?['profileImageUrl'] ?? '';
 
-      // Navigate to chat page
       Navigator.push(
         context,
         MaterialPageRoute(
           builder: (context) => ChatPage(
             currentUserId: currentUser.uid,
-            otherUserId: pet.ownerId,
+            otherUserId: widget.pet.ownerId,
             otherUserName: ownerName,
             otherUserImage: ownerImage,
           ),
@@ -143,8 +138,20 @@ class PetDetailsPage extends StatelessWidget {
     }
   }
 
+  Stream<QuerySnapshot<Map<String, dynamic>>> _adoptionStream() {
+    final currentUser = FirebaseAuth.instance.currentUser;
+    if (currentUser == null) return const Stream.empty();
+
+    return FirebaseFirestore.instance
+        .collection('Adoption_Service')
+        .where('petId', isEqualTo: widget.pet.id)
+        .where('requesterId', isEqualTo: currentUser.uid)
+        .snapshots();
+  }
+
   @override
   Widget build(BuildContext context) {
+    final pet = widget.pet;
     final ageLabel = _formatAgePretty(pet.age);
     final gender = _orDash(pet.gender);
     final species = _orDash(pet.species);
@@ -161,7 +168,6 @@ class PetDetailsPage extends StatelessWidget {
 
             return Stack(
               children: [
-                // زر الرجوع
                 Positioned(
                   top: 12,
                   left: 4,
@@ -170,8 +176,6 @@ class PetDetailsPage extends StatelessWidget {
                     onPressed: () => Navigator.pop(context),
                   ),
                 ),
-
-                // صورة الحيوان
                 Align(
                   alignment: const Alignment(0, -0.62),
                   child: _PetPhotoBox(
@@ -182,8 +186,6 @@ class PetDetailsPage extends StatelessWidget {
                     alignment: Alignment.topCenter,
                   ),
                 ),
-
-                // الشيت قابل للسحب والتمرير
                 DraggableScrollableSheet(
                   initialChildSize: 0.46,
                   minChildSize: 0.42,
@@ -264,8 +266,6 @@ class PetDetailsPage extends StatelessWidget {
                     );
                   },
                 ),
-
-                // Adopt button and Chat button at the bottom (only if not owner)
                 if (FirebaseAuth.instance.currentUser?.uid != pet.ownerId)
                   Positioned(
                     left: 20,
@@ -273,7 +273,6 @@ class PetDetailsPage extends StatelessWidget {
                     bottom: 12 + MediaQuery.of(context).padding.bottom,
                     child: Row(
                       children: [
-                        // Chat Icon Button
                         Container(
                           decoration: BoxDecoration(
                             color: Colors.white,
@@ -299,24 +298,49 @@ class PetDetailsPage extends StatelessWidget {
                           ),
                         ),
                         const SizedBox(width: 12),
-                        // Adopt Button
                         Expanded(
-                          child: ElevatedButton(
-                            onPressed: () => _adoptPet(context),
-                            style: ElevatedButton.styleFrom(
-                              backgroundColor: kBlue,
-                              foregroundColor: Colors.white,
-                              padding: const EdgeInsets.symmetric(vertical: 16),
-                              shape: RoundedRectangleBorder(
-                                borderRadius: BorderRadius.circular(18),
-                              ),
-                              textStyle: const TextStyle(
-                                fontSize: 16,
-                                fontWeight: FontWeight.w700,
-                              ),
-                              elevation: 2,
-                            ),
-                            child: const Text('Adopt Me'),
+                          child: StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
+                            stream: _adoptionStream(),
+                            builder: (context, snapshot) {
+                              String buttonText = 'Adopt Me';
+                              bool buttonEnabled = true;
+                              Color buttonColor = kBlue;
+
+                              if (snapshot.hasData && snapshot.data!.docs.isNotEmpty) {
+                                final request = snapshot.data!.docs.first.data();
+                                final status = request['request_status'];
+                                if (status == 'pending') {
+                                  buttonText = 'Request Sent';
+                                  buttonEnabled = false;
+                                  buttonColor = Colors.orange;
+                                } else if (status == 'accepted') {
+                                  buttonText = 'Request Accepted';
+                                  buttonEnabled = false;
+                                  buttonColor = Color(0xFF00C853);                                 } else if (status == 'rejected') {
+                                  buttonText = 'Adopt Me';
+                                  buttonEnabled = true;
+                                  buttonColor = kBlue;
+                                }
+                              }
+
+                              return ElevatedButton(
+                                onPressed: buttonEnabled ? () => _adoptPet(context) : null,
+                                style: ElevatedButton.styleFrom(
+                                  backgroundColor: buttonColor,
+                                  foregroundColor: Colors.white,
+                                  padding: const EdgeInsets.symmetric(vertical: 16),
+                                  shape: RoundedRectangleBorder(
+                                    borderRadius: BorderRadius.circular(18),
+                                  ),
+                                  textStyle: const TextStyle(
+                                    fontSize: 16,
+                                    fontWeight: FontWeight.w700,
+                                  ),
+                                  elevation: 2,
+                                ),
+                                child: Text(buttonText),
+                              );
+                            },
                           ),
                         ),
                       ],
@@ -330,7 +354,6 @@ class PetDetailsPage extends StatelessWidget {
     );
   }
 
-  // ---------- Helpers ----------
   static String _formatAgePretty(num monthsRaw) {
     if (monthsRaw.isNaN || monthsRaw.isInfinite) return '-';
     if (monthsRaw > 0 && monthsRaw < 1) {
