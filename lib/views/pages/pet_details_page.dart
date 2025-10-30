@@ -50,11 +50,17 @@ class _PetDetailsPageState extends State<PetDetailsPage> {
         'request_status': 'pending',
         'requestedAt': FieldValue.serverTimestamp(),
       });
+      final currentUserDoc = await FirebaseFirestore.instance
+          .collection('users')
+          .doc(currentUser.uid)
+          .get();
+      final currentUserName = currentUserDoc.data()?['name'] ?? 'Someone';
+
 
       await FirebaseFirestore.instance.collection('notifications').add({
         'receiverId': widget.pet.ownerId,
         'title': 'New Adoption Request',
-        'body': 'Someone wants to adopt ${widget.pet.name}!',
+        'body': '$currentUserName wants to adopt ${widget.pet.name}!',
         'relatedAdoptionId': adoptionRef.id,
         'timestamp': FieldValue.serverTimestamp(),
       });
@@ -69,7 +75,7 @@ class _PetDetailsPageState extends State<PetDetailsPage> {
         await sendPushNotification(
           ownerToken,
           title: 'New Adoption Request',
-          body: 'Someone wants to adopt ${widget.pet.name}!',
+          body: '$currentUserName wants to adopt ${widget.pet.name}!',
           bookingId: adoptionRef.id,
         );
       }
