@@ -3,6 +3,8 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_storage/firebase_storage.dart';
 import 'package:image_picker/image_picker.dart';
 import 'dart:io';
+import 'package:refq_app/data/notifications_helper.dart';
+
 
 import 'chat_models.dart';
 import 'chat_service.dart';
@@ -75,6 +77,22 @@ class _ChatPageState extends State<ChatPage> {
         receiverId: widget.otherUserId,
         message: text,
       );
+      // 🔔 Send push notification to the receiver
+      final receiverDoc = await FirebaseFirestore.instance
+          .collection('users')
+          .doc(widget.otherUserId)
+          .get();
+
+      if (receiverDoc.exists && receiverDoc.data()?['fcmToken'] != null) {
+        final receiverToken = receiverDoc['fcmToken'];
+        await sendChatNotification(
+          receiverToken,
+          title: 'New Message',
+          body: text,
+        );
+
+      }
+
 
       // Scroll to most recent
       if (_scrollController.hasClients) {
@@ -163,6 +181,21 @@ class _ChatPageState extends State<ChatPage> {
         message: imageUrl,
         isImage: true,
       );
+      // 🔔 Send push notification for image
+      final receiverDoc = await FirebaseFirestore.instance
+          .collection('users')
+          .doc(widget.otherUserId)
+          .get();
+
+      if (receiverDoc.exists && receiverDoc.data()?['fcmToken'] != null) {
+        final receiverToken = receiverDoc['fcmToken'];
+        await sendChatNotification(
+          receiverToken,
+          title: 'New Photo',
+          body: '${widget.otherUserName} sent you a photo 📸',
+        );
+      }
+
 
       // Scroll to bottom
       if (_scrollController.hasClients) {
