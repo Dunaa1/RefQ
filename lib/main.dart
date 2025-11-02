@@ -106,7 +106,7 @@ class _MyAppState extends State<MyApp> {
                 '/location': (context) {
                   final uid =
                   ModalRoute.of(context)!.settings.arguments as String;
-                  return LocationPage(userId: uid);
+                  return MapPage(userId: uid);
                 },
                 '/wallet': (context) {
                   final uid =

@@ -130,7 +130,7 @@ class CustomBottomNavBar extends StatelessWidget {
                     context,
                     PageRouteBuilder(
                       pageBuilder: (context, animation, secondaryAnimation) =>
-                          LocationPage(userId: currentUserId!),
+                          MapPage(userId: currentUserId!),
                       transitionsBuilder:
                           (context, animation, secondaryAnimation, child) {
                         return FadeTransition(
