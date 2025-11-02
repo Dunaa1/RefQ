@@ -65,12 +65,13 @@ class _RequestsPageState extends State<RequestNotificationsPage> {
       await FirebaseFirestore.instance.collection('notifications').add({
         'receiverId': userId,
         'senderId': FirebaseAuth.instance.currentUser?.uid,
-        'title': status == 'accepted'
-            ? 'Request Accepted'
-            : 'Request Rejected',
+        'title': status == 'accepted' ? 'Request Accepted' : 'Request Rejected',
         'body': status == 'accepted'
-            ? '$senderName has accepted your $type request.'
+            ? (type == 'boarding'
+            ? '$senderName has accepted your $type request. You have 24 hours to pay.'
+            : '$senderName has accepted your $type request.')
             : '$senderName has rejected your $type request.',
+
         'relatedRequestId': requestId,
         'type': '${type}_status_update',
         'isRead': false,
@@ -86,9 +87,12 @@ class _RequestsPageState extends State<RequestNotificationsPage> {
           userToken,
           title: status == 'accepted' ? 'Request Accepted' : 'Request Rejected',
           body: status == 'accepted'
+              ? (type == 'boarding'
               ? '$senderName has accepted your $type request. You have 24 hours to pay.'
+              : '$senderName has accepted your $type request.')
               : '$senderName has rejected your $type request.',
           bookingId: requestId,
+
         );
       }
     } catch (e) {
@@ -104,6 +108,17 @@ class _RequestsPageState extends State<RequestNotificationsPage> {
           : FirebaseFirestore.instance.collection('Adoption_Service').doc(doc.id);
 
       await ref.update({'request_status': status});
+      // إذا كان طلب اعتماد وتمت الموافقة، حدث isForAdoption في pets
+      if (!isBoarding && status == 'accepted') {
+        final data = doc.data() as Map<String, dynamic>;
+        final petId = data['petId'];
+        if (petId != null) {
+          await FirebaseFirestore.instance
+              .collection('pets')
+              .doc(petId)
+              .update({'isForAdoption': false});
+        }
+      }
 
       // Remove from list
       setState(() {
