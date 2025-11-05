@@ -71,7 +71,6 @@ class _RequestsPageState extends State<RequestNotificationsPage> {
             ? '$senderName has accepted your $type request. You have 24 hours to pay.'
             : '$senderName has accepted your $type request.')
             : '$senderName has rejected your $type request.',
-
         'relatedRequestId': requestId,
         'type': '${type}_status_update',
         'isRead': false,
@@ -92,7 +91,6 @@ class _RequestsPageState extends State<RequestNotificationsPage> {
               : '$senderName has accepted your $type request.')
               : '$senderName has rejected your $type request.',
           bookingId: requestId,
-
         );
       }
     } catch (e) {
@@ -100,25 +98,68 @@ class _RequestsPageState extends State<RequestNotificationsPage> {
     }
   }
 
-  void _updateStatus(
-      DocumentSnapshot doc, String status, bool isBoarding) async {
+  void _updateStatus(DocumentSnapshot doc, String status, bool isBoarding) async {
     try {
       final ref = isBoarding
           ? FirebaseFirestore.instance.collection('Boarding_Service').doc(doc.id)
           : FirebaseFirestore.instance.collection('Adoption_Service').doc(doc.id);
 
       await ref.update({'request_status': status});
-      // إذا كان طلب اعتماد وتمت الموافقة، حدث isForAdoption في pets
       if (!isBoarding && status == 'accepted') {
         final data = doc.data() as Map<String, dynamic>;
         final petId = data['petId'];
+
         if (petId != null) {
+          // ❌ أولاً: رفض كل الطلبات الثانية على نفس الحيوان
+          final otherRequests = await FirebaseFirestore.instance
+              .collection('Adoption_Service')
+              .where('petId', isEqualTo: petId)
+              .where('request_status', isEqualTo: 'pending')
+              .get();
+
+          for (var otherDoc in otherRequests.docs) {
+            if (otherDoc.id != doc.id) {
+              final otherData = otherDoc.data() as Map<String, dynamic>?;
+
+              final otherUserId = otherData?['requesterId'];
+              if (otherUserId == null) continue;
+
+              await otherDoc.reference.update({'request_status': 'rejected'});
+
+              setState(() {
+                adoptionRequests.removeWhere((r) => r.id == otherDoc.id);
+              });
+
+              try {
+                final senderDoc = await FirebaseFirestore.instance
+                    .collection('users')
+                    .doc(FirebaseAuth.instance.currentUser?.uid)
+                    .get();
+                final senderName = senderDoc.data()?['name'] ?? 'Pet Owner';
+
+                await _sendRequestNotification(
+                  userId: otherUserId,
+                  senderName: senderName,
+                  requestId: otherDoc.id,
+                  status: 'rejected',
+                  type: 'adoption',
+                );
+
+                print("✅ Rejection notification sent to $otherUserId");
+              } catch (e) {
+                print('⚠️ Error sending rejection notification to other requester: $e');
+              }
+            }
+          }
+
+          // 🐾 بعدها حذف الحيوان من pets
           await FirebaseFirestore.instance
               .collection('pets')
               .doc(petId)
-              .update({'isForAdoption': false});
+              .delete();
         }
       }
+
 
       // Remove from list
       setState(() {
@@ -138,10 +179,7 @@ class _RequestsPageState extends State<RequestNotificationsPage> {
 
       // Send notification to requester
       final data = doc.data() as Map<String, dynamic>;
-      final userId = isBoarding
-          ? (data['userId'] ?? '')
-          : (data['requesterId'] ??'');
-
+      final userId = isBoarding ? (data['userId'] ?? '') : (data['requesterId'] ?? '');
 
       await _sendRequestNotification(
           userId: userId,
@@ -166,7 +204,8 @@ class _RequestsPageState extends State<RequestNotificationsPage> {
     }
   }
 
-  Future<void> _openChat(String otherUserId, String otherUserName, String otherUserImage) async {
+  Future<void> _openChat(
+      String otherUserId, String otherUserName, String otherUserImage) async {
     final currentUserId = FirebaseAuth.instance.currentUser?.uid;
     if (currentUserId == null) return;
 
@@ -194,7 +233,7 @@ class _RequestsPageState extends State<RequestNotificationsPage> {
     return Scaffold(
       body: Column(
         children: [
-          // الهيدر مثل Notification Center
+          // الهيدر
           Container(
             height: MediaQuery.of(context).padding.top + 80,
             width: double.infinity,
@@ -249,18 +288,11 @@ class _RequestsPageState extends State<RequestNotificationsPage> {
                       ),
                     )
                   else ...[
-                    // Boarding Requests
                     if (boardingRequests.isNotEmpty) ...[
-                      ...boardingRequests
-                          .map((doc) => _buildBoardingCard(doc))
-                          .toList(),
+                      ...boardingRequests.map((doc) => _buildBoardingCard(doc)).toList(),
                     ],
-
-                    // Adoption Requests
                     if (adoptionRequests.isNotEmpty) ...[
-                      ...adoptionRequests
-                          .map((doc) => _buildAdoptionCard(doc))
-                          .toList(),
+                      ...adoptionRequests.map((doc) => _buildAdoptionCard(doc)).toList(),
                     ],
                   ],
                 ],
@@ -281,11 +313,13 @@ class _RequestsPageState extends State<RequestNotificationsPage> {
         : "Dates not available";
     final totalPrice = data['totalPrice'] ?? 'NA';
     final pets = List<Map<String, dynamic>>.from(data['petDetails'] ?? []);
-    final createdAt = (data['createdAt'] as Timestamp?)?.toDate() ?? DateTime.now();
-    final requesterId = data['userId']; // جلب الـ userId
+    final createdAt =
+        (data['createdAt'] as Timestamp?)?.toDate() ?? DateTime.now();
+    final requesterId = data['userId'];
 
     return FutureBuilder<DocumentSnapshot>(
-      future: FirebaseFirestore.instance.collection('users').doc(requesterId).get(),
+      future:
+      FirebaseFirestore.instance.collection('users').doc(requesterId).get(),
       builder: (context, snapshot) {
         String requesterName = 'Unknown User';
         String requesterImage = '';
@@ -313,8 +347,6 @@ class _RequestsPageState extends State<RequestNotificationsPage> {
                   ),
                 ),
                 const SizedBox(height: 10),
-
-                // ✅ السطر الجديد لإظهار اسم الشخص مع أيقونة الرسائل
                 Row(
                   children: [
                     const Icon(Icons.person, color: Color(0xFF0C1B4D), size: 24),
@@ -328,20 +360,19 @@ class _RequestsPageState extends State<RequestNotificationsPage> {
                         ),
                       ),
                     ),
-                    // Chat Icon Button
                     IconButton(
                       icon: const Icon(
                         Icons.chat_bubble_outline,
                         color: Color(0xFF0C1B4D),
                         size: 22,
                       ),
-                      onPressed: () => _openChat(requesterId, requesterName, requesterImage),
+                      onPressed: () =>
+                          _openChat(requesterId, requesterName, requesterImage),
                       tooltip: 'Chat with requester',
                     ),
                   ],
                 ),
                 const SizedBox(height: 6),
-
                 Row(
                   children: [
                     const Icon(Icons.calendar_today, color: Color(0xFF0C1B4D)),
@@ -367,14 +398,16 @@ class _RequestsPageState extends State<RequestNotificationsPage> {
                     Text(
                       "Pet",
                       style: TextStyle(
-                          fontWeight: FontWeight.bold, color: Color(0xFF0C1B4D)),
+                          fontWeight: FontWeight.bold,
+                          color: Color(0xFF0C1B4D)),
                     ),
                   ],
                 ),
                 ...pets.map((p) => Padding(
                   padding: const EdgeInsets.only(left: 28, top: 2),
                   child: Text("- ${p['petName']} (${p['petType']})",
-                      style: const TextStyle(color: Color(0xFF0C1B4D))),
+                      style:
+                      const TextStyle(color: Color(0xFF0C1B4D))),
                 )),
                 const SizedBox(height: 8),
                 Row(
@@ -385,7 +418,8 @@ class _RequestsPageState extends State<RequestNotificationsPage> {
                       child: CircleAvatar(
                         radius: 20,
                         backgroundColor: Colors.red.shade400,
-                        child: const Icon(Icons.close, color: Colors.white),
+                        child:
+                        const Icon(Icons.close, color: Colors.white),
                       ),
                     ),
                     const SizedBox(width: 12),
@@ -394,7 +428,8 @@ class _RequestsPageState extends State<RequestNotificationsPage> {
                       child: CircleAvatar(
                         radius: 20,
                         backgroundColor: Colors.green.shade600,
-                        child: const Icon(Icons.check, color: Colors.white),
+                        child:
+                        const Icon(Icons.check, color: Colors.white),
                       ),
                     ),
                   ],
@@ -404,8 +439,8 @@ class _RequestsPageState extends State<RequestNotificationsPage> {
                   alignment: Alignment.bottomRight,
                   child: Text(
                     DateFormat('MMM dd, yyyy – hh:mm a').format(createdAt),
-                    style:
-                    const TextStyle(color: Color(0xFF8E8E93), fontSize: 13),
+                    style: const TextStyle(
+                        color: Color(0xFF8E8E93), fontSize: 13),
                   ),
                 ),
               ],
@@ -424,7 +459,8 @@ class _RequestsPageState extends State<RequestNotificationsPage> {
         (data['createdAt'] as Timestamp?)?.toDate() ?? DateTime.now();
 
     return FutureBuilder<DocumentSnapshot>(
-      future: FirebaseFirestore.instance.collection('users').doc(requesterId).get(),
+      future:
+      FirebaseFirestore.instance.collection('users').doc(requesterId).get(),
       builder: (context, snapshot) {
         String requesterName = 'Unknown User';
         String requesterImage = '';
@@ -443,7 +479,6 @@ class _RequestsPageState extends State<RequestNotificationsPage> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                // عنوان بدون أيقونة
                 const Text(
                   "Adoption Request",
                   style: TextStyle(
@@ -459,16 +494,17 @@ class _RequestsPageState extends State<RequestNotificationsPage> {
                     const SizedBox(width: 6),
                     Expanded(
                       child: Text(requesterName,
-                          style: const TextStyle(color: Color(0xFF0C1B4D))),
+                          style:
+                          const TextStyle(color: Color(0xFF0C1B4D))),
                     ),
-                    // Chat Icon Button
                     IconButton(
                       icon: const Icon(
                         Icons.chat_bubble_outline,
                         color: Color(0xFF0C1B4D),
                         size: 22,
                       ),
-                      onPressed: () => _openChat(requesterId, requesterName, requesterImage),
+                      onPressed: () => _openChat(
+                          requesterId, requesterName, requesterImage),
                       tooltip: 'Chat with requester',
                     ),
                   ],
@@ -479,7 +515,8 @@ class _RequestsPageState extends State<RequestNotificationsPage> {
                     const Icon(Icons.pets, color: Color(0xFF0C1B4D)),
                     const SizedBox(width: 6),
                     Text("$petName",
-                        style: const TextStyle(color: Color(0xFF0C1B4D))),
+                        style:
+                        const TextStyle(color: Color(0xFF0C1B4D))),
                   ],
                 ),
                 const SizedBox(height: 8),
@@ -491,16 +528,70 @@ class _RequestsPageState extends State<RequestNotificationsPage> {
                       child: CircleAvatar(
                         radius: 20,
                         backgroundColor: Colors.red.shade400,
-                        child: const Icon(Icons.close, color: Colors.white),
+                        child:
+                        const Icon(Icons.close, color: Colors.white),
                       ),
                     ),
                     const SizedBox(width: 12),
                     GestureDetector(
-                      onTap: () => _updateStatus(doc, 'accepted', false),
+                      onTap: () async {
+                        final confirm = await showDialog<bool>(
+                          context: context,
+                          builder: (context) => AlertDialog(
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(16),
+                            ),
+                            title: const Text(
+                              "Confirm Adoption",
+                              style: TextStyle(
+                                fontWeight: FontWeight.bold,
+                                color: Color(0xFF0C1B4D), // كحلي
+                              ),
+                            ),
+                            content: const Text(
+                              "Once you complete this action, the pet will be removed from your profile and all other adoption requests for this pet will be automatically rejected.",
+                              style: TextStyle(color: Color(0xFF0C1B4D)), // نص كحلي ناعم
+                            ),
+                            actionsAlignment: MainAxisAlignment.spaceBetween,
+                            actions: [
+                              TextButton(
+                                style: TextButton.styleFrom(
+                                  foregroundColor: Colors.white,
+                                  backgroundColor: const Color(0xFF0C1B4D), // كحلي
+                                  padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 10),
+                                  shape: RoundedRectangleBorder(
+                                    borderRadius: BorderRadius.circular(8),
+                                  ),
+                                ),
+                                onPressed: () => Navigator.pop(context, false),
+                                child: const Text("Cancel"),
+                              ),
+                              TextButton(
+                                style: TextButton.styleFrom(
+                                  foregroundColor: Colors.white,
+                                  backgroundColor: const Color(0xFF0C1B4D), // كحلي
+                                  padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 10),
+                                  shape: RoundedRectangleBorder(
+                                    borderRadius: BorderRadius.circular(8),
+                                  ),
+                                ),
+                                onPressed: () => Navigator.pop(context, true),
+                                child: const Text("Continue"),
+                              ),
+                            ],
+                          ),
+                        );
+
+                        if (confirm == true) {
+                          _updateStatus(doc, 'accepted', false);
+                        }
+                      },
+
                       child: CircleAvatar(
                         radius: 20,
                         backgroundColor: Colors.green.shade600,
-                        child: const Icon(Icons.check, color: Colors.white),
+                        child:
+                        const Icon(Icons.check, color: Colors.white),
                       ),
                     ),
                   ],
@@ -510,7 +601,8 @@ class _RequestsPageState extends State<RequestNotificationsPage> {
                   alignment: Alignment.bottomRight,
                   child: Text(
                     DateFormat('MMM dd, yyyy – hh:mm a').format(createdAt),
-                    style: const TextStyle(color: Colors.grey, fontSize: 13),
+                    style: const TextStyle(
+                        color: Colors.grey, fontSize: 13),
                   ),
                 ),
               ],
