@@ -711,13 +711,52 @@ class _RequestsPageState extends State<RequestsPage> {
       final adoptionData = adoptionSnapshot.data() as Map<String, dynamic>;
       final requesterId = adoptionData['requesterId'];
       final ownerId = adoptionData['ownerId'];
-      final currentUserId = widget.currentUserId;
 
-      // Delete the adoption request
+      // 🔹 حذف الطلب
       await FirebaseFirestore.instance
           .collection('Adoption_Service')
           .doc(docId)
           .delete();
+
+      // 🔹 جلب بيانات الـ user (اللي ألغى)
+      final userDoc = await FirebaseFirestore.instance
+          .collection('users')
+          .doc(requesterId)
+          .get();
+
+      final senderName = userDoc.data()?['name'] ?? 'A user';
+
+      // 🔹 جلب توكن الـ owner لإرسال الإشعار
+      final ownerDoc = await FirebaseFirestore.instance
+          .collection('users')
+          .doc(ownerId)
+          .get();
+
+      final ownerToken = ownerDoc.data()?['fcmToken'];
+
+      if (ownerToken != null && ownerToken != '') {
+        await sendPushNotification(
+          ownerToken,
+          title: 'Adoption Request Cancelled',
+          body: '$senderName has cancelled their adoption request.',
+          bookingId: docId,
+        );
+        print('✅ Notification sent to owner successfully.');
+      } else {
+        print('⚠️ No FCM token found for owner $ownerId');
+      }
+
+      // 🔹 إضافة إشعار في قاعدة البيانات
+      await FirebaseFirestore.instance.collection('notifications').add({
+        'receiverId': ownerId,
+        'senderId': requesterId,
+        'title': 'Adoption Request Cancelled',
+        'body': '$senderName has cancelled their adoption request.',
+        'type': 'adoption_cancellation',
+        'relatedBookingId': docId,
+        'isRead': false,
+        'timestamp': FieldValue.serverTimestamp(),
+      });
 
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
@@ -741,6 +780,7 @@ class _RequestsPageState extends State<RequestsPage> {
       }
     }
   }
+
 
   Future<void> _cancelRequest(String docId, {required bool cancelledBySitter}) async {
     try {
