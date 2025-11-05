@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:google_maps_flutter/google_maps_flutter.dart';
 import 'package:location/location.dart';
-import 'dart:typed_data';
 import 'dart:ui' as ui;
 import 'package:flutter/services.dart';
 import 'dart:convert';
@@ -9,22 +8,11 @@ import 'package:http/http.dart' as http;
 import 'package:image_picker/image_picker.dart';
 import 'dart:io';
 import 'package:firebase_storage/firebase_storage.dart';
-
-class PetReport {
-  final String id;
-  final LatLng position;
-  final String description;
-  final String? imageUrl;
-  final DateTime timestamp;
-
-  PetReport({
-    required this.id,
-    required this.position,
-    required this.description,
-    this.imageUrl,
-    required this.timestamp,
-  });
-}
+import 'package:refq_app/views/pages/custom_bottom_nav_bar.dart';
+import 'package:refq_app/views/pages/pet_report.dart';
+import 'package:url_launcher/url_launcher.dart';
+import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:cloud_functions/cloud_functions.dart'; // ADD THIS
 
 class MapPage extends StatefulWidget {
   final String userId;
@@ -38,14 +26,13 @@ class MapPage extends StatefulWidget {
 class _MapPageState extends State<MapPage> {
   late GoogleMapController mapController;
   Location location = Location();
-
   LatLng _center = const LatLng(37.7749, -122.4194);
-  final Set<Marker> _markers = {};
-  final List<PetReport> _petReports = [];
-  bool _isLoading = false;
+  Set<Marker> _markers = {};
+  bool _isLoading = true;
   MapType _currentMapType = MapType.normal;
   bool _locationLoaded = false;
   BitmapDescriptor? _petMarkerIcon;
+  BitmapDescriptor? _rescuedMarkerIcon;
   final TextEditingController _searchController = TextEditingController();
   bool _isSearching = false;
   List<dynamic> _searchResults = [];
@@ -56,70 +43,164 @@ class _MapPageState extends State<MapPage> {
   LatLng? _destination;
   String _navigationInfo = '';
 
-  // IMPORTANT: Replace with your actual Google API Key
-  final String _googleApiKey = 'YOUR_GOOGLE_API_KEY_HERE';
+  final String _googleApiKey = 'AIzaSyCkffB0cgWBzv3cjq8CyJlEJFIt5EVhCqE';
 
   @override
   void initState() {
     super.initState();
     _getUserLocation();
-    _createCustomMarkerIcon();
+    _createCustomMarkerIcons();
+    _loadPetReports();
   }
 
-  Future<void> _createCustomMarkerIcon() async {
+  // NEW: Validate pet image using Cloud Function
+  Future<Map<String, dynamic>> _validatePetImage(String imageUrl) async {
+    try {
+      final HttpsCallable callable = FirebaseFunctions.instance
+          .httpsCallable('validatePetImage');
+
+      final result = await callable.call(<String, dynamic>{
+        'imageUrl': imageUrl,
+      });
+
+      return {
+        'valid': result.data['valid'] ?? false,
+        'labels': result.data['labels'] ?? [],
+        'message': result.data['message'] ?? '',
+      };
+    } catch (e) {
+      print('Error validating image: $e');
+      return {
+        'valid': false,
+        'labels': [],
+        'message': 'Error validating image: $e',
+      };
+    }
+  }
+
+  // Load pet reports from Firestore
+  Future<void> _loadPetReports() async {
+    try {
+      final snapshot = await FirebaseFirestore.instance
+          .collection('pet_reports')
+          .where('isActive', isEqualTo: true)
+          .get();
+
+      final newMarkers = <Marker>{};
+
+      for (var doc in snapshot.docs) {
+        final data = doc.data();
+        final GeoPoint geoPoint = data['location'];
+        final LatLng position = LatLng(geoPoint.latitude, geoPoint.longitude);
+        final bool isRescued = data['isRescued'] ?? false;
+
+        newMarkers.add(
+          Marker(
+            markerId: MarkerId(doc.id),
+            position: position,
+            icon: isRescued
+                ? (_rescuedMarkerIcon ?? BitmapDescriptor.defaultMarkerWithHue(
+                BitmapDescriptor.hueGreen))
+                : (_petMarkerIcon ?? BitmapDescriptor.defaultMarker),
+            infoWindow: InfoWindow(
+              title: isRescued ? '✅ Rescued Pet' : '🐾 Injured Pet',
+              snippet: data['description'].length > 50
+                  ? '${data['description'].substring(0, 50)}...'
+                  : data['description'],
+            ),
+            onTap: () => _showPetDetails(doc.id, data, position),
+          ),
+        );
+      }
+
+      setState(() {
+        _markers = newMarkers;
+        _isLoading = false;
+      });
+    } catch (e) {
+      print('Error loading pet reports: $e');
+      setState(() {
+        _isLoading = false;
+      });
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Error loading pet reports: $e')),
+        );
+      }
+    }
+  }
+
+  Future<void> _createCustomMarkerIcons() async {
+    _petMarkerIcon = await _createMarkerIcon(Colors.red);
+    _rescuedMarkerIcon = await _createMarkerIcon(Colors.green);
+  }
+
+  Future<BitmapDescriptor> _createMarkerIcon(MaterialColor color) async {
     final ui.PictureRecorder pictureRecorder = ui.PictureRecorder();
     final Canvas canvas = Canvas(pictureRecorder);
-    const double size = 120.0;
+    const double size = 150.0;
 
-    // Draw paw print background circle
+    final Path pointerPath = Path()
+      ..moveTo(size / 2, size)
+      ..lineTo(size / 2 - 15, size - 25)..lineTo(size / 2 + 15, size - 25)
+      ..close();
+
+    final Paint pointerPaint = Paint()
+      ..color = color[400]!
+      ..style = PaintingStyle.fill;
+
+    canvas.drawPath(pointerPath, pointerPaint);
+
+    final Paint glowPaint = Paint()
+      ..color = color[200]!.withOpacity(0.3)
+      ..style = PaintingStyle.fill
+      ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 8);
+
+    canvas.drawCircle(const Offset(size / 2, size / 2 - 10), 48, glowPaint);
+
     final Paint circlePaint = Paint()
-      ..color = Colors.red.shade400
+      ..color = color[400]!
+      ..style = PaintingStyle.fill;
+
+    canvas.drawCircle(const Offset(size / 2, size / 2 - 10), 45, circlePaint);
+
+    final Paint innerCirclePaint = Paint()
+      ..color = Colors.white
       ..style = PaintingStyle.fill;
 
     canvas.drawCircle(
-      const Offset(size / 2, size / 2),
-      size / 2,
-      circlePaint,
-    );
+        const Offset(size / 2, size / 2 - 10), 38, innerCirclePaint);
 
-    // Draw white border
-    final Paint borderPaint = Paint()
-      ..color = Colors.white
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 4;
-
-    canvas.drawCircle(
-      const Offset(size / 2, size / 2),
-      size / 2 - 2,
-      borderPaint,
-    );
-
-    // Draw paw print
     final Paint pawPaint = Paint()
-      ..color = Colors.white
+      ..color = color[400]!
       ..style = PaintingStyle.fill;
 
-    // Main pad
     canvas.drawOval(
       Rect.fromCenter(
-        center: const Offset(size / 2, size / 2 + 8),
-        width: 28,
-        height: 35,
+        center: const Offset(size / 2, size / 2 - 2),
+        width: 26,
+        height: 32,
       ),
       pawPaint,
     );
 
-    // Toe pads
     final List<Offset> toePositions = [
-      const Offset(size / 2 - 18, size / 2 - 8),
-      const Offset(size / 2 - 6, size / 2 - 15),
-      const Offset(size / 2 + 6, size / 2 - 15),
-      const Offset(size / 2 + 18, size / 2 - 8),
+      const Offset(size / 2 - 18, size / 2 - 20),
+      const Offset(size / 2 - 6, size / 2 - 26),
+      const Offset(size / 2 + 6, size / 2 - 26),
+      const Offset(size / 2 + 18, size / 2 - 20),
     ];
 
     for (var pos in toePositions) {
-      canvas.drawCircle(pos, 10, pawPaint);
+      canvas.drawCircle(pos, 9, pawPaint);
     }
+
+    final Paint borderPaint = Paint()
+      ..color = color[600]!
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 3;
+
+    canvas.drawCircle(const Offset(size / 2, size / 2 - 10), 45, borderPaint);
 
     final img = await pictureRecorder.endRecording().toImage(
       size.toInt(),
@@ -128,9 +209,7 @@ class _MapPageState extends State<MapPage> {
     final data = await img.toByteData(format: ui.ImageByteFormat.png);
     final bytes = data!.buffer.asUint8List();
 
-    setState(() {
-      _petMarkerIcon = BitmapDescriptor.fromBytes(bytes);
-    });
+    return BitmapDescriptor.fromBytes(bytes);
   }
 
   Future<void> _getUserLocation() async {
@@ -141,17 +220,13 @@ class _MapPageState extends State<MapPage> {
       serviceEnabled = await location.serviceEnabled();
       if (!serviceEnabled) {
         serviceEnabled = await location.requestService();
-        if (!serviceEnabled) {
-          return;
-        }
+        if (!serviceEnabled) return;
       }
 
       permissionGranted = await location.hasPermission();
       if (permissionGranted == PermissionStatus.denied) {
         permissionGranted = await location.requestPermission();
-        if (permissionGranted != PermissionStatus.granted) {
-          return;
-        }
+        if (permissionGranted != PermissionStatus.granted) return;
       }
 
       LocationData locationData = await location.getLocation();
@@ -162,21 +237,20 @@ class _MapPageState extends State<MapPage> {
           _locationLoaded = true;
         });
 
-        mapController.animateCamera(
-          CameraUpdate.newCameraPosition(
-            CameraPosition(
-              target: _center,
-              zoom: 15.0,
+        if (mapController != null) {
+          mapController.animateCamera(
+            CameraUpdate.newCameraPosition(
+              CameraPosition(target: _center, zoom: 15.0),
             ),
-          ),
-        );
+          );
+        }
 
         location.onLocationChanged.listen((LocationData currentLocation) {
           if (currentLocation.latitude != null &&
               currentLocation.longitude != null) {
             setState(() {
-              _center =
-                  LatLng(currentLocation.latitude!, currentLocation.longitude!);
+              _center = LatLng(
+                  currentLocation.latitude!, currentLocation.longitude!);
             });
           }
         });
@@ -202,6 +276,7 @@ class _MapPageState extends State<MapPage> {
     final TextEditingController descriptionController = TextEditingController();
     String? selectedImagePath;
     bool isUploading = false;
+    bool isValidating = false; // NEW: For validation state
     final ImagePicker picker = ImagePicker();
 
     showDialog(
@@ -240,7 +315,8 @@ class _MapPageState extends State<MapPage> {
                       mainAxisSize: MainAxisSize.min,
                       children: [
                         ListTile(
-                          leading: const Icon(Icons.camera_alt, color: Colors.blue),
+                          leading: const Icon(
+                              Icons.camera_alt, color: Colors.blue),
                           title: const Text('Camera'),
                           onTap: () {
                             Navigator.pop(context);
@@ -248,7 +324,8 @@ class _MapPageState extends State<MapPage> {
                           },
                         ),
                         ListTile(
-                          leading: const Icon(Icons.photo_library, color: Colors.green),
+                          leading: const Icon(
+                              Icons.photo_library, color: Colors.green),
                           title: const Text('Gallery'),
                           onTap: () {
                             Navigator.pop(context);
@@ -263,6 +340,16 @@ class _MapPageState extends State<MapPage> {
             }
 
             Future<void> submitReport() async {
+              if (selectedImagePath == null) {
+                ScaffoldMessenger.of(context).showSnackBar(
+                  const SnackBar(
+                    content: Text('Please add an image of the pet'),
+                    backgroundColor: Colors.red,
+                  ),
+                );
+                return;
+              }
+
               if (descriptionController.text.isEmpty) {
                 ScaffoldMessenger.of(context).showSnackBar(
                   const SnackBar(content: Text('Please add a description')),
@@ -272,271 +359,656 @@ class _MapPageState extends State<MapPage> {
 
               setDialogState(() {
                 isUploading = true;
+                isValidating = true;
               });
 
-              String? imageUrl;
+              try {
+                // Upload image first to get URL for validation
+                final file = File(selectedImagePath!);
+                final String fileName =
+                    'injured_pets/${widget.userId}_${DateTime
+                    .now()
+                    .millisecondsSinceEpoch}.jpg';
 
-              // Upload image to Firebase Storage if selected
-              if (selectedImagePath != null) {
-                try {
-                  final file = File(selectedImagePath!);
-                  final String fileName =
-                      'pet_reports/${widget.userId}_${DateTime.now().millisecondsSinceEpoch}.jpg';
+                final storageRef = FirebaseStorage.instance.ref().child(
+                    fileName);
+                final uploadTask = await storageRef.putFile(file);
+                final imageUrl = await uploadTask.ref.getDownloadURL();
 
-                  final storageRef = FirebaseStorage.instance.ref().child(fileName);
-                  final uploadTask = await storageRef.putFile(file);
-                  imageUrl = await uploadTask.ref.getDownloadURL();
-                } catch (e) {
+                // NEW: Validate the image using Cloud Function
+                final validationResult = await _validatePetImage(imageUrl);
+
+                setDialogState(() {
+                  isValidating = false;
+                });
+
+                if (!validationResult['valid']) {
+                  // Delete the uploaded image if validation fails
+                  await storageRef.delete();
+
                   setDialogState(() {
                     isUploading = false;
                   });
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    SnackBar(content: Text('Error uploading image: $e')),
+
+                  // Show validation error
+                  showDialog(
+                    context: context,
+                    builder: (BuildContext context) {
+                      return AlertDialog(
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(20),
+                        ),
+                        title: Row(
+                          children: [
+                            Icon(Icons.warning, color: Colors.orange.shade400,
+                                size: 30),
+                            const SizedBox(width: 10),
+                            const Text('Invalid Pet Image'),
+                          ],
+                        ),
+                        content: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(validationResult['message']),
+                            const SizedBox(height: 10),
+                            const Text(
+                              'Please upload a clear image of an injured pet.',
+                              style: TextStyle(
+                                  fontSize: 12, color: Colors.grey),
+                            ),
+                            if (validationResult['labels'].isNotEmpty) ...[
+                              const SizedBox(height: 10),
+                              const Text('Detected labels:', style: TextStyle(
+                                  fontWeight: FontWeight.bold)),
+                              Text(
+                                validationResult['labels'].join(', '),
+                                style: const TextStyle(
+                                    fontSize: 12, color: Colors.grey),
+                              ),
+                            ],
+                          ],
+                        ),
+                        actions: [
+                          ElevatedButton(
+                            onPressed: () => Navigator.pop(context),
+                            style: ElevatedButton.styleFrom(
+                              backgroundColor: Colors.red.shade400,
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(10),
+                              ),
+                            ),
+                            child: const Text(
+                                'OK', style: TextStyle(color: Colors.white)),
+                          ),
+                        ],
+                      );
+                    },
                   );
                   return;
                 }
+
+                // If validation passes, save to Firestore
+                final report = {
+                  'userId': widget.userId,
+                  'location': GeoPoint(position.latitude, position.longitude),
+                  'description': descriptionController.text,
+                  'imageUrl': imageUrl,
+                  'timestamp': FieldValue.serverTimestamp(),
+                  'isActive': true,
+                  'isRescued': false,
+                  'rescuedBy': null,
+                  'rescuedAt': null,
+                  'validationLabels': validationResult['labels'],
+                  // Store validation info
+                };
+
+                await FirebaseFirestore.instance.collection('pet_reports').add(
+                    report);
+                await _loadPetReports();
+
+                Navigator.pop(context);
+
+                ScaffoldMessenger.of(context).showSnackBar(
+                  SnackBar(
+                    content: const Text('✅ Pet report added successfully!'),
+                    backgroundColor: Colors.green,
+                    behavior: SnackBarBehavior.floating,
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(10),
+                    ),
+                  ),
+                );
+              } catch (e) {
+                print('Error submitting report: $e');
+                setDialogState(() {
+                  isUploading = false;
+                  isValidating = false;
+                });
+                ScaffoldMessenger.of(context).showSnackBar(
+                  SnackBar(content: Text('Error submitting report: $e')),
+                );
               }
-
-              _addPetReport(
-                position,
-                descriptionController.text,
-                imageUrl,
-                selectedImagePath,
-              );
-
-              Navigator.pop(context);
             }
 
             return Dialog(
               shape: RoundedRectangleBorder(
                 borderRadius: BorderRadius.circular(20),
               ),
+              child: SingleChildScrollView(
+                child: Container(
+                  padding: const EdgeInsets.all(20),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        children: [
+                          Container(
+                            padding: const EdgeInsets.all(10),
+                            decoration: BoxDecoration(
+                              color: Colors.red.shade50,
+                              borderRadius: BorderRadius.circular(12),
+                            ),
+                            child: Icon(
+                              Icons.pets,
+                              color: Colors.red.shade400,
+                              size: 30,
+                            ),
+                          ),
+                          const SizedBox(width: 15),
+                          const Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  'Report Injured Pet',
+                                  style: TextStyle(
+                                    fontSize: 20,
+                                    fontWeight: FontWeight.bold,
+                                  ),
+                                ),
+                                Text(
+                                  'Help save a life',
+                                  style: TextStyle(
+                                    color: Colors.grey,
+                                    fontSize: 14,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 20),
+                      GestureDetector(
+                        onTap: isUploading ? null : showImageSourceDialog,
+                        child: Container(
+                          height: 150,
+                          decoration: BoxDecoration(
+                            color: Colors.grey.shade100,
+                            borderRadius: BorderRadius.circular(15),
+                            border: Border.all(
+                              color: selectedImagePath == null
+                                  ? Colors.red.shade300
+                                  : Colors.grey.shade300,
+                              width: 2,
+                            ),
+                          ),
+                          child: selectedImagePath == null
+                              ? Column(
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            children: [
+                              Icon(
+                                Icons.add_photo_alternate,
+                                size: 50,
+                                color: Colors.red.shade400,
+                              ),
+                              const SizedBox(height: 10),
+                              Text(
+                                'Tap to add photo *',
+                                style: TextStyle(
+                                  color: Colors.red.shade600,
+                                  fontSize: 16,
+                                  fontWeight: FontWeight.bold,
+                                ),
+                              ),
+                              const SizedBox(height: 5),
+                              Text(
+                                'Camera or Gallery (Required)',
+                                style: TextStyle(
+                                  color: Colors.grey.shade400,
+                                  fontSize: 12,
+                                ),
+                              ),
+                            ],
+                          )
+                              : Stack(
+                            children: [
+                              ClipRRect(
+                                borderRadius: BorderRadius.circular(15),
+                                child: Image.file(
+                                  File(selectedImagePath!),
+                                  width: double.infinity,
+                                  height: 150,
+                                  fit: BoxFit.cover,
+                                ),
+                              ),
+                              if (!isUploading)
+                                Positioned(
+                                  top: 10,
+                                  right: 10,
+                                  child: Row(
+                                    children: [
+                                      CircleAvatar(
+                                        backgroundColor: Colors.white,
+                                        radius: 18,
+                                        child: IconButton(
+                                          icon: Icon(
+                                            Icons.edit,
+                                            size: 18,
+                                            color: Colors.grey.shade700,
+                                          ),
+                                          padding: EdgeInsets.zero,
+                                          onPressed: showImageSourceDialog,
+                                        ),
+                                      ),
+                                      const SizedBox(width: 8),
+                                      CircleAvatar(
+                                        backgroundColor: Colors.red,
+                                        radius: 18,
+                                        child: IconButton(
+                                          icon: const Icon(
+                                            Icons.delete,
+                                            size: 18,
+                                            color: Colors.white,
+                                          ),
+                                          padding: EdgeInsets.zero,
+                                          onPressed: () {
+                                            setDialogState(() {
+                                              selectedImagePath = null;
+                                            });
+                                          },
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                            ],
+                          ),
+                        ),
+                      ),
+                      const SizedBox(height: 20),
+                      TextField(
+                        controller: descriptionController,
+                        maxLines: 3,
+                        enabled: !isUploading,
+                        decoration: InputDecoration(
+                          hintText: 'Describe the pet and its condition...',
+                          border: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(15),
+                          ),
+                          focusedBorder: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(15),
+                            borderSide: BorderSide(
+                              color: Colors.red.shade400,
+                              width: 2,
+                            ),
+                          ),
+                          prefixIcon: Icon(
+                            Icons.description,
+                            color: Colors.red.shade400,
+                          ),
+                        ),
+                      ),
+                      // NEW: Validation status indicator
+                      if (isValidating)
+                        Container(
+                          margin: const EdgeInsets.only(top: 15),
+                          padding: const EdgeInsets.all(12),
+                          decoration: BoxDecoration(
+                            color: Colors.blue.shade50,
+                            borderRadius: BorderRadius.circular(10),
+                          ),
+                          child: Row(
+                            children: [
+                              SizedBox(
+                                width: 20,
+                                height: 20,
+                                child: CircularProgressIndicator(
+                                  strokeWidth: 2,
+                                  valueColor: AlwaysStoppedAnimation<Color>(
+                                      Colors.blue.shade400),
+                                ),
+                              ),
+                              const SizedBox(width: 12),
+                              const Text(
+                                'Validating image with AI...',
+                                style: TextStyle(fontSize: 14),
+                              ),
+                            ],
+                          ),
+                        ),
+                      const SizedBox(height: 20),
+                      Row(
+                        children: [
+                          Expanded(
+                            child: OutlinedButton(
+                              onPressed: isUploading
+                                  ? null
+                                  : () {
+                                Navigator.pop(context);
+                              },
+                              style: OutlinedButton.styleFrom(
+                                padding: const EdgeInsets.symmetric(
+                                    vertical: 15),
+                                shape: RoundedRectangleBorder(
+                                  borderRadius: BorderRadius.circular(12),
+                                ),
+                              ),
+                              child: const Text('Cancel'),
+                            ),
+                          ),
+                          const SizedBox(width: 15),
+                          Expanded(
+                            child: ElevatedButton(
+                              onPressed: isUploading ? null : submitReport,
+                              style: ElevatedButton.styleFrom(
+                                backgroundColor: Colors.red.shade400,
+                                padding: const EdgeInsets.symmetric(
+                                    vertical: 15),
+                                shape: RoundedRectangleBorder(
+                                  borderRadius: BorderRadius.circular(12),
+                                ),
+                              ),
+                              child: isUploading
+                                  ? const SizedBox(
+                                height: 20,
+                                width: 20,
+                                child: CircularProgressIndicator(
+                                  color: Colors.white,
+                                  strokeWidth: 2,
+                                ),
+                              )
+                                  : const Text(
+                                'Report',
+                                style: TextStyle(
+                                  fontSize: 16,
+                                  fontWeight: FontWeight.bold,
+                                  color: Colors.white,
+                                ),
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            );
+          },
+        );
+      },
+    );
+  }
+
+  Future<void> _updateRescueStatus(String reportId, bool isRescued) async {
+    try {
+      await FirebaseFirestore.instance
+          .collection('pet_reports')
+          .doc(reportId)
+          .update({
+        'isRescued': isRescued,
+        'rescuedBy': isRescued ? widget.userId : null,
+        'rescuedAt': isRescued ? FieldValue.serverTimestamp() : null,
+      });
+
+      await _loadPetReports();
+
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              isRescued
+                  ? '✅ Pet marked as rescued!'
+                  : 'Pet marked as not rescued',
+            ),
+            backgroundColor: isRescued ? Colors.green : Colors.orange,
+            behavior: SnackBarBehavior.floating,
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(10),
+            ),
+          ),
+        );
+      }
+    } catch (e) {
+      print('Error updating rescue status: $e');
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Error updating status: $e')),
+        );
+      }
+    }
+  }
+
+  void _showPetDetails(String reportId, Map<String, dynamic> data,
+      LatLng position) {
+    final bool isRescued = data['isRescued'] ?? false;
+
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(25)),
+      ),
+      builder: (context) {
+        return DraggableScrollableSheet(
+          initialChildSize: 0.7,
+          minChildSize: 0.5,
+          maxChildSize: 0.95,
+          expand: false,
+          builder: (context, scrollController) {
+            return SingleChildScrollView(
+              controller: scrollController,
               child: Container(
                 padding: const EdgeInsets.all(20),
                 child: Column(
-                  mainAxisSize: MainAxisSize.min,
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
+                    Center(
+                      child: Container(
+                        width: 50,
+                        height: 5,
+                        decoration: BoxDecoration(
+                          color: Colors.grey.shade300,
+                          borderRadius: BorderRadius.circular(10),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 20),
                     Row(
                       children: [
                         Container(
-                          padding: const EdgeInsets.all(10),
+                          padding: const EdgeInsets.all(12),
                           decoration: BoxDecoration(
-                            color: Colors.red.shade50,
-                            borderRadius: BorderRadius.circular(12),
+                            color: isRescued
+                                ? Colors.green.shade50
+                                : Colors.red.shade50,
+                            borderRadius: BorderRadius.circular(15),
                           ),
                           child: Icon(
                             Icons.pets,
-                            color: Colors.red.shade400,
-                            size: 30,
+                            color: isRescued
+                                ? Colors.green.shade400
+                                : Colors.red.shade400,
+                            size: 35,
                           ),
                         ),
                         const SizedBox(width: 15),
-                        const Expanded(
+                        Expanded(
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
                               Text(
-                                'Report Injured Pet',
-                                style: TextStyle(
+                                isRescued
+                                    ? 'Rescued Pet Report'
+                                    : 'Injured Pet Report',
+                                style: const TextStyle(
                                   fontSize: 20,
                                   fontWeight: FontWeight.bold,
                                 ),
                               ),
                               Text(
-                                'Help save a life',
+                                isRescued
+                                    ? 'This pet has been rescued ✅'
+                                    : 'Needs help urgently',
                                 style: TextStyle(
-                                  color: Colors.grey,
+                                  color: isRescued
+                                      ? Colors.green.shade700
+                                      : Colors.grey,
                                   fontSize: 14,
                                 ),
                               ),
                             ],
                           ),
                         ),
-                      ],
-                    ),
-                    const SizedBox(height: 20),
-
-                    // Image upload section
-                    GestureDetector(
-                      onTap: () {
-                        showImageSourceDialog();
-                      },
-                      child: Container(
-                        height: 150,
-                        decoration: BoxDecoration(
-                          color: Colors.grey.shade100,
-                          borderRadius: BorderRadius.circular(15),
-                          border: Border.all(
-                            color: Colors.grey.shade300,
-                            width: 2,
-                            style: BorderStyle.solid,
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 12,
+                            vertical: 6,
                           ),
-                        ),
-                        child: selectedImagePath == null
-                            ? Column(
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          children: [
-                            Icon(
-                              Icons.add_photo_alternate,
-                              size: 50,
-                              color: Colors.grey.shade400,
-                            ),
-                            const SizedBox(height: 10),
-                            Text(
-                              'Tap to add photo',
-                              style: TextStyle(
-                                color: Colors.grey.shade600,
-                                fontSize: 16,
-                              ),
-                            ),
-                            const SizedBox(height: 5),
-                            Text(
-                              'Camera or Gallery',
-                              style: TextStyle(
-                                color: Colors.grey.shade400,
-                                fontSize: 12,
-                              ),
-                            ),
-                          ],
-                        )
-                            : Stack(
-                          children: [
-                            ClipRRect(
-                              borderRadius: BorderRadius.circular(15),
-                              child: Image.file(
-                                File(selectedImagePath!),
-                                width: double.infinity,
-                                height: 150,
-                                fit: BoxFit.cover,
-                              ),
-                            ),
-                            Positioned(
-                              top: 10,
-                              right: 10,
-                              child: Row(
-                                children: [
-                                  CircleAvatar(
-                                    backgroundColor: Colors.white,
-                                    radius: 18,
-                                    child: IconButton(
-                                      icon: Icon(
-                                        Icons.edit,
-                                        size: 18,
-                                        color: Colors.grey.shade700,
-                                      ),
-                                      padding: EdgeInsets.zero,
-                                      onPressed: () {
-                                        showImageSourceDialog();
-                                      },
-                                    ),
-                                  ),
-                                  const SizedBox(width: 8),
-                                  CircleAvatar(
-                                    backgroundColor: Colors.red,
-                                    radius: 18,
-                                    child: IconButton(
-                                      icon: const Icon(
-                                        Icons.delete,
-                                        size: 18,
-                                        color: Colors.white,
-                                      ),
-                                      padding: EdgeInsets.zero,
-                                      onPressed: () {
-                                        setDialogState(() {
-                                          selectedImagePath = null;
-                                        });
-                                      },
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
-                    const SizedBox(height: 20),
-
-                    // Description field
-                    TextField(
-                      controller: descriptionController,
-                      maxLines: 3,
-                      decoration: InputDecoration(
-                        hintText: 'Describe the pet and its condition...',
-                        border: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(15),
-                        ),
-                        focusedBorder: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(15),
-                          borderSide: BorderSide(
-                            color: Colors.red.shade400,
-                            width: 2,
+                          decoration: BoxDecoration(
+                            color: isRescued
+                                ? Colors.green.shade100
+                                : Colors.red.shade100,
+                            borderRadius: BorderRadius.circular(20),
                           ),
-                        ),
-                        prefixIcon: Icon(
-                          Icons.description,
-                          color: Colors.red.shade400,
-                        ),
-                      ),
-                    ),
-                    const SizedBox(height: 20),
-
-                    // Action buttons
-                    Row(
-                      children: [
-                        Expanded(
-                          child: OutlinedButton(
-                            onPressed: isUploading ? null : () {
-                              Navigator.pop(context);
-                            },
-                            style: OutlinedButton.styleFrom(
-                              padding: const EdgeInsets.symmetric(vertical: 15),
-                              shape: RoundedRectangleBorder(
-                                borderRadius: BorderRadius.circular(12),
-                              ),
-                              side: BorderSide(color: Colors.grey.shade300),
-                            ),
-                            child: const Text(
-                              'Cancel',
-                              style: TextStyle(
-                                fontSize: 16,
-                                color: Colors.grey,
-                              ),
-                            ),
-                          ),
-                        ),
-                        const SizedBox(width: 15),
-                        Expanded(
-                          child: ElevatedButton(
-                            onPressed: isUploading ? null : submitReport,
-                            style: ElevatedButton.styleFrom(
-                              backgroundColor: Colors.red.shade400,
-                              padding: const EdgeInsets.symmetric(vertical: 15),
-                              shape: RoundedRectangleBorder(
-                                borderRadius: BorderRadius.circular(12),
-                              ),
-                            ),
-                            child: isUploading
-                                ? const SizedBox(
-                              height: 20,
-                              width: 20,
-                              child: CircularProgressIndicator(
-                                color: Colors.white,
-                                strokeWidth: 2,
-                              ),
-                            )
-                                : const Text(
-                              'Report',
-                              style: TextStyle(
-                                fontSize: 16,
-                                fontWeight: FontWeight.bold,
-                                color: Colors.white,
-                              ),
+                          child: Text(
+                            isRescued ? 'RESCUED' : 'NEEDS HELP',
+                            style: TextStyle(
+                              color: isRescued
+                                  ? Colors.green.shade700
+                                  : Colors.red.shade700,
+                              fontSize: 12,
+                              fontWeight: FontWeight.bold,
                             ),
                           ),
                         ),
                       ],
+                    ),
+                    const SizedBox(height: 20),
+                    ClipRRect(
+                      borderRadius: BorderRadius.circular(15),
+                      child: Image.network(
+                        data['imageUrl'] ??
+                            'https://via.placeholder.com/400x200',
+                        width: double.infinity,
+                        height: 200,
+                        fit: BoxFit.cover,
+                        errorBuilder: (context, error, stackTrace) {
+                          return Container(
+                            height: 200,
+                            color: Colors.grey.shade200,
+                            child: const Center(
+                              child: Icon(Icons.error, size: 50),
+                            ),
+                          );
+                        },
+                        loadingBuilder: (context, child, loadingProgress) {
+                          if (loadingProgress == null) return child;
+                          return Container(
+                            height: 200,
+                            color: Colors.grey.shade200,
+                            child: const Center(
+                              child: CircularProgressIndicator(),
+                            ),
+                          );
+                        },
+                      ),
+                    ),
+                    const SizedBox(height: 15),
+                    Container(
+                      padding: const EdgeInsets.all(15),
+                      decoration: BoxDecoration(
+                        color: Colors.grey.shade50,
+                        borderRadius: BorderRadius.circular(15),
+                      ),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          const Text(
+                            'Description',
+                            style: TextStyle(
+                              fontWeight: FontWeight.bold,
+                              fontSize: 16,
+                            ),
+                          ),
+                          const SizedBox(height: 8),
+                          Text(
+                            data['description'] ?? 'No description provided',
+                            style: const TextStyle(fontSize: 15),
+                          ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(height: 20),
+                    SizedBox(
+                      width: double.infinity,
+                      child: ElevatedButton.icon(
+                        onPressed: () {
+                          Navigator.pop(context);
+                          _showRescueConfirmation(reportId, !isRescued);
+                        },
+                        icon: Icon(
+                          isRescued ? Icons.cancel : Icons.check_circle,
+                          color: Colors.white,
+                        ),
+                        label: Text(
+                          isRescued
+                              ? 'Mark as Not Rescued'
+                              : 'Mark as Rescued',
+                          style: const TextStyle(
+                            fontSize: 16,
+                            fontWeight: FontWeight.bold,
+                            color: Colors.white,
+                          ),
+                        ),
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: isRescued
+                              ? Colors.orange.shade400
+                              : Colors.green.shade400,
+                          padding: const EdgeInsets.symmetric(vertical: 15),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(12),
+                          ),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 10),
+                    SizedBox(
+                      width: double.infinity,
+                      child: ElevatedButton.icon(
+                        onPressed: () {
+                          _openInGoogleMaps(position);
+                        },
+                        icon: const Icon(Icons.navigation, color: Colors.white),
+                        label: const Text(
+                          'Navigate with Google Maps',
+                          style: TextStyle(
+                            fontSize: 16,
+                            fontWeight: FontWeight.bold,
+                            color: Colors.white,
+                          ),
+                        ),
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: Colors.blue.shade400,
+                          padding: const EdgeInsets.symmetric(vertical: 15),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(12),
+                          ),
+                        ),
+                      ),
                     ),
                   ],
                 ),
@@ -548,237 +1020,78 @@ class _MapPageState extends State<MapPage> {
     );
   }
 
-  void _addPetReport(LatLng position, String description, String? imageUrl, String? localPath) {
-    final report = PetReport(
-      id: DateTime.now().millisecondsSinceEpoch.toString(),
-      position: position,
-      description: description,
-      imageUrl: imageUrl,
-      timestamp: DateTime.now(),
-    );
-
-    setState(() {
-      _petReports.add(report);
-      _markers.add(
-        Marker(
-          markerId: MarkerId(report.id),
-          position: position,
-          icon: _petMarkerIcon ?? BitmapDescriptor.defaultMarker,
-          infoWindow: InfoWindow(
-            title: '🐾 Injured Pet',
-            snippet: description.length > 50
-                ? '${description.substring(0, 50)}...'
-                : description,
-          ),
-          onTap: () {
-            _showPetDetails(report);
-          },
-        ),
-      );
-    });
-
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: const Text('Pet report added successfully'),
-        backgroundColor: Colors.green,
-        behavior: SnackBarBehavior.floating,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(10),
-        ),
-      ),
-    );
-  }
-
-  void _showPetDetails(PetReport report) {
-    showModalBottomSheet(
+  void _showRescueConfirmation(String reportId, bool newStatus) {
+    showDialog(
       context: context,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(25)),
-      ),
-      builder: (context) {
-        return Container(
-          padding: const EdgeInsets.all(20),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Center(
-                child: Container(
-                  width: 50,
-                  height: 5,
-                  decoration: BoxDecoration(
-                    color: Colors.grey.shade300,
+      builder: (context) =>
+          AlertDialog(
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(20),
+            ),
+            title: Row(
+              children: [
+                Icon(
+                  newStatus ? Icons.check_circle : Icons.cancel,
+                  color: newStatus ? Colors.green : Colors.orange,
+                  size: 30,
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Text(
+                    newStatus ? 'Confirm Rescue' : 'Undo Rescue Status',
+                    style: const TextStyle(fontSize: 18),
+                  ),
+                ),
+              ],
+            ),
+            content: Text(
+              newStatus
+                  ? 'Are you sure this pet has been rescued and is safe?'
+                  : 'Are you sure you want to mark this pet as not rescued?',
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(context),
+                child: const Text('Cancel'),
+              ),
+              ElevatedButton(
+                onPressed: () {
+                  Navigator.pop(context);
+                  _updateRescueStatus(reportId, newStatus);
+                },
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: newStatus ? Colors.green : Colors.orange,
+                  shape: RoundedRectangleBorder(
                     borderRadius: BorderRadius.circular(10),
                   ),
                 ),
-              ),
-              const SizedBox(height: 20),
-              Row(
-                children: [
-                  Container(
-                    padding: const EdgeInsets.all(12),
-                    decoration: BoxDecoration(
-                      color: Colors.red.shade50,
-                      borderRadius: BorderRadius.circular(15),
-                    ),
-                    child: Icon(
-                      Icons.pets,
-                      color: Colors.red.shade400,
-                      size: 35,
-                    ),
-                  ),
-                  const SizedBox(width: 15),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        const Text(
-                          'Injured Pet Report',
-                          style: TextStyle(
-                            fontSize: 20,
-                            fontWeight: FontWeight.bold,
-                          ),
-                        ),
-                        Text(
-                          '${_formatTime(report.timestamp)} ago',
-                          style: const TextStyle(
-                            color: Colors.grey,
-                            fontSize: 14,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 20),
-
-              // Image section
-              if (report.imageUrl != null)
-                Column(
-                  children: [
-                    ClipRRect(
-                      borderRadius: BorderRadius.circular(15),
-                      child: Image.file(
-                        File(report.imageUrl!),
-                        width: double.infinity,
-                        height: 200,
-                        fit: BoxFit.cover,
-                      ),
-                    ),
-                    const SizedBox(height: 15),
-                  ],
-                ),
-
-              Container(
-                padding: const EdgeInsets.all(15),
-                decoration: BoxDecoration(
-                  color: Colors.grey.shade50,
-                  borderRadius: BorderRadius.circular(15),
-                ),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    const Text(
-                      'Description',
-                      style: TextStyle(
-                        fontWeight: FontWeight.bold,
-                        fontSize: 16,
-                      ),
-                    ),
-                    const SizedBox(height: 8),
-                    Text(
-                      report.description,
-                      style: const TextStyle(fontSize: 15),
-                    ),
-                  ],
-                ),
-              ),
-              const SizedBox(height: 15),
-              Container(
-                padding: const EdgeInsets.all(15),
-                decoration: BoxDecoration(
-                  color: Colors.blue.shade50,
-                  borderRadius: BorderRadius.circular(15),
-                ),
-                child: Row(
-                  children: [
-                    Icon(Icons.location_on, color: Colors.blue.shade400),
-                    const SizedBox(width: 10),
-                    Expanded(
-                      child: Text(
-                        '${report.position.latitude.toStringAsFixed(4)}, ${report.position.longitude.toStringAsFixed(4)}',
-                        style: const TextStyle(fontSize: 14),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              const SizedBox(height: 20),
-              SizedBox(
-                width: double.infinity,
-                child: ElevatedButton.icon(
-                  onPressed: () {
-                    _getDirections(report.position);
-                    Navigator.pop(context);
-                  },
-                  icon: const Icon(Icons.navigation, color: Colors.white),
-                  label: const Text(
-                    'Start Navigation',
-                    style: TextStyle(
-                      fontSize: 16,
-                      fontWeight: FontWeight.bold,
-                      color: Colors.white,
-                    ),
-                  ),
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: Colors.blue.shade400,
-                    padding: const EdgeInsets.symmetric(vertical: 15),
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(12),
-                    ),
-                  ),
+                child: Text(
+                  newStatus ? 'Yes, Rescued' : 'Yes, Undo',
+                  style: const TextStyle(color: Colors.white),
                 ),
               ),
             ],
           ),
-        );
-      },
     );
   }
 
-  String _formatTime(DateTime timestamp) {
-    final difference = DateTime.now().difference(timestamp);
-    if (difference.inMinutes < 1) {
-      return 'Just now';
-    } else if (difference.inHours < 1) {
-      return '${difference.inMinutes}m';
-    } else if (difference.inDays < 1) {
-      return '${difference.inHours}h';
+  Future<void> _openInGoogleMaps(LatLng destination) async {
+    final String googleMapsUrl =
+        'https://www.google.com/maps/dir/?api=1&origin=${_center
+        .latitude},${_center.longitude}&destination=${destination
+        .latitude},${destination.longitude}&travelmode=driving';
+
+    final Uri url = Uri.parse(googleMapsUrl);
+
+    if (await canLaunchUrl(url)) {
+      await launchUrl(url, mode: LaunchMode.externalApplication);
     } else {
-      return '${difference.inDays}d';
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Could not open Google Maps')),
+      );
     }
   }
 
-  void _goToMyLocation() {
-    mapController.animateCamera(
-      CameraUpdate.newCameraPosition(
-        CameraPosition(
-          target: _center,
-          zoom: 15.0,
-        ),
-      ),
-    );
-  }
-
-  void _changeMapType() {
-    setState(() {
-      _currentMapType =
-      _currentMapType == MapType.normal ? MapType.satellite : MapType.normal;
-    });
-  }
-
-  // Search Places using Google Places API
   Future<void> _searchPlaces(String query) async {
     if (query.isEmpty) {
       setState(() {
@@ -802,9 +1115,6 @@ class _MapPageState extends State<MapPage> {
       }
     } catch (e) {
       print('Error searching places: $e');
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Error searching. Please try again.')),
-      );
     }
   }
 
@@ -820,250 +1130,32 @@ class _MapPageState extends State<MapPage> {
 
     mapController.animateCamera(
       CameraUpdate.newCameraPosition(
-        CameraPosition(
-          target: position,
-          zoom: 16.0,
-        ),
+        CameraPosition(target: position, zoom: 16.0),
       ),
     );
-
-    // Add marker for searched place
-    setState(() {
-      _markers.add(
-        Marker(
-          markerId: MarkerId('search_${place['place_id']}'),
-          position: position,
-          infoWindow: InfoWindow(
-            title: place['name'],
-            snippet: place['formatted_address'] ?? '',
-          ),
-          icon: BitmapDescriptor.defaultMarkerWithHue(BitmapDescriptor.hueBlue),
-        ),
-      );
-    });
   }
 
-  // Get directions from current location to destination
-  Future<void> _getDirections(LatLng destination) async {
-    final String url =
-        'https://maps.googleapis.com/maps/api/directions/json?origin=${_center.latitude},${_center.longitude}&destination=${destination.latitude},${destination.longitude}&key=$_googleApiKey';
-
-    try {
-      final response = await http.get(Uri.parse(url));
-      if (response.statusCode == 200) {
-        final data = json.decode(response.body);
-
-        if (data['routes'].isEmpty) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(content: Text('No route found')),
-          );
-          return;
-        }
-
-        final route = data['routes'][0];
-        final polylinePoints = route['overview_polyline']['points'];
-        final legs = route['legs'][0];
-
-        setState(() {
-          _destination = destination;
-          _isNavigating = true;
-          _routePoints = _decodePolyline(polylinePoints);
-          _navigationInfo = '${legs['distance']['text']} • ${legs['duration']['text']}';
-
-          _polylines.clear();
-          _polylines.add(
-            Polyline(
-              polylineId: const PolylineId('route'),
-              points: _routePoints,
-              color: Colors.blue,
-              width: 5,
-              patterns: [PatternItem.dot],
-            ),
-          );
-        });
-
-        // Fit bounds to show entire route
-        LatLngBounds bounds = _getLatLngBounds([_center, destination]);
-        mapController.animateCamera(
-          CameraUpdate.newLatLngBounds(bounds, 100),
-        );
-      }
-    } catch (e) {
-      print('Error getting directions: $e');
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Error getting directions')),
-      );
-    }
-  }
-
-  List<LatLng> _decodePolyline(String encoded) {
-    List<LatLng> points = [];
-    int index = 0;
-    int len = encoded.length;
-    int lat = 0;
-    int lng = 0;
-
-    while (index < len) {
-      int b;
-      int shift = 0;
-      int result = 0;
-      do {
-        b = encoded.codeUnitAt(index++) - 63;
-        result |= (b & 0x1f) << shift;
-        shift += 5;
-      } while (b >= 0x20);
-      int dlat = ((result & 1) != 0 ? ~(result >> 1) : (result >> 1));
-      lat += dlat;
-
-      shift = 0;
-      result = 0;
-      do {
-        b = encoded.codeUnitAt(index++) - 63;
-        result |= (b & 0x1f) << shift;
-        shift += 5;
-      } while (b >= 0x20);
-      int dlng = ((result & 1) != 0 ? ~(result >> 1) : (result >> 1));
-      lng += dlng;
-
-      points.add(LatLng(lat / 1E5, lng / 1E5));
-    }
-    return points;
-  }
-
-  LatLngBounds _getLatLngBounds(List<LatLng> points) {
-    double? minLat, maxLat, minLng, maxLng;
-
-    for (var point in points) {
-      if (minLat == null || point.latitude < minLat) minLat = point.latitude;
-      if (maxLat == null || point.latitude > maxLat) maxLat = point.latitude;
-      if (minLng == null || point.longitude < minLng) minLng = point.longitude;
-      if (maxLng == null || point.longitude > maxLng) maxLng = point.longitude;
-    }
-
-    return LatLngBounds(
-      southwest: LatLng(minLat!, minLng!),
-      northeast: LatLng(maxLat!, maxLng!),
-    );
-  }
-
-  void _stopNavigation() {
-    setState(() {
-      _isNavigating = false;
-      _polylines.clear();
-      _destination = null;
-      _navigationInfo = '';
-    });
-  }
-
-  void _showReportsList() {
-    showModalBottomSheet(
-      context: context,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(25)),
+  void _goToMyLocation() {
+    mapController.animateCamera(
+      CameraUpdate.newCameraPosition(
+        CameraPosition(target: _center, zoom: 15.0),
       ),
-      builder: (context) {
-        return Container(
-          padding: const EdgeInsets.all(20),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Center(
-                child: Container(
-                  width: 50,
-                  height: 5,
-                  decoration: BoxDecoration(
-                    color: Colors.grey.shade300,
-                    borderRadius: BorderRadius.circular(10),
-                  ),
-                ),
-              ),
-              const SizedBox(height: 20),
-              const Text(
-                'Pet Reports',
-                style: TextStyle(
-                  fontSize: 24,
-                  fontWeight: FontWeight.bold,
-                ),
-              ),
-              const SizedBox(height: 15),
-              Expanded(
-                child: _petReports.isEmpty
-                    ? Center(
-                  child: Column(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      Icon(
-                        Icons.pets,
-                        size: 80,
-                        color: Colors.grey.shade300,
-                      ),
-                      const SizedBox(height: 15),
-                      Text(
-                        'No reports yet',
-                        style: TextStyle(
-                          fontSize: 18,
-                          color: Colors.grey.shade400,
-                        ),
-                      ),
-                    ],
-                  ),
-                )
-                    : ListView.builder(
-                  itemCount: _petReports.length,
-                  itemBuilder: (context, index) {
-                    final report = _petReports[index];
-                    return Card(
-                      margin: const EdgeInsets.only(bottom: 10),
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(15),
-                      ),
-                      child: ListTile(
-                        contentPadding: const EdgeInsets.all(15),
-                        leading: Container(
-                          padding: const EdgeInsets.all(10),
-                          decoration: BoxDecoration(
-                            color: Colors.red.shade50,
-                            borderRadius: BorderRadius.circular(12),
-                          ),
-                          child: Icon(
-                            Icons.pets,
-                            color: Colors.red.shade400,
-                          ),
-                        ),
-                        title: Text(
-                          report.description.length > 40
-                              ? '${report.description.substring(0, 40)}...'
-                              : report.description,
-                          style: const TextStyle(
-                            fontWeight: FontWeight.bold,
-                          ),
-                        ),
-                        subtitle: Text(
-                          _formatTime(report.timestamp),
-                          style: const TextStyle(color: Colors.grey),
-                        ),
-                        trailing: const Icon(Icons.arrow_forward_ios,
-                            size: 16),
-                        onTap: () {
-                          Navigator.pop(context);
-                          _showPetDetails(report);
-                        },
-                      ),
-                    );
-                  },
-                ),
-              ),
-            ],
-          ),
-        );
-      },
     );
+  }
+
+  void _changeMapType() {
+    setState(() {
+      _currentMapType =
+      _currentMapType == MapType.normal ? MapType.satellite : MapType.normal;
+    });
   }
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      body: Stack(
+      body: _isLoading
+          ? const Center(child: CircularProgressIndicator())
+          : Stack(
         children: [
           GoogleMap(
             onMapCreated: _onMapCreated,
@@ -1082,10 +1174,11 @@ class _MapPageState extends State<MapPage> {
             trafficEnabled: false,
             buildingsEnabled: true,
           ),
-
-          // Search bar at top
           Positioned(
-            top: MediaQuery.of(context).padding.top + 10,
+            top: MediaQuery
+                .of(context)
+                .padding
+                .top + 10,
             left: 15,
             right: 15,
             child: Container(
@@ -1104,7 +1197,7 @@ class _MapPageState extends State<MapPage> {
                 children: [
                   IconButton(
                     icon: const Icon(Icons.menu),
-                    onPressed: _showReportsList,
+                    onPressed: () {},
                     color: Colors.grey.shade700,
                   ),
                   Expanded(
@@ -1114,23 +1207,18 @@ class _MapPageState extends State<MapPage> {
                         hintText: 'Search location...',
                         hintStyle: TextStyle(color: Colors.grey.shade400),
                         border: InputBorder.none,
-                        contentPadding: const EdgeInsets.symmetric(vertical: 15),
+                        contentPadding: const EdgeInsets.symmetric(
+                            vertical: 15),
                       ),
                       onChanged: (value) {
                         setState(() {
                           _isSearching = value.isNotEmpty;
                         });
-                        // Debounce search
                         Future.delayed(const Duration(milliseconds: 500), () {
                           if (value == _searchController.text) {
                             _searchPlaces(value);
                           }
                         });
-                      },
-                      onSubmitted: (value) {
-                        if (value.isNotEmpty) {
-                          _searchPlaces(value);
-                        }
                       },
                     ),
                   ),
@@ -1142,10 +1230,8 @@ class _MapPageState extends State<MapPage> {
                           _searchController.clear();
                           _isSearching = false;
                           _showSearchResults = false;
-                          _searchResults = [];
                         });
                       },
-                      color: Colors.grey.shade700,
                     ),
                   Container(
                     margin: const EdgeInsets.only(right: 5),
@@ -1167,11 +1253,12 @@ class _MapPageState extends State<MapPage> {
               ),
             ),
           ),
-
-          // Search results dropdown
           if (_showSearchResults)
             Positioned(
-              top: MediaQuery.of(context).padding.top + 70,
+              top: MediaQuery
+                  .of(context)
+                  .padding
+                  .top + 70,
               left: 15,
               right: 15,
               child: Container(
@@ -1183,7 +1270,6 @@ class _MapPageState extends State<MapPage> {
                     BoxShadow(
                       color: Colors.black.withOpacity(0.15),
                       blurRadius: 10,
-                      offset: const Offset(0, 3),
                     ),
                   ],
                 ),
@@ -1194,10 +1280,7 @@ class _MapPageState extends State<MapPage> {
                     final place = _searchResults[index];
                     return ListTile(
                       leading: const Icon(Icons.location_on, color: Colors.red),
-                      title: Text(
-                        place['name'],
-                        style: const TextStyle(fontWeight: FontWeight.bold),
-                      ),
+                      title: Text(place['name']),
                       subtitle: Text(
                         place['formatted_address'] ?? '',
                         maxLines: 1,
@@ -1209,82 +1292,11 @@ class _MapPageState extends State<MapPage> {
                 ),
               ),
             ),
-
-          // Navigation info bar
-          if (_isNavigating)
-            Positioned(
-              top: MediaQuery.of(context).padding.top + 70,
-              left: 15,
-              right: 15,
-              child: Container(
-                padding: const EdgeInsets.all(15),
-                decoration: BoxDecoration(
-                  color: Colors.blue.shade400,
-                  borderRadius: BorderRadius.circular(15),
-                  boxShadow: [
-                    BoxShadow(
-                      color: Colors.black.withOpacity(0.15),
-                      blurRadius: 10,
-                      offset: const Offset(0, 3),
-                    ),
-                  ],
-                ),
-                child: Row(
-                  children: [
-                    const Icon(Icons.navigation, color: Colors.white),
-                    const SizedBox(width: 10),
-                    Expanded(
-                      child: Text(
-                        _navigationInfo,
-                        style: const TextStyle(
-                          color: Colors.white,
-                          fontSize: 16,
-                          fontWeight: FontWeight.bold,
-                        ),
-                      ),
-                    ),
-                    IconButton(
-                      icon: const Icon(Icons.close, color: Colors.white),
-                      onPressed: _stopNavigation,
-                    ),
-                  ],
-                ),
-              ),
-            ),
-
-          // List badge indicator
-          if (_petReports.isNotEmpty)
-            Positioned(
-              top: MediaQuery.of(context).padding.top + 15,
-              left: 45,
-              child: Container(
-                padding: const EdgeInsets.all(6),
-                decoration: BoxDecoration(
-                  color: Colors.red,
-                  borderRadius: BorderRadius.circular(12),
-                  border: Border.all(color: Colors.white, width: 2),
-                ),
-                constraints: const BoxConstraints(
-                  minWidth: 20,
-                  minHeight: 20,
-                ),
-                child: Text(
-                  '${_petReports.length}',
-                  style: const TextStyle(
-                    color: Colors.white,
-                    fontSize: 11,
-                    fontWeight: FontWeight.bold,
-                  ),
-                  textAlign: TextAlign.center,
-                ),
-              ),
-            ),
-
-          // List button - REMOVED (integrated into search bar)
-
-          // Map type button
           Positioned(
-            top: MediaQuery.of(context).padding.top + 80,
+            top: MediaQuery
+                .of(context)
+                .padding
+                .top + 80,
             right: 15,
             child: FloatingActionButton(
               mini: true,
@@ -1296,8 +1308,6 @@ class _MapPageState extends State<MapPage> {
               ),
             ),
           ),
-
-          // My location button
           Positioned(
             bottom: 100,
             right: 15,
@@ -1310,8 +1320,6 @@ class _MapPageState extends State<MapPage> {
               ),
             ),
           ),
-
-          // Zoom controls
           Positioned(
             bottom: 180,
             right: 15,
@@ -1337,17 +1345,15 @@ class _MapPageState extends State<MapPage> {
               ],
             ),
           ),
-
-          // Instruction hint
-          if (_petReports.isEmpty)
+          if (_markers.isEmpty && !_isLoading)
             Positioned(
               bottom: 30,
               left: 0,
               right: 0,
               child: Center(
                 child: Container(
-                  padding:
-                  const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
+                  padding: const EdgeInsets.symmetric(
+                      horizontal: 20, vertical: 12),
                   decoration: BoxDecoration(
                     color: Colors.black87,
                     borderRadius: BorderRadius.circular(25),
@@ -1370,6 +1376,10 @@ class _MapPageState extends State<MapPage> {
               ),
             ),
         ],
+      ),
+      bottomNavigationBar: CustomBottomNavBar(
+        currentUserId: widget.userId,
+        currentPage: NavBarPage.location,
       ),
     );
   }

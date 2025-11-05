@@ -1,87 +1,73 @@
+// ------------------------------
+// Imports
+// ------------------------------
 const functions = require('firebase-functions');
 const admin = require('firebase-admin');
 const { GoogleGenerativeAI } = require('@google/generative-ai');
+const vision = require('@google-cloud/vision');
 
-// Initialize Firebase Admin
+// ------------------------------
+// Initialize Firebase Admin SDK
+// ------------------------------
 admin.initializeApp();
+process.env.GOOGLE_APPLICATION_CREDENTIALS = './service-account-key.json';
 
-// Health Check Function
+
+// ------------------------------
+// 1. Health Check Function
+// ------------------------------
 exports.healthCheck = functions.https.onRequest(async (req, res) => {
-  // Set CORS headers (allows UptimeRobot to access)
   res.set('Access-Control-Allow-Origin', '*');
   res.set('Access-Control-Allow-Methods', 'GET');
-  
+
   const checks = {};
   let allHealthy = true;
   const startTime = Date.now();
 
-  // 1. Check Firestore
+  // Firestore
   try {
     await admin.firestore().collection('users').limit(1).get();
-    checks.firestore = {
-      status: 'healthy',
-      message: 'Firestore is accessible'
-    };
+    checks.firestore = { status: 'healthy', message: 'Firestore is accessible' };
   } catch (error) {
-    checks.firestore = {
-      status: 'unhealthy',
-      error: error.message
-    };
+    checks.firestore = { status: 'unhealthy', error: error.message };
     allHealthy = false;
   }
 
-  // 2. Check Authentication
+  // Authentication
   try {
     await admin.auth().listUsers(1);
-    checks.authentication = {
-      status: 'healthy',
-      message: 'Authentication is accessible'
-    };
+    checks.authentication = { status: 'healthy', message: 'Auth is accessible' };
   } catch (error) {
-    checks.authentication = {
-      status: 'unhealthy',
-      error: error.message
-    };
+    checks.authentication = { status: 'unhealthy', error: error.message };
     allHealthy = false;
   }
 
-  // 3. Check Storage
+  // Storage
   try {
     const bucket = admin.storage().bucket();
     await bucket.getFiles({ maxResults: 1 });
-    checks.storage = {
-      status: 'healthy',
-      message: 'Storage is accessible'
-    };
+    checks.storage = { status: 'healthy', message: 'Storage is accessible' };
   } catch (error) {
-    checks.storage = {
-      status: 'unhealthy',
-      error: error.message
-    };
+    checks.storage = { status: 'unhealthy', error: error.message };
     allHealthy = false;
   }
 
-  // 4. Check Critical Collections
+  // Critical Collections
   try {
     const petsSnapshot = await admin.firestore().collection('pets').limit(1).get();
     const petSittersSnapshot = await admin.firestore().collection('petSitter').limit(1).get();
-    
     checks.collections = {
       status: 'healthy',
       pets: petsSnapshot.docs.length > 0 ? 'has data' : 'empty',
       petSitters: petSittersSnapshot.docs.length > 0 ? 'has data' : 'empty'
     };
   } catch (error) {
-    checks.collections = {
-      status: 'unhealthy',
-      error: error.message
-    };
+    checks.collections = { status: 'unhealthy', error: error.message };
     allHealthy = false;
   }
 
   const responseTime = Date.now() - startTime;
 
-  // Return health status
   const response = {
     status: allHealthy ? 'healthy' : 'unhealthy',
     timestamp: new Date().toISOString(),
@@ -90,11 +76,8 @@ exports.healthCheck = functions.https.onRequest(async (req, res) => {
     version: '1.0.0'
   };
 
-  // Log the health check (optional, for your records)
   if (!allHealthy) {
     console.error('Health check failed:', response);
-    
-    // Optionally store failed health checks in Firestore
     try {
       await admin.firestore().collection('health_logs').add({
         ...response,
@@ -105,22 +88,22 @@ exports.healthCheck = functions.https.onRequest(async (req, res) => {
     }
   }
 
-  // Return appropriate status code
   res.status(allHealthy ? 200 : 503).json(response);
 });
 
-// Optional: Scheduled Health Check (runs automatically every 5 minutes)
+// ------------------------------
+// 2. Scheduled Health Check
+// ------------------------------
 exports.scheduledHealthCheck = functions.pubsub
   .schedule('every 5 minutes')
   .onRun(async (context) => {
     const checks = {};
     let allHealthy = true;
 
-    // Run the same checks
     try {
       await admin.firestore().collection('users').limit(1).get();
       checks.firestore = 'healthy';
-    } catch (error) {
+    } catch {
       checks.firestore = 'unhealthy';
       allHealthy = false;
     }
@@ -128,7 +111,7 @@ exports.scheduledHealthCheck = functions.pubsub
     try {
       await admin.auth().listUsers(1);
       checks.authentication = 'healthy';
-    } catch (error) {
+    } catch {
       checks.authentication = 'unhealthy';
       allHealthy = false;
     }
@@ -137,83 +120,126 @@ exports.scheduledHealthCheck = functions.pubsub
       const bucket = admin.storage().bucket();
       await bucket.getFiles({ maxResults: 1 });
       checks.storage = 'healthy';
-    } catch (error) {
+    } catch {
       checks.storage = 'unhealthy';
       allHealthy = false;
     }
 
-    // Store result in Firestore
     await admin.firestore().collection('uptime_logs').add({
       timestamp: admin.firestore.FieldValue.serverTimestamp(),
       status: allHealthy ? 'up' : 'down',
       services: checks
     });
 
-    // If unhealthy, you could send notifications here
     if (!allHealthy) {
       console.error('Scheduled health check failed:', checks);
-      // TODO: Send alert email/notification
+      // TODO: send alert/notification if needed
     }
 
     return null;
   });
-  // Add this import at the top with your other imports
 
-  // Add this somewhere in your file (after your existing functions)
-  exports.validatePetType = functions.https.onCall(async (data, context) => {
-    try {
-      const petType = data.petType;
+// ------------------------------
+// 3. Validate Pet Type (Gemini)
+// ------------------------------
+exports.validatePetType = functions.https.onCall(async (data, context) => {
+  try {
+    const petType = data.petType;
 
-      // Basic validation
-      if (!petType || petType.trim().length === 0) {
-        return { isValid: false, message: 'Pet type cannot be empty.' };
-      }
-
-      // Initialize Gemini
-      const genAI = new GoogleGenerativeAI(functions.config().gemini.api_key);
-      const model = genAI.getGenerativeModel({ model: 'gemini-pro' });
-
-      const prompt = `You are a pet validation expert. Determine if the following text represents a real, legitimate pet animal that people commonly keep as pets.
-
-  Text to validate: "${petType}"
-
-  Rules:
-  - Accept: dogs, cats, birds, fish, rabbits, hamsters, guinea pigs, reptiles, and other legitimate pet animals
-  - Reject: furniture (table, chair), appliances, random objects, nonsensical text, or anything that is clearly not an animal
-  - Be strict but reasonable - exotic pets are acceptable if they are real animals
-
-  Respond with ONLY a JSON object in this exact format:
-  {
-    "isValid": true or false,
-    "reason": "brief explanation"
-  }`;
-
-      const result = await model.generateContent(prompt);
-      const response = await result.response;
-      const text = response.text();
-
-      console.log('Gemini response:', text);
-
-      // Parse the JSON response
-      const jsonMatch = text.match(/\{[\s\S]*\}/);
-      if (!jsonMatch) {
-        throw new Error('Invalid response format from Gemini');
-      }
-
-      const validation = JSON.parse(jsonMatch[0]);
-
-      return {
-        isValid: validation.isValid,
-        message: validation.isValid
-          ? 'Pet type validated successfully.'
-          : `Invalid pet type: ${validation.reason}`
-      };
-
-    } catch (error) {
-      console.error('Gemini validation error:', error);
-      return {
-        isValid: false,
-        message: 'Validation service unavailable. Please try again later.'
-      };
+    if (!petType || petType.trim().length === 0) {
+      return { isValid: false, message: 'Pet type cannot be empty.' };
     }
-  });
+
+    const genAI = new GoogleGenerativeAI(functions.config().gemini.api_key);
+    const model = genAI.getGenerativeModel({ model: 'gemini-pro' });
+
+    const prompt = `You are a pet validation expert. Determine if the following text represents a real, legitimate pet animal that people commonly keep as pets.
+
+Text to validate: "${petType}"
+
+Rules:
+- Accept: dogs, cats, birds, fish, rabbits, hamsters, guinea pigs, reptiles, and other legitimate pet animals
+- Reject: furniture (table, chair), appliances, random objects, or anything not an animal
+- Exotic but real animals are acceptable
+
+Respond ONLY in this JSON format:
+{
+  "isValid": true or false,
+  "reason": "brief explanation"
+}`;
+
+    const result = await model.generateContent(prompt);
+    const response = await result.response;
+    const text = response.text();
+    console.log('Gemini response:', text);
+
+    const jsonMatch = text.match(/\{[\s\S]*\}/);
+    if (!jsonMatch) throw new Error('Invalid response format from Gemini');
+    const validation = JSON.parse(jsonMatch[0]);
+
+    return {
+      isValid: validation.isValid,
+      message: validation.isValid
+        ? 'Pet type validated successfully.'
+        : `Invalid pet type: ${validation.reason}`
+    };
+
+  } catch (error) {
+    console.error('Gemini validation error:', error);
+    return {
+      isValid: false,
+      message: 'Validation service unavailable. Please try again later.'
+    };
+  }
+});
+
+// ------------------------------
+// 4. Validate Pet Image (Vision API)
+// ------------------------------
+exports.validatePetImage = functions.https.onCall(async (data, context) => {
+  try {
+    const imageUrl = data.imageUrl;
+
+    if (!imageUrl) {
+      throw new functions.https.HttpsError(
+        'invalid-argument',
+        'Image URL is required.'
+      );
+    }
+
+    const client = new vision.ImageAnnotatorClient();
+    const [result] = await client.labelDetection(imageUrl);
+    const labels = result.labelAnnotations.map(label => label.description.toLowerCase());
+
+    const petKeywords = [
+      'dog',
+      'cat',
+      'animal',
+      'mammal',
+      'puppy',
+      'kitten',
+      'pet',
+      'rabbit',
+      'hamster',
+      'bird',
+      'fish'
+    ];
+
+    const isPet = labels.some(label => petKeywords.includes(label));
+
+    return {
+      valid: isPet,
+      labels,
+      message: isPet
+        ? 'This image appears to contain a pet.'
+        : 'No recognizable pet detected in the image.'
+    };
+
+  } catch (error) {
+    console.error('Vision API error:', error);
+    throw new functions.https.HttpsError(
+      'internal',
+      'Error validating image. Please try again later.'
+    );
+  }
+});

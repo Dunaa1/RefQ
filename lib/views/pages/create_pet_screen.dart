@@ -181,7 +181,7 @@ class _CreatePetViewState extends State<_CreatePetView> {
     try {
       // Using Gemini API (Google's free AI)
       final response = await http.post(
-        Uri.parse('https://generativelanguage.googleapis.com/v1beta/models/gemini-pro:generateContent?key=YOUR_API_KEY'),
+        Uri.parse('https://generativelanguage.googleapis.com/v1beta/models/gemini-pro:generateContent?key=AIzaSyBtOoQccJHKCdTvaBxXePDxJzV_czjlwxM'),
         headers: {'Content-Type': 'application/json'},
         body: jsonEncode({
           'contents': [{
