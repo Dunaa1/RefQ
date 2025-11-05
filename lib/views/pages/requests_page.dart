@@ -324,7 +324,8 @@ class _RequestsPageState extends State<RequestsPage> {
     final requesterId = data['requesterId'] ?? '';
     final ownerId = data['ownerId'] ?? '';
 
-    final bool showCancelButton = requestStatus.toLowerCase() != 'accepted';
+    // Only show cancel button for sent requests (when current user is the requester)
+    final bool showCancelButton = isSent && requestStatus.toLowerCase() != 'accepted';
 
     String requestedAt = 'N/A';
     try {
