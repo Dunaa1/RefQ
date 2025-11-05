@@ -5,9 +5,6 @@ import 'package:refq_app/views/pages/custom_top_bar.dart';
 import 'package:refq_app/data/notifications_helper.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 
-
-
-
 class RequestsPage extends StatefulWidget {
   final String currentUserId;
 
@@ -104,12 +101,8 @@ class _RequestsPageState extends State<RequestsPage> {
   }
 
   Widget _buildSentRequests() {
-    return StreamBuilder<QuerySnapshot>(
-      stream: FirebaseFirestore.instance
-          .collection('Boarding_Service')
-          .where('userId', isEqualTo: widget.currentUserId)
-          .orderBy('createdAt', descending: true)
-          .snapshots(),
+    return StreamBuilder<List<QuerySnapshot>>(
+      stream: _combinedSentStream(),
       builder: (context, snapshot) {
         if (snapshot.connectionState == ConnectionState.waiting) {
           return const Center(child: CircularProgressIndicator());
@@ -119,7 +112,7 @@ class _RequestsPageState extends State<RequestsPage> {
           return Center(child: Text('Error: ${snapshot.error}'));
         }
 
-        if (!snapshot.hasData || snapshot.data!.docs.isEmpty) {
+        if (!snapshot.hasData) {
           return const Center(
             child: Text(
               'No sent requests',
@@ -128,13 +121,68 @@ class _RequestsPageState extends State<RequestsPage> {
           );
         }
 
+        final boardingDocs = snapshot.data![0].docs;
+        final adoptionDocs = snapshot.data![1].docs;
+
+        if (boardingDocs.isEmpty && adoptionDocs.isEmpty) {
+          return const Center(
+            child: Text(
+              'No sent requests',
+              style: TextStyle(fontSize: 18, color: Colors.grey),
+            ),
+          );
+        }
+
+        // Combine and sort by createdAt/requestedAt
+        final allRequests = <Map<String, dynamic>>[];
+
+        for (var doc in boardingDocs) {
+          final data = doc.data() as Map<String, dynamic>;
+          allRequests.add({
+            'type': 'boarding',
+            'docId': doc.id,
+            'data': data,
+            'timestamp': data['createdAt'],
+          });
+        }
+
+        for (var doc in adoptionDocs) {
+          final data = doc.data() as Map<String, dynamic>;
+          allRequests.add({
+            'type': 'adoption',
+            'docId': doc.id,
+            'data': data,
+            'timestamp': data['requestedAt'],
+          });
+        }
+
+        // Sort by timestamp descending
+        allRequests.sort((a, b) {
+          final aTime = a['timestamp'] as Timestamp?;
+          final bTime = b['timestamp'] as Timestamp?;
+          if (aTime == null || bTime == null) return 0;
+          return bTime.compareTo(aTime);
+        });
+
         return ListView.builder(
           padding: const EdgeInsets.all(16),
-          itemCount: snapshot.data!.docs.length,
+          itemCount: allRequests.length,
           itemBuilder: (context, index) {
-            final doc = snapshot.data!.docs[index];
-            final data = doc.data() as Map<String, dynamic>;
-            return _buildRequestCard(data, isSent: true, docId: doc.id);
+            final request = allRequests[index];
+            if (request['type'] == 'boarding') {
+              return _buildRequestCard(
+                request['data'],
+                isSent: true,
+                docId: request['docId'],
+                isAdoption: false,
+              );
+            } else {
+              return _buildAdoptionCard(
+                request['data'],
+                isSent: true,
+                docId: request['docId'],
+              );
+            }
           },
         );
       },
@@ -142,11 +190,8 @@ class _RequestsPageState extends State<RequestsPage> {
   }
 
   Widget _buildReceivedRequests() {
-    return StreamBuilder<QuerySnapshot>(
-      stream: FirebaseFirestore.instance
-          .collection('Boarding_Service')
-          .orderBy('createdAt', descending: true)
-          .snapshots(),
+    return StreamBuilder<List<QuerySnapshot>>(
+      stream: _combinedReceivedStream(),
       builder: (context, snapshot) {
         if (snapshot.connectionState == ConnectionState.waiting) {
           return const Center(child: CircularProgressIndicator());
@@ -156,7 +201,7 @@ class _RequestsPageState extends State<RequestsPage> {
           return Center(child: Text('Error: ${snapshot.error}'));
         }
 
-        if (!snapshot.hasData || snapshot.data!.docs.isEmpty) {
+        if (!snapshot.hasData) {
           return const Center(
             child: Text(
               'No received requests',
@@ -165,12 +210,17 @@ class _RequestsPageState extends State<RequestsPage> {
           );
         }
 
-        final filteredDocs = snapshot.data!.docs.where((doc) {
+        final boardingDocs = snapshot.data![0].docs.where((doc) {
           final data = doc.data() as Map<String, dynamic>;
           return data['petSitterId'] == widget.currentUserId;
         }).toList();
 
-        if (filteredDocs.isEmpty) {
+        final adoptionDocs = snapshot.data![1].docs.where((doc) {
+          final data = doc.data() as Map<String, dynamic>;
+          return data['ownerId'] == widget.currentUserId;
+        }).toList();
+
+        if (boardingDocs.isEmpty && adoptionDocs.isEmpty) {
           return const Center(
             child: Text(
               'No received requests',
@@ -179,14 +229,306 @@ class _RequestsPageState extends State<RequestsPage> {
           );
         }
 
+        // Combine and sort
+        final allRequests = <Map<String, dynamic>>[];
+
+        for (var doc in boardingDocs) {
+          final data = doc.data() as Map<String, dynamic>;
+          allRequests.add({
+            'type': 'boarding',
+            'docId': doc.id,
+            'data': data,
+            'timestamp': data['createdAt'],
+          });
+        }
+
+        for (var doc in adoptionDocs) {
+          final data = doc.data() as Map<String, dynamic>;
+          allRequests.add({
+            'type': 'adoption',
+            'docId': doc.id,
+            'data': data,
+            'timestamp': data['requestedAt'],
+          });
+        }
+
+        allRequests.sort((a, b) {
+          final aTime = a['timestamp'] as Timestamp?;
+          final bTime = b['timestamp'] as Timestamp?;
+          if (aTime == null || bTime == null) return 0;
+          return bTime.compareTo(aTime);
+        });
+
         return ListView.builder(
           padding: const EdgeInsets.all(16),
-          itemCount: filteredDocs.length,
+          itemCount: allRequests.length,
           itemBuilder: (context, index) {
-            final doc = filteredDocs[index];
-            final data = doc.data() as Map<String, dynamic>;
-            return _buildRequestCard(data, isSent: false, docId: doc.id);
+            final request = allRequests[index];
+            if (request['type'] == 'boarding') {
+              return _buildRequestCard(
+                request['data'],
+                isSent: false,
+                docId: request['docId'],
+                isAdoption: false,
+              );
+            } else {
+              return _buildAdoptionCard(
+                request['data'],
+                isSent: false,
+                docId: request['docId'],
+              );
+            }
           },
+        );
+      },
+    );
+  }
+
+  Stream<List<QuerySnapshot>> _combinedSentStream() {
+    final boardingStream = FirebaseFirestore.instance
+        .collection('Boarding_Service')
+        .where('userId', isEqualTo: widget.currentUserId)
+        .snapshots();
+
+    final adoptionStream = FirebaseFirestore.instance
+        .collection('Adoption_Service')
+        .where('requesterId', isEqualTo: widget.currentUserId)
+        .snapshots();
+
+    return boardingStream.asyncExpand((boardingSnapshot) {
+      return adoptionStream.map((adoptionSnapshot) {
+        return [boardingSnapshot, adoptionSnapshot];
+      });
+    });
+  }
+
+  Stream<List<QuerySnapshot>> _combinedReceivedStream() {
+    final boardingStream = FirebaseFirestore.instance
+        .collection('Boarding_Service')
+        .snapshots();
+
+    final adoptionStream = FirebaseFirestore.instance
+        .collection('Adoption_Service')
+        .snapshots();
+
+    return boardingStream.asyncExpand((boardingSnapshot) {
+      return adoptionStream.map((adoptionSnapshot) {
+        return [boardingSnapshot, adoptionSnapshot];
+      });
+    });
+  }
+
+  Widget _buildAdoptionCard(Map<String, dynamic> data, {required bool isSent, required String docId}) {
+    final petName = data['petName'] ?? 'Unknown Pet';
+    final requestStatus = data['request_status'] ?? 'pending';
+    final requesterId = data['requesterId'] ?? '';
+    final ownerId = data['ownerId'] ?? '';
+
+    final bool showCancelButton = requestStatus.toLowerCase() != 'accepted';
+
+    String requestedAt = 'N/A';
+    try {
+      if (data['requestedAt'] != null) {
+        final DateTime date = (data['requestedAt'] as Timestamp).toDate();
+        requestedAt = '${date.day}/${date.month}/${date.year}';
+      }
+    } catch (e) {
+      print('Error formatting date: $e');
+    }
+
+    Color statusColor;
+    switch (requestStatus.toLowerCase()) {
+      case 'accepted':
+        statusColor = Colors.green;
+        break;
+      case 'rejected':
+        statusColor = Colors.red;
+        break;
+      default:
+        statusColor = Colors.orange;
+    }
+
+    return FutureBuilder<DocumentSnapshot>(
+      future: isSent && ownerId.isNotEmpty
+          ? FirebaseFirestore.instance.collection('users').doc(ownerId).get()
+          : !isSent && requesterId.isNotEmpty
+          ? FirebaseFirestore.instance.collection('users').doc(requesterId).get()
+          : null,
+      builder: (context, userSnapshot) {
+        String displayName;
+
+        if (isSent) {
+          if (userSnapshot.connectionState == ConnectionState.waiting) {
+            displayName = 'To: ...';
+          } else if (userSnapshot.hasData && userSnapshot.data != null && userSnapshot.data!.exists) {
+            final userData = userSnapshot.data!.data() as Map<String, dynamic>?;
+            final ownerName = userData?['name'] ?? 'Unknown Owner';
+            displayName = 'To: $ownerName';
+          } else {
+            displayName = 'To: Unknown Owner';
+          }
+        } else {
+          if (userSnapshot.connectionState == ConnectionState.waiting) {
+            displayName = 'From: ...';
+          } else if (userSnapshot.hasData && userSnapshot.data != null && userSnapshot.data!.exists) {
+            final userData = userSnapshot.data!.data() as Map<String, dynamic>?;
+            final requesterName = userData?['name'] ?? 'Unknown User';
+            displayName = 'From: $requesterName';
+          } else {
+            displayName = 'From: Unknown User';
+          }
+        }
+
+        return Container(
+          margin: const EdgeInsets.only(bottom: 16),
+          decoration: BoxDecoration(
+            color: Colors.white,
+            borderRadius: BorderRadius.circular(16),
+            boxShadow: [
+              BoxShadow(
+                color: Colors.grey.withOpacity(0.15),
+                blurRadius: 10,
+                offset: const Offset(0, 4),
+                spreadRadius: 0,
+              ),
+            ],
+          ),
+          child: Column(
+            children: [
+              // Header with gradient
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+                decoration: BoxDecoration(
+                  gradient: LinearGradient(
+                    colors: [
+                      Color(0xFF0C1B4D),
+                      Color(0xFF1E3A8A),
+                    ],
+                    begin: Alignment.topLeft,
+                    end: Alignment.bottomRight,
+                  ),
+                  borderRadius: const BorderRadius.only(
+                    topLeft: Radius.circular(16),
+                    topRight: Radius.circular(16),
+                  ),
+                ),
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Row(
+                            children: [
+                              const Icon(Icons.favorite, color: Colors.white, size: 14),
+                              const SizedBox(width: 4),
+                              const Text(
+                                'ADOPTION REQUEST',
+                                style: TextStyle(
+                                  fontSize: 11,
+                                  fontWeight: FontWeight.w600,
+                                  color: Colors.white,
+                                  letterSpacing: 0.5,
+                                ),
+                              ),
+                            ],
+                          ),
+                          const SizedBox(height: 4),
+                          Text(
+                            displayName,
+                            style: const TextStyle(
+                              fontSize: 14,
+                              fontWeight: FontWeight.w600,
+                              color: Colors.white,
+                            ),
+                          ),
+                          const SizedBox(height: 2),
+                          Row(
+                            children: [
+                              const Icon(Icons.pets, color: Colors.white, size: 16),
+                              const SizedBox(width: 4),
+                              Text(
+                                petName,
+                                style: const TextStyle(
+                                  fontSize: 16,
+                                  color: Colors.white,
+                                  fontWeight: FontWeight.bold,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ],
+                      ),
+                    ),
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 10,
+                        vertical: 4,
+                      ),
+                      decoration: BoxDecoration(
+                        color: statusColor,
+                        borderRadius: BorderRadius.circular(20),
+                      ),
+                      child: Text(
+                        requestStatus.toUpperCase(),
+                        style: const TextStyle(
+                          color: Colors.white,
+                          fontWeight: FontWeight.bold,
+                          fontSize: 10,
+                          letterSpacing: 0.5,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+
+              // Body content
+              Padding(
+                padding: const EdgeInsets.all(12),
+                child: Column(
+                  children: [
+                    _buildInfoRow(
+                      icon: Icons.calendar_today,
+                      value: 'Requested: $requestedAt',
+                      iconColor: Color(0xFF0C1B4D),
+                    ),
+
+                    // Cancel button - aligned to the right
+                    if (showCancelButton) ...[
+                      const SizedBox(height: 12),
+                      Align(
+                        alignment: Alignment.centerRight,
+                        child: ElevatedButton.icon(
+                          onPressed: () => _showCancelAdoptionDialog(docId),
+                          icon: const Icon(Icons.cancel_outlined, size: 16),
+                          label: const Text(
+                            'Cancel Request',
+                            style: TextStyle(
+                              fontWeight: FontWeight.bold,
+                              fontSize: 13,
+                            ),
+                          ),
+                          style: ElevatedButton.styleFrom(
+                            backgroundColor: Colors.red,
+                            foregroundColor: Colors.white,
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 16,
+                              vertical: 8,
+                            ),
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(8),
+                            ),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+            ],
+          ),
         );
       },
     );
@@ -261,8 +603,6 @@ class _RequestsPageState extends State<RequestsPage> {
 
                   await _cancelRequest(docId, cancelledBySitter: isSitter);
                 },
-
-
                 style: ElevatedButton.styleFrom(
                   backgroundColor: Colors.transparent,
                   shadowColor: Colors.transparent,
@@ -284,6 +624,122 @@ class _RequestsPageState extends State<RequestsPage> {
         );
       },
     );
+  }
+
+  Future<void> _showCancelAdoptionDialog(String docId) async {
+    return showDialog(
+      context: context,
+      builder: (BuildContext context) {
+        return AlertDialog(
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(16),
+          ),
+          title: const Text(
+            'Cancel Adoption Request',
+            style: TextStyle(
+              fontWeight: FontWeight.bold,
+              color: Color(0xFF0C1B4D),
+            ),
+          ),
+          content: const Text(
+            'Are you sure you want to cancel this adoption request? This action cannot be undone.',
+            style: TextStyle(fontSize: 16),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(context).pop(),
+              child: const Text(
+                'No',
+                style: TextStyle(
+                  color: Colors.grey,
+                  fontSize: 16,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ),
+            Container(
+              decoration: BoxDecoration(
+                gradient: const LinearGradient(
+                  colors: [
+                    Color(0xFF0C1B4D),
+                    Color(0xFF1E3A8A),
+                  ],
+                  begin: Alignment.topLeft,
+                  end: Alignment.bottomRight,
+                ),
+                borderRadius: BorderRadius.circular(8),
+              ),
+              child: ElevatedButton(
+                onPressed: () async {
+                  Navigator.of(context).pop();
+                  await _cancelAdoptionRequest(docId);
+                },
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: Colors.transparent,
+                  shadowColor: Colors.transparent,
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(8),
+                  ),
+                ),
+                child: const Text(
+                  'Yes, Cancel',
+                  style: TextStyle(
+                    fontSize: 16,
+                    fontWeight: FontWeight.bold,
+                    color: Colors.white,
+                  ),
+                ),
+              ),
+            ),
+          ],
+        );
+      },
+    );
+  }
+
+  Future<void> _cancelAdoptionRequest(String docId) async {
+    try {
+      final adoptionSnapshot = await FirebaseFirestore.instance
+          .collection('Adoption_Service')
+          .doc(docId)
+          .get();
+
+      if (!adoptionSnapshot.exists) {
+        throw Exception("Adoption request not found");
+      }
+
+      final adoptionData = adoptionSnapshot.data() as Map<String, dynamic>;
+      final requesterId = adoptionData['requesterId'];
+      final ownerId = adoptionData['ownerId'];
+      final currentUserId = widget.currentUserId;
+
+      // Delete the adoption request
+      await FirebaseFirestore.instance
+          .collection('Adoption_Service')
+          .doc(docId)
+          .delete();
+
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Adoption request cancelled successfully.'),
+            backgroundColor: Colors.green,
+            duration: Duration(seconds: 2),
+          ),
+        );
+      }
+    } catch (e) {
+      print('Error cancelling adoption request: $e');
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('Error cancelling adoption request: $e'),
+            backgroundColor: Colors.red,
+            duration: const Duration(seconds: 3),
+          ),
+        );
+      }
+    }
   }
 
   Future<void> _cancelRequest(String docId, {required bool cancelledBySitter}) async {
@@ -409,9 +865,7 @@ class _RequestsPageState extends State<RequestsPage> {
     }
   }
 
-
-
-  Widget _buildRequestCard(Map<String, dynamic> data, {required bool isSent, required String docId}) {
+  Widget _buildRequestCard(Map<String, dynamic> data, {required bool isSent, required String docId, required bool isAdoption}) {
     final petDetails = (data['petDetails'] as List?)?.isNotEmpty == true
         ? data['petDetails'][0]
         : null;

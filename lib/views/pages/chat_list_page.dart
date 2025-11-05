@@ -231,9 +231,9 @@ class _ChatListPageState extends State<ChatListPage> {
                             userData['photoURL'] ??
                             '';
 
-                        // Filter based on search query
+                        // Filter based on search query - only show names that start with the search query
                         if (_searchQuery.isNotEmpty &&
-                            !otherUserName.toLowerCase().contains(_searchQuery)) {
+                            !otherUserName.toLowerCase().startsWith(_searchQuery)) {
                           return const SizedBox.shrink();
                         }
 
