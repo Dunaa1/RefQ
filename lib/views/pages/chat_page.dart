@@ -5,6 +5,7 @@ import 'package:image_picker/image_picker.dart';
 import 'dart:io';
 import 'package:refq_app/data/notifications_helper.dart';
 
+
 import 'chat_models.dart';
 import 'chat_service.dart';
 
@@ -35,7 +36,6 @@ class _ChatPageState extends State<ChatPage> {
   String? _chatRoomId;
   bool _isLoading = true;
   bool _isUploadingImage = false;
-  String? _editingMessageId;
 
   @override
   void initState() {
@@ -64,22 +64,9 @@ class _ChatPageState extends State<ChatPage> {
     }
   }
 
-  // Check if message can be edited/deleted (within 3 hours)
-  bool _canModifyMessage(DateTime messageTimestamp) {
-    final now = DateTime.now();
-    final difference = now.difference(messageTimestamp);
-    return difference.inHours < 3;
-  }
-
   Future<void> _sendMessage() async {
     final text = _messageController.text.trim();
     if (text.isEmpty || _chatRoomId == null) return;
-
-    // If editing, update the message
-    if (_editingMessageId != null) {
-      await _editMessage(_editingMessageId!, text);
-      return;
-    }
 
     _messageController.clear();
 
@@ -90,7 +77,6 @@ class _ChatPageState extends State<ChatPage> {
         receiverId: widget.otherUserId,
         message: text,
       );
-
       // 🔔 Send push notification to the receiver
       final receiverDoc = await FirebaseFirestore.instance
           .collection('users')
@@ -104,7 +90,9 @@ class _ChatPageState extends State<ChatPage> {
           title: 'New Message',
           body: text,
         );
+
       }
+
 
       // Scroll to most recent
       if (_scrollController.hasClients) {
@@ -119,251 +107,6 @@ class _ChatPageState extends State<ChatPage> {
         SnackBar(content: Text('Failed to send: $e')),
       );
     }
-  }
-
-  Future<void> _editMessage(String messageId, String newText) async {
-    if (_chatRoomId == null) return;
-
-    try {
-      // Update the message
-      await FirebaseFirestore.instance
-          .collection('chatRooms')
-          .doc(_chatRoomId)
-          .collection('messages')
-          .doc(messageId)
-          .update({
-        'message': newText,
-        'isEdited': true,
-        'editedAt': FieldValue.serverTimestamp(),
-      });
-
-      // Check if this is the last message and update chat room if needed
-      final messagesSnapshot = await FirebaseFirestore.instance
-          .collection('chatRooms')
-          .doc(_chatRoomId)
-          .collection('messages')
-          .orderBy('timestamp', descending: true)
-          .limit(1)
-          .get();
-
-      if (messagesSnapshot.docs.isNotEmpty) {
-        final lastMessage = messagesSnapshot.docs.first;
-        // If the edited message is the last message, update the chat room
-        if (lastMessage.id == messageId) {
-          await FirebaseFirestore.instance
-              .collection('chatRooms')
-              .doc(_chatRoomId)
-              .update({
-            'lastMessage': newText,
-          });
-        }
-      }
-
-      setState(() {
-        _editingMessageId = null;
-        _messageController.clear();
-      });
-
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Message updated'),
-          backgroundColor: Colors.green,
-          duration: Duration(seconds: 1),
-        ),
-      );
-    } catch (e) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Failed to edit message: $e')),
-      );
-    }
-  }
-
-  Future<void> _deleteMessage(String messageId, bool isImage, String? imageUrl) async {
-    if (_chatRoomId == null) return;
-
-    try {
-      // If it's an image, delete from storage first
-      if (isImage && imageUrl != null) {
-        try {
-          final ref = FirebaseStorage.instance.refFromURL(imageUrl);
-          await ref.delete();
-        } catch (e) {
-          print('Error deleting image from storage: $e');
-        }
-      }
-
-      // Delete the message document
-      await FirebaseFirestore.instance
-          .collection('chatRooms')
-          .doc(_chatRoomId)
-          .collection('messages')
-          .doc(messageId)
-          .delete();
-
-      // Update the chat room's lastMessage if this was the last message
-      final messagesSnapshot = await FirebaseFirestore.instance
-          .collection('chatRooms')
-          .doc(_chatRoomId)
-          .collection('messages')
-          .orderBy('timestamp', descending: true)
-          .limit(1)
-          .get();
-
-      if (messagesSnapshot.docs.isEmpty) {
-        // No messages left - update to empty
-        await FirebaseFirestore.instance
-            .collection('chatRooms')
-            .doc(_chatRoomId)
-            .update({
-          'lastMessage': '',
-          'lastMessageTime': FieldValue.serverTimestamp(),
-          'lastSenderId': '',
-        });
-      } else {
-        // Update to the new last message
-        final newLastMessage = messagesSnapshot.docs.first;
-        final newLastMessageData = newLastMessage.data();
-
-        await FirebaseFirestore.instance
-            .collection('chatRooms')
-            .doc(_chatRoomId)
-            .update({
-          'lastMessage': newLastMessageData['isImage'] == true
-              ? '📸 Photo'
-              : newLastMessageData['message'],
-          'lastMessageTime': newLastMessageData['timestamp'],
-          'lastSenderId': newLastMessageData['senderId'],
-        });
-      }
-
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Message deleted'),
-          backgroundColor: Colors.green,
-          duration: Duration(seconds: 1),
-        ),
-      );
-    } catch (e) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Failed to delete message: $e')),
-      );
-    }
-  }
-
-  void _showMessageOptions(ChatMessage message, bool isImage) {
-    // Check if message can still be modified (within 3 hours)
-    final canModify = _canModifyMessage(message.timestamp);
-
-    if (!canModify) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Messages can only be edited or deleted within 3 hours'),
-          backgroundColor: Colors.orange,
-          duration: Duration(seconds: 2),
-        ),
-      );
-      return;
-    }
-
-    showModalBottomSheet(
-      context: context,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
-      ),
-      builder: (context) {
-        return SafeArea(
-          child: Wrap(
-            children: [
-              // Edit option (only for text messages)
-              if (!isImage)
-                ListTile(
-                  leading: const Icon(Icons.edit, color: Color(0xFF0C1B4D)),
-                  title: const Text('Edit Message'),
-                  onTap: () {
-                    Navigator.pop(context);
-                    setState(() {
-                      _editingMessageId = message.id;
-                      _messageController.text = message.message;
-                    });
-                  },
-                ),
-              // Delete option
-              ListTile(
-                leading: const Icon(Icons.delete, color: Colors.red),
-                title: const Text('Delete Message'),
-                onTap: () {
-                  Navigator.pop(context);
-                  _showDeleteConfirmation(message.id, isImage, message.message);
-                },
-              ),
-              const Divider(),
-              ListTile(
-                leading: const Icon(Icons.close, color: Colors.grey),
-                title: const Text('Cancel'),
-                onTap: () => Navigator.pop(context),
-              ),
-            ],
-          ),
-        );
-      },
-    );
-  }
-
-  void _showDeleteConfirmation(String messageId, bool isImage, String messageContent) {
-    showDialog(
-      context: context,
-      builder: (BuildContext context) {
-        return AlertDialog(
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(16),
-          ),
-          title: const Text(
-            'Delete Message',
-            style: TextStyle(
-              fontWeight: FontWeight.bold,
-              color: Color(0xFF0C1B4D),
-            ),
-          ),
-          content: const Text(
-            'Are you sure you want to delete this message? This action cannot be undone.',
-            style: TextStyle(fontSize: 16),
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.of(context).pop(),
-              child: const Text(
-                'Cancel',
-                style: TextStyle(
-                  color: Colors.grey,
-                  fontSize: 16,
-                  fontWeight: FontWeight.w600,
-                ),
-              ),
-            ),
-            ElevatedButton(
-              onPressed: () async {
-                Navigator.of(context).pop();
-                await _deleteMessage(messageId, isImage, isImage ? messageContent : null);
-              },
-              style: ElevatedButton.styleFrom(
-                backgroundColor: Colors.red,
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(8),
-                ),
-              ),
-              child: const Text(
-                'Delete',
-                style: TextStyle(
-                  fontSize: 16,
-                  fontWeight: FontWeight.bold,
-                  color: Colors.white,
-                ),
-              ),
-            ),
-          ],
-        );
-      },
-    );
   }
 
   void _showImagePickerOptions() {
@@ -438,7 +181,6 @@ class _ChatPageState extends State<ChatPage> {
         message: imageUrl,
         isImage: true,
       );
-
       // 🔔 Send push notification for image
       final receiverDoc = await FirebaseFirestore.instance
           .collection('users')
@@ -453,6 +195,7 @@ class _ChatPageState extends State<ChatPage> {
           body: '${widget.otherUserName} sent you a photo 📸',
         );
       }
+
 
       // Scroll to bottom
       if (_scrollController.hasClients) {
@@ -526,7 +269,7 @@ class _ChatPageState extends State<ChatPage> {
         flexibleSpace: Container(
           decoration: const BoxDecoration(
             gradient: LinearGradient(
-              colors: [Color(0xFF64ADEF), Color(0xFFC2EBFF)],
+              colors: [Color(0xFF64ADEF), Color(0xFFC2EBFF), ],
               begin: Alignment.topLeft,
               end: Alignment.bottomRight,
             ),
@@ -539,37 +282,6 @@ class _ChatPageState extends State<ChatPage> {
           ? const Center(child: CircularProgressIndicator())
           : Column(
         children: [
-          // Editing indicator
-          if (_editingMessageId != null)
-            Container(
-              padding: const EdgeInsets.all(8),
-              color: Colors.blue[50],
-              child: Row(
-                children: [
-                  const Icon(Icons.edit, size: 18, color: Color(0xFF0C1B4D)),
-                  const SizedBox(width: 8),
-                  const Expanded(
-                    child: Text(
-                      'Editing message...',
-                      style: TextStyle(
-                        color: Color(0xFF0C1B4D),
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
-                  ),
-                  IconButton(
-                    icon: const Icon(Icons.close, size: 20),
-                    onPressed: () {
-                      setState(() {
-                        _editingMessageId = null;
-                        _messageController.clear();
-                      });
-                    },
-                  ),
-                ],
-              ),
-            ),
-
           // Messages
           Expanded(
             child: (_chatRoomId == null)
@@ -650,15 +362,14 @@ class _ChatPageState extends State<ChatPage> {
             child: SafeArea(
               child: Row(
                 children: [
-                  // Image picker button (hide when editing)
-                  if (_editingMessageId == null)
-                    IconButton(
-                      icon: const Icon(
-                        Icons.image,
-                        color: Color(0xFF0C1B4D),
-                      ),
-                      onPressed: _isUploadingImage ? null : _showImagePickerOptions,
+                  // Image picker button
+                  IconButton(
+                    icon: const Icon(
+                      Icons.image,
+                      color: Color(0xFF0C1B4D),
                     ),
+                    onPressed: _isUploadingImage ? null : _showImagePickerOptions,
+                  ),
                   Expanded(
                     child: Container(
                       decoration: BoxDecoration(
@@ -667,12 +378,10 @@ class _ChatPageState extends State<ChatPage> {
                       ),
                       child: TextField(
                         controller: _messageController,
-                        decoration: InputDecoration(
-                          hintText: _editingMessageId != null
-                              ? 'Edit your message...'
-                              : 'Type a message...',
+                        decoration: const InputDecoration(
+                          hintText: 'Type a message...',
                           border: InputBorder.none,
-                          contentPadding: const EdgeInsets.symmetric(
+                          contentPadding: EdgeInsets.symmetric(
                             horizontal: 20,
                             vertical: 12,
                           ),
@@ -685,17 +394,12 @@ class _ChatPageState extends State<ChatPage> {
                   ),
                   const SizedBox(width: 8),
                   Container(
-                    decoration: BoxDecoration(
-                      color: _editingMessageId != null
-                          ? Colors.green
-                          : const Color(0xFF0C1B4D),
+                    decoration: const BoxDecoration(
+                      color: Color(0xFF0C1B4D),
                       shape: BoxShape.circle,
                     ),
                     child: IconButton(
-                      icon: Icon(
-                        _editingMessageId != null ? Icons.check : Icons.send,
-                        color: Colors.white,
-                      ),
+                      icon: const Icon(Icons.send, color: Colors.white),
                       onPressed: _sendMessage,
                     ),
                   ),
@@ -762,114 +466,89 @@ class _ChatPageState extends State<ChatPage> {
             const SizedBox(width: 8),
           ],
           Flexible(
-            child: GestureDetector(
-              onLongPress: isMe
-                  ? () => _showMessageOptions(message, isImage)
-                  : null,
-              child: Column(
-                crossAxisAlignment: isMe ? CrossAxisAlignment.end : CrossAxisAlignment.start,
-                children: [
-                  Container(
-                    padding: isImage
-                        ? const EdgeInsets.all(4)
-                        : const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
-                    decoration: BoxDecoration(
-                      color: isMe ? const Color(0xFF0C1B4D) : Colors.white,
-                      borderRadius: BorderRadius.only(
-                        topLeft: const Radius.circular(20),
-                        topRight: const Radius.circular(20),
-                        bottomLeft: Radius.circular(isMe ? 20 : 4),
-                        bottomRight: Radius.circular(isMe ? 4 : 20),
-                      ),
-                      boxShadow: [
-                        BoxShadow(
-                          color: Colors.black.withOpacity(0.05),
-                          blurRadius: 5,
-                          offset: const Offset(0, 2),
-                        ),
-                      ],
+            child: Column(
+              crossAxisAlignment: isMe ? CrossAxisAlignment.end : CrossAxisAlignment.start,
+              children: [
+                Container(
+                  padding: isImage
+                      ? const EdgeInsets.all(4)
+                      : const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+                  decoration: BoxDecoration(
+                    color: isMe ? const Color(0xFF0C1B4D) : Colors.white,
+                    borderRadius: BorderRadius.only(
+                      topLeft: const Radius.circular(20),
+                      topRight: const Radius.circular(20),
+                      bottomLeft: Radius.circular(isMe ? 20 : 4),
+                      bottomRight: Radius.circular(isMe ? 4 : 20),
                     ),
-                    child: isImage
-                        ? ClipRRect(
-                      borderRadius: BorderRadius.circular(16),
-                      child: GestureDetector(
-                        onTap: () {
-                          // Show full screen image
-                          Navigator.push(
-                            context,
-                            MaterialPageRoute(
-                              builder: (_) => FullScreenImage(imageUrl: message.message),
+                    boxShadow: [
+                      BoxShadow(
+                        color: Colors.black.withOpacity(0.05),
+                        blurRadius: 5,
+                        offset: const Offset(0, 2),
+                      ),
+                    ],
+                  ),
+                  child: isImage
+                      ? ClipRRect(
+                    borderRadius: BorderRadius.circular(16),
+                    child: GestureDetector(
+                      onTap: () {
+                        // Show full screen image
+                        Navigator.push(
+                          context,
+                          MaterialPageRoute(
+                            builder: (_) => FullScreenImage(imageUrl: message.message),
+                          ),
+                        );
+                      },
+                      child: Image.network(
+                        message.message,
+                        width: 200,
+                        fit: BoxFit.cover,
+                        loadingBuilder: (context, child, loadingProgress) {
+                          if (loadingProgress == null) return child;
+                          return Container(
+                            width: 200,
+                            height: 200,
+                            alignment: Alignment.center,
+                            child: CircularProgressIndicator(
+                              value: loadingProgress.expectedTotalBytes != null
+                                  ? loadingProgress.cumulativeBytesLoaded /
+                                  loadingProgress.expectedTotalBytes!
+                                  : null,
                             ),
                           );
                         },
-                        child: Image.network(
-                          message.message,
-                          width: 200,
-                          fit: BoxFit.cover,
-                          loadingBuilder: (context, child, loadingProgress) {
-                            if (loadingProgress == null) return child;
-                            return Container(
-                              width: 200,
-                              height: 200,
-                              alignment: Alignment.center,
-                              child: CircularProgressIndicator(
-                                value: loadingProgress.expectedTotalBytes != null
-                                    ? loadingProgress.cumulativeBytesLoaded /
-                                    loadingProgress.expectedTotalBytes!
-                                    : null,
-                              ),
-                            );
-                          },
-                          errorBuilder: (context, error, stackTrace) {
-                            return Container(
-                              width: 200,
-                              height: 200,
-                              color: Colors.grey[300],
-                              child: const Icon(
-                                Icons.broken_image,
-                                size: 50,
-                                color: Colors.grey,
-                              ),
-                            );
-                          },
-                        ),
-                      ),
-                    )
-                        : Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          message.message,
-                          style: TextStyle(
-                            color: isMe ? Colors.white : Colors.black87,
-                            fontSize: 15,
-                          ),
-                        ),
-                        // Show "edited" indicator if message was edited
-                        if (message.isEdited == true)
-                          Padding(
-                            padding: const EdgeInsets.only(top: 4),
-                            child: Text(
-                              'edited',
-                              style: TextStyle(
-                                color: isMe
-                                    ? Colors.white.withOpacity(0.7)
-                                    : Colors.grey,
-                                fontSize: 10,
-                                fontStyle: FontStyle.italic,
-                              ),
+                        errorBuilder: (context, error, stackTrace) {
+                          return Container(
+                            width: 200,
+                            height: 200,
+                            color: Colors.grey[300],
+                            child: const Icon(
+                              Icons.broken_image,
+                              size: 50,
+                              color: Colors.grey,
                             ),
-                          ),
-                      ],
+                          );
+                        },
+                      ),
+                    ),
+                  )
+                      : Text(
+                    message.message,
+                    style: TextStyle(
+                      color: isMe ? Colors.white : Colors.black87,
+                      fontSize: 15,
                     ),
                   ),
-                  const SizedBox(height: 4),
-                  Text(
-                    _formatTime(message.timestamp),
-                    style: TextStyle(fontSize: 11, color: Colors.grey[600]),
-                  ),
-                ],
-              ),
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  _formatTime(message.timestamp),
+                  style: TextStyle(fontSize: 11, color: Colors.grey[600]),
+                ),
+              ],
             ),
           ),
           if (isMe) const SizedBox(width: 8),

@@ -7,7 +7,6 @@ class ChatMessage {
   final String message;
   final DateTime timestamp;
   final bool isRead;
-  final bool isEdited; // ✅ Added field
 
   ChatMessage({
     required this.id,
@@ -16,7 +15,6 @@ class ChatMessage {
     required this.message,
     required this.timestamp,
     this.isRead = false,
-    this.isEdited = false, // ✅ Added default value
   });
 
   factory ChatMessage.fromFirestore(DocumentSnapshot doc) {
@@ -37,7 +35,6 @@ class ChatMessage {
       message: data['message'] ?? '',
       timestamp: messageTime,
       isRead: data['isRead'] ?? false,
-      isEdited: data['isEdited'] ?? false, // ✅ Added field
     );
   }
 
@@ -48,7 +45,6 @@ class ChatMessage {
       'message': message,
       'timestamp': Timestamp.fromDate(timestamp),
       'isRead': isRead,
-      'isEdited': isEdited, // ✅ Added field
     };
   }
 }
@@ -108,7 +104,6 @@ class ChatRoom {
       unreadCount: unreadCountMap,
     );
   }
-
   Map<String, dynamic> toMap() {
     return {
       'participants': participants,
