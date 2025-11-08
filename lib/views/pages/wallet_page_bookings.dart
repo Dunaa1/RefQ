@@ -621,7 +621,7 @@ class _WalletPageState extends State<WalletPage> {
                     Center(
                       child: Text(
                         currentStatus == 'completed'
-                            ? (hasRated ? 'Already rated ⭐' : 'Tap to rate pet sitter')
+                            ? (hasRated ? 'Already rated ⭐' : 'Tap to rate pet sitter ⭐')
                             : 'Tap to complete payment',
                         style: TextStyle(
                           fontSize: 13,

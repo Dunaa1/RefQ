@@ -16,6 +16,7 @@ class RequestsPage extends StatefulWidget {
 
 class _RequestsPageState extends State<RequestsPage> {
   bool _showSent = true;
+  String _filterType = 'all'; // 'all', 'boarding', 'adoption'
 
   @override
   Widget build(BuildContext context) {
@@ -24,7 +25,7 @@ class _RequestsPageState extends State<RequestsPage> {
         children: [
           const CustomTopBar(title: 'Requests'),
 
-          // Toggle Bar
+          // Toggle Bar for Sent/Received
           Container(
             margin: const EdgeInsets.all(16),
             decoration: BoxDecoration(
@@ -88,6 +89,23 @@ class _RequestsPageState extends State<RequestsPage> {
             ),
           ),
 
+          // Filter Chips for Request Type
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                _buildFilterChip('All', 'all', Icons.grid_view),
+                const SizedBox(width: 12),
+                _buildFilterChip('Boarding', 'boarding', Icons.home),
+                const SizedBox(width: 12),
+                _buildFilterChip('Adoption', 'adoption', Icons.favorite),
+              ],
+            ),
+          ),
+
+          const SizedBox(height: 8),
+
           Expanded(
             child: _showSent ? _buildSentRequests() : _buildReceivedRequests(),
           ),
@@ -96,6 +114,60 @@ class _RequestsPageState extends State<RequestsPage> {
       bottomNavigationBar: CustomBottomNavBar(
         currentUserId: widget.currentUserId,
         currentPage: NavBarPage.requests,
+      ),
+    );
+  }
+
+  Widget _buildFilterChip(String label, String value, IconData icon) {
+    final isSelected = _filterType == value;
+    return Expanded(
+      child: GestureDetector(
+        onTap: () {
+          setState(() {
+            _filterType = value;
+          });
+        },
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+          decoration: BoxDecoration(
+            color: isSelected ? const Color(0xFF0C1B4D) : Colors.white,
+            borderRadius: BorderRadius.circular(20),
+            border: Border.all(
+              color: isSelected ? const Color(0xFF0C1B4D) : Colors.grey[300]!,
+              width: 2,
+            ),
+            boxShadow: [
+              BoxShadow(
+                color: Colors.grey.withOpacity(0.2),
+                blurRadius: 4,
+                offset: const Offset(0, 2),
+              ),
+            ],
+          ),
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(
+                icon,
+                size: 18,
+                color: isSelected ? Colors.white : const Color(0xFF0C1B4D),
+              ),
+              const SizedBox(width: 6),
+              Flexible(
+                child: Text(
+                  label,
+                  style: TextStyle(
+                    fontSize: 14,
+                    fontWeight: FontWeight.bold,
+                    color: isSelected ? Colors.white : const Color(0xFF0C1B4D),
+                  ),
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ),
+            ],
+          ),
+        ),
       ),
     );
   }
@@ -124,36 +196,57 @@ class _RequestsPageState extends State<RequestsPage> {
         final boardingDocs = snapshot.data![0].docs;
         final adoptionDocs = snapshot.data![1].docs;
 
-        if (boardingDocs.isEmpty && adoptionDocs.isEmpty) {
-          return const Center(
-            child: Text(
-              'No sent requests',
-              style: TextStyle(fontSize: 18, color: Colors.grey),
-            ),
-          );
-        }
-
         // Combine and sort by createdAt/requestedAt
         final allRequests = <Map<String, dynamic>>[];
 
-        for (var doc in boardingDocs) {
-          final data = doc.data() as Map<String, dynamic>;
-          allRequests.add({
-            'type': 'boarding',
-            'docId': doc.id,
-            'data': data,
-            'timestamp': data['createdAt'],
-          });
+        // Add boarding requests if filter allows
+        if (_filterType == 'all' || _filterType == 'boarding') {
+          for (var doc in boardingDocs) {
+            final data = doc.data() as Map<String, dynamic>;
+            allRequests.add({
+              'type': 'boarding',
+              'docId': doc.id,
+              'data': data,
+              'timestamp': data['createdAt'],
+            });
+          }
         }
 
-        for (var doc in adoptionDocs) {
-          final data = doc.data() as Map<String, dynamic>;
-          allRequests.add({
-            'type': 'adoption',
-            'docId': doc.id,
-            'data': data,
-            'timestamp': data['requestedAt'],
-          });
+        // Add adoption requests if filter allows
+        if (_filterType == 'all' || _filterType == 'adoption') {
+          for (var doc in adoptionDocs) {
+            final data = doc.data() as Map<String, dynamic>;
+            allRequests.add({
+              'type': 'adoption',
+              'docId': doc.id,
+              'data': data,
+              'timestamp': data['requestedAt'],
+            });
+          }
+        }
+
+        if (allRequests.isEmpty) {
+          return Center(
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Icon(
+                  _filterType == 'boarding' ? Icons.home_outlined :
+                  _filterType == 'adoption' ? Icons.favorite_outline :
+                  Icons.inbox_outlined,
+                  size: 64,
+                  color: Colors.grey[400],
+                ),
+                const SizedBox(height: 16),
+                Text(
+                  _filterType == 'all'
+                      ? 'No sent requests'
+                      : 'No $_filterType sent requests',
+                  style: const TextStyle(fontSize: 18, color: Colors.grey),
+                ),
+              ],
+            ),
+          );
         }
 
         // Sort by timestamp descending
@@ -220,36 +313,57 @@ class _RequestsPageState extends State<RequestsPage> {
           return data['ownerId'] == widget.currentUserId;
         }).toList();
 
-        if (boardingDocs.isEmpty && adoptionDocs.isEmpty) {
-          return const Center(
-            child: Text(
-              'No received requests',
-              style: TextStyle(fontSize: 18, color: Colors.grey),
-            ),
-          );
-        }
-
         // Combine and sort
         final allRequests = <Map<String, dynamic>>[];
 
-        for (var doc in boardingDocs) {
-          final data = doc.data() as Map<String, dynamic>;
-          allRequests.add({
-            'type': 'boarding',
-            'docId': doc.id,
-            'data': data,
-            'timestamp': data['createdAt'],
-          });
+        // Add boarding requests if filter allows
+        if (_filterType == 'all' || _filterType == 'boarding') {
+          for (var doc in boardingDocs) {
+            final data = doc.data() as Map<String, dynamic>;
+            allRequests.add({
+              'type': 'boarding',
+              'docId': doc.id,
+              'data': data,
+              'timestamp': data['createdAt'],
+            });
+          }
         }
 
-        for (var doc in adoptionDocs) {
-          final data = doc.data() as Map<String, dynamic>;
-          allRequests.add({
-            'type': 'adoption',
-            'docId': doc.id,
-            'data': data,
-            'timestamp': data['requestedAt'],
-          });
+        // Add adoption requests if filter allows
+        if (_filterType == 'all' || _filterType == 'adoption') {
+          for (var doc in adoptionDocs) {
+            final data = doc.data() as Map<String, dynamic>;
+            allRequests.add({
+              'type': 'adoption',
+              'docId': doc.id,
+              'data': data,
+              'timestamp': data['requestedAt'],
+            });
+          }
+        }
+
+        if (allRequests.isEmpty) {
+          return Center(
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Icon(
+                  _filterType == 'boarding' ? Icons.home_outlined :
+                  _filterType == 'adoption' ? Icons.favorite_outline :
+                  Icons.inbox_outlined,
+                  size: 64,
+                  color: Colors.grey[400],
+                ),
+                const SizedBox(height: 16),
+                Text(
+                  _filterType == 'all'
+                      ? 'No received requests'
+                      : 'No $_filterType received requests',
+                  style: const TextStyle(fontSize: 18, color: Colors.grey),
+                ),
+              ],
+            ),
+          );
         }
 
         allRequests.sort((a, b) {
@@ -324,7 +438,6 @@ class _RequestsPageState extends State<RequestsPage> {
     final requesterId = data['requesterId'] ?? '';
     final ownerId = data['ownerId'] ?? '';
 
-    // Only show cancel button for sent requests (when current user is the requester)
     final bool showCancelButton = isSent && requestStatus.toLowerCase() == 'pending';
     String requestedAt = 'N/A';
     try {
@@ -395,7 +508,6 @@ class _RequestsPageState extends State<RequestsPage> {
           ),
           child: Column(
             children: [
-              // Header with gradient
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
                 decoration: BoxDecoration(
@@ -484,7 +596,6 @@ class _RequestsPageState extends State<RequestsPage> {
                 ),
               ),
 
-              // Body content
               Padding(
                 padding: const EdgeInsets.all(12),
                 child: Column(
@@ -495,7 +606,6 @@ class _RequestsPageState extends State<RequestsPage> {
                       iconColor: Color(0xFF0C1B4D),
                     ),
 
-                    // Cancel button - aligned to the right
                     if (showCancelButton) ...[
                       const SizedBox(height: 12),
                       Align(
@@ -712,13 +822,11 @@ class _RequestsPageState extends State<RequestsPage> {
       final requesterId = adoptionData['requesterId'];
       final ownerId = adoptionData['ownerId'];
 
-      // 🔹 حذف الطلب
       await FirebaseFirestore.instance
           .collection('Adoption_Service')
           .doc(docId)
           .delete();
 
-      // 🔹 جلب بيانات الـ user (اللي ألغى)
       final userDoc = await FirebaseFirestore.instance
           .collection('users')
           .doc(requesterId)
@@ -726,7 +834,6 @@ class _RequestsPageState extends State<RequestsPage> {
 
       final senderName = userDoc.data()?['name'] ?? 'A user';
 
-      // 🔹 جلب توكن الـ owner لإرسال الإشعار
       final ownerDoc = await FirebaseFirestore.instance
           .collection('users')
           .doc(ownerId)
@@ -746,7 +853,6 @@ class _RequestsPageState extends State<RequestsPage> {
         print('⚠️ No FCM token found for owner $ownerId');
       }
 
-      // 🔹 إضافة إشعار في قاعدة البيانات
       await FirebaseFirestore.instance.collection('notifications').add({
         'receiverId': ownerId,
         'senderId': requesterId,
@@ -781,7 +887,6 @@ class _RequestsPageState extends State<RequestsPage> {
     }
   }
 
-
   Future<void> _cancelRequest(String docId, {required bool cancelledBySitter}) async {
     try {
       final bookingSnapshot = await FirebaseFirestore.instance
@@ -797,7 +902,6 @@ class _RequestsPageState extends State<RequestsPage> {
       final petSitterId = bookingData['petSitterId'];
       final userId = bookingData['userId'];
 
-      // حذف الحجز أولاً
       await FirebaseFirestore.instance
           .collection('Boarding_Service')
           .doc(docId)
@@ -807,7 +911,6 @@ class _RequestsPageState extends State<RequestsPage> {
       String receiverToken = '';
 
       if (cancelledBySitter) {
-        // pet sitter ألغى
         final sitterDoc = await FirebaseFirestore.instance
             .collection('users')
             .doc(petSitterId)
@@ -819,13 +922,11 @@ class _RequestsPageState extends State<RequestsPage> {
             .doc(userId)
             .get();
 
-        // التحقق من التوكن قبل الإرسال
         if (userDocSnap.exists &&
             userDocSnap.data()?['fcmToken'] != null &&
             userDocSnap.data()?['fcmToken'] != '') {
           receiverToken = userDocSnap.data()!['fcmToken'];
 
-          // إرسال FCM
           await sendPushNotification(
             receiverToken,
             title: 'Request Cancelled by Pet Sitter',
@@ -837,7 +938,6 @@ class _RequestsPageState extends State<RequestsPage> {
           print('No FCM token found for user $userId');
         }
 
-        // إضافة Notification في قاعدة البيانات
         await FirebaseFirestore.instance.collection('notifications').add({
           'receiverId': userId,
           'senderId': petSitterId,
@@ -850,7 +950,6 @@ class _RequestsPageState extends State<RequestsPage> {
         });
 
       } else {
-        // user ألغى
         final userDoc = await FirebaseFirestore.instance
             .collection('users')
             .doc(userId)
@@ -861,10 +960,20 @@ class _RequestsPageState extends State<RequestsPage> {
             .collection('users')
             .doc(petSitterId)
             .get();
-        if (sitterDocSnap.exists && sitterDocSnap.data()?['fcmToken'] != null) {
+
+        if (sitterDocSnap.exists &&
+            sitterDocSnap.data()?['fcmToken'] != null &&
+            sitterDocSnap.data()?['fcmToken'] != '') {
           receiverToken = sitterDocSnap.data()!['fcmToken'];
+
+          await sendPushNotification(
+            receiverToken,
+            title: 'Request Cancelled',
+            body: '$senderName has cancelled their boarding request.',
+            bookingId: docId,
+          );
+          print('FCM sent to sitter successfully.');
         } else {
-          receiverToken = '';
           print('No FCM token found for sitter $petSitterId');
         }
 
@@ -920,7 +1029,6 @@ class _RequestsPageState extends State<RequestsPage> {
     final bookingStatus = data['booking_status'] ?? 'pending';
     final requestStatus = data['request_status'] ?? 'pending';
 
-    // Show cancel button for pending or accepted requests
     final bool showCancelButton = requestStatus.toLowerCase() == 'pending' ||
         (requestStatus.toLowerCase() == 'accepted' && bookingStatus.toLowerCase() == 'pending');
 
@@ -992,7 +1100,6 @@ class _RequestsPageState extends State<RequestsPage> {
           ),
           child: Column(
             children: [
-              // Header with gradient
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
                 decoration: BoxDecoration(
@@ -1065,7 +1172,6 @@ class _RequestsPageState extends State<RequestsPage> {
                 ),
               ),
 
-              // Body content
               Padding(
                 padding: const EdgeInsets.all(12),
                 child: Column(
@@ -1089,7 +1195,6 @@ class _RequestsPageState extends State<RequestsPage> {
                       isHighlight: true,
                     ),
 
-                    // Always show booking status from database
                     const SizedBox(height: 8),
                     Container(
                       padding: const EdgeInsets.all(8),
@@ -1121,7 +1226,6 @@ class _RequestsPageState extends State<RequestsPage> {
                       ),
                     ),
 
-                    // Cancel button - aligned to the right
                     if (showCancelButton) ...[
                       const SizedBox(height: 12),
                       Align(

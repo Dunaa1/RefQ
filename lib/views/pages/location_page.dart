@@ -26,7 +26,7 @@ class MapPage extends StatefulWidget {
 class _MapPageState extends State<MapPage> {
   late GoogleMapController mapController;
   Location location = Location();
-  LatLng _center = const LatLng(37.7749, -122.4194);
+  LatLng _center = const LatLng(24.7136, 46.6753);
   Set<Marker> _markers = {};
   bool _isLoading = true;
   MapType _currentMapType = MapType.normal;
@@ -131,7 +131,7 @@ class _MapPageState extends State<MapPage> {
   }
 
   Future<void> _createCustomMarkerIcons() async {
-    _petMarkerIcon = await _createMarkerIcon(Colors.red);
+    _petMarkerIcon = await _createMarkerIcon(Colors.red );
     _rescuedMarkerIcon = await _createMarkerIcon(Colors.green);
   }
 
