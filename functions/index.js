@@ -1,7 +1,7 @@
 // ------------------------------
 // Imports
 // ------------------------------
-const functions = require('firebase-functions');
+const functions = require('firebase-functions/v1');
 const admin = require('firebase-admin');
 const { GoogleGenerativeAI } = require('@google/generative-ai');
 const vision = require('@google-cloud/vision');
@@ -243,3 +243,42 @@ exports.validatePetImage = functions.https.onCall(async (data, context) => {
     );
   }
 });
+
+// ------------------------------
+// 5. Notify volunteers when a new injured pet is reported
+// ------------------------------
+exports.notifyVolunteersOnNewInjuredPet = functions.firestore
+  .document("pet_reports/{reportId}")
+  .onCreate(async (snap, context) => {
+
+    const data = snap.data();
+
+    // Only notify if it's active and not rescued
+    if (!data.isActive || data.isRescued === true) {
+      console.log("Skipping notification (not active or already rescued)");
+      return;
+    }
+
+    const description = data.description || "An injured pet needs help!";
+    const shortDesc = description.length > 60 ? description.substring(0, 60) + "..." : description;
+
+    const payload = {
+      notification: {
+        title: "🚨 Injured Pet Reported",
+        body: shortDesc,
+      },
+      data: {
+        reportId: context.params.reportId,
+        lat: data.location.latitude.toString(),
+        lng: data.location.longitude.toString(),
+      }
+    };
+
+    try {
+      await admin.messaging().sendToTopic("volunteers", payload);
+      console.log("✅ Notification sent to all volunteers!");
+    } catch (error) {
+      console.error("❌ Error sending volunteer notification:", error);
+    }
+  });
+
