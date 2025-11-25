@@ -281,4 +281,3 @@ exports.notifyVolunteersOnNewInjuredPet = functions.firestore
       console.error("❌ Error sending volunteer notification:", error);
     }
   });
-

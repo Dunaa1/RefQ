@@ -3,15 +3,19 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'user_profile_model.dart';
 import 'dart:io';
 import 'package:firebase_storage/firebase_storage.dart';
-
+import 'package:location/location.dart';
 
 class UserProfileController extends ChangeNotifier {
 
   final FirebaseFirestore _firestore = FirebaseFirestore.instance;
   final FirebaseStorage _storage = FirebaseStorage.instance;
+  final Location _location = Location();
 
   bool isLoading = false;
   UserProfileModel? currentUser;
+
+  // Constant notification radius (in kilometers)
+  static const double NOTIFICATION_RADIUS = 10.0;
 
   Future<void> initializeUser(String userId) async {
     isLoading = true;
@@ -49,35 +53,176 @@ class UserProfileController extends ChangeNotifier {
     }
   }
 
+  // Update volunteer location
+  Future<void> updateVolunteerLocation(
+      String userId,
+      double latitude,
+      double longitude,
+      ) async {
+    try {
+      await _firestore.collection("users").doc(userId).update({
+        'latitude': latitude,
+        'longitude': longitude,
+        'location_updated_at': FieldValue.serverTimestamp(),
+      });
+
+      if (currentUser != null) {
+        currentUser = currentUser!.copyWith(
+          latitude: latitude,
+          longitude: longitude,
+        );
+        notifyListeners();
+      }
+    } catch (e) {
+      debugPrint("Error updating location: $e");
+    }
+  }
+
+  // Enable volunteer mode with location
+  Future<bool> enableVolunteerMode(String userId) async {
+    try {
+      // Check location permissions
+      bool serviceEnabled = await _location.serviceEnabled();
+      if (!serviceEnabled) {
+        serviceEnabled = await _location.requestService();
+        if (!serviceEnabled) {
+          debugPrint('Location service not enabled');
+          return false;
+        }
+      }
+
+      PermissionStatus permissionGranted = await _location.hasPermission();
+      if (permissionGranted == PermissionStatus.denied) {
+        permissionGranted = await _location.requestPermission();
+        if (permissionGranted != PermissionStatus.granted) {
+          debugPrint('Location permission not granted');
+          return false;
+        }
+      }
+
+      // Get current location
+      LocationData locationData = await _location.getLocation();
+
+      if (locationData.latitude == null || locationData.longitude == null) {
+        debugPrint('Could not get location');
+        return false;
+      }
+
+      // Update Firestore with constant notification radius
+      await _firestore.collection('users').doc(userId).update({
+        'is_volunteer': true,
+        'latitude': locationData.latitude,
+        'longitude': locationData.longitude,
+        'location_updated_at': FieldValue.serverTimestamp(),
+        'notification_radius': NOTIFICATION_RADIUS, // Constant value
+      });
+
+      // Update local model
+      if (currentUser != null) {
+        currentUser = currentUser!.copyWith(
+          isVolunteer: true,
+          latitude: locationData.latitude,
+          longitude: locationData.longitude,
+        );
+        notifyListeners();
+      }
+
+      // Start listening to location updates
+      _startLocationUpdates(userId);
+
+      debugPrint('Volunteer mode enabled with location: ${locationData.latitude}, ${locationData.longitude}');
+      debugPrint('Notification radius set to: $NOTIFICATION_RADIUS km');
+      return true;
+    } catch (e) {
+      debugPrint('Error enabling volunteer mode: $e');
+      return false;
+    }
+  }
+
+  // Disable volunteer mode
+  Future<void> disableVolunteerMode(String userId) async {
+    try {
+      await _firestore.collection('users').doc(userId).update({
+        'is_volunteer': false,
+        // Optionally remove location for privacy
+        'latitude': FieldValue.delete(),
+        'longitude': FieldValue.delete(),
+        'location_updated_at': FieldValue.delete(),
+        'notification_radius': FieldValue.delete(),
+      });
+
+      if (currentUser != null) {
+        currentUser = currentUser!.copyWith(
+          isVolunteer: false,
+          latitude: null,
+          longitude: null,
+        );
+        notifyListeners();
+      }
+
+      debugPrint('Volunteer mode disabled');
+    } catch (e) {
+      debugPrint('Error disabling volunteer mode: $e');
+    }
+  }
+
+  // Start listening to location updates
+  void _startLocationUpdates(String userId) {
+    _location.onLocationChanged.listen((LocationData currentLocation) {
+      if (currentLocation.latitude != null && currentLocation.longitude != null) {
+        // Update Firestore with new location
+        _firestore.collection('users').doc(userId).update({
+          'latitude': currentLocation.latitude,
+          'longitude': currentLocation.longitude,
+          'location_updated_at': FieldValue.serverTimestamp(),
+        }).then((_) {
+          debugPrint('Location updated: ${currentLocation.latitude}, ${currentLocation.longitude}');
+        }).catchError((e) {
+          debugPrint('Error updating location: $e');
+        });
+
+        // Update local model
+        if (currentUser != null) {
+          currentUser = currentUser!.copyWith(
+            latitude: currentLocation.latitude,
+            longitude: currentLocation.longitude,
+          );
+          notifyListeners();
+        }
+      }
+    });
+  }
+
+  // Upload profile picture
   Future<String?> uploadProfilePicture(String userId, File imageFile) async {
     try {
-      // 1. نرفع الصورة إلى Storage
+      // 1. Upload image to Storage
       final storageRef = FirebaseStorage.instance
           .ref()
           .child('profile_pictures/$userId.jpg');
 
       await storageRef.putFile(imageFile);
 
-      // 2. نجيب الرابط بعد الرفع
+      // 2. Get download URL
       final downloadUrl = await storageRef.getDownloadURL();
 
-      // 3. نحدث بيانات المستخدم في Firestore بالحقل الصحيح
+      // 3. Update user document in Firestore
       await FirebaseFirestore.instance
           .collection('users')
           .doc(userId)
           .update({'profile_photo': downloadUrl});
-      // 4. تحديث الكائن المحلي
+
+      // 4. Update local model
       if (currentUser != null) {
         currentUser = currentUser!.copyWith(photoUrl: downloadUrl);
         notifyListeners();
       }
-      // 5. نرجع الرابط
+
+      // 5. Return URL
       return downloadUrl;
     } catch (e) {
       debugPrint("Error uploading image: $e");
       return null;
     }
   }
-
-
 }

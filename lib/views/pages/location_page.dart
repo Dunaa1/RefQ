@@ -77,7 +77,26 @@ class _MapPageState extends State<MapPage> {
       };
     }
   }
+  Future<void> _notifyNearbyVolunteers({
+    required String reportId,
+    required LatLng location,
+    required String description,
+  }) async {
+    try {
+      // Call Cloud Function to handle notifications
+      final callable = FirebaseFunctions.instance
+          .httpsCallable('notifyNearbyVolunteers');
 
+      await callable.call({
+        'reportId': reportId,
+        'latitude': location.latitude,
+        'longitude': location.longitude,
+        'description': description,
+      });
+    } catch (e) {
+      print('Error notifying volunteers: $e');
+    }
+  }
   // Load pet reports from Firestore
   Future<void> _loadPetReports() async {
     try {
@@ -463,8 +482,14 @@ class _MapPageState extends State<MapPage> {
                   // Store validation info
                 };
 
-                await FirebaseFirestore.instance.collection('pet_reports').add(
+                final docRef = await FirebaseFirestore.instance.collection('pet_reports').add(report);
+              FirebaseFirestore.instance.collection('pet_reports').add(
                     report);
+                await _notifyNearbyVolunteers(
+                  reportId: docRef.id,
+                  location: position,
+                  description: descriptionController.text,
+                );
                 await _loadPetReports();
 
                 Navigator.pop(context);

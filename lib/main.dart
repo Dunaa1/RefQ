@@ -13,11 +13,9 @@ import 'package:refq_app/data/notifier.dart';
 import 'package:refq_app/data/theme_colors.dart';
 import 'package:refq_app/views/pages/user_profile_controller.dart';
 import 'package:refq_app/views/pages/user_profile_view.dart';
-import 'package:refq_app/views/pages/welcome_page.dart';
 import 'package:refq_app/views/pages/login_page.dart';
 import 'package:refq_app/views/pages/on_boarding_screan.dart';
 import 'firebase_options.dart';
-import 'package:overlay_support/overlay_support.dart';
 Future<void> _firebaseMessagingBackgroundHandler(RemoteMessage message) async {
   await Firebase.initializeApp();
   print('🔹 رسالة بالخلفية: ${message.messageId}');
@@ -87,14 +85,14 @@ class _MyAppState extends State<MyApp> {
           providers: [
             ChangeNotifierProvider(create: (_) => UserProfileController()),
           ],
-              child: MaterialApp(
-                  debugShowCheckedModeBanner: false,
-                  theme: ThemeData(
-                    colorScheme: ColorScheme.fromSeed(
-                      seedColor: ThemeColors.babyBlue,
-                      brightness: value ? Brightness.dark : Brightness.light,
-                    ),
-                  ),
+          child: MaterialApp(
+              debugShowCheckedModeBanner: false,
+              theme: ThemeData(
+                colorScheme: ColorScheme.fromSeed(
+                  seedColor: ThemeColors.babyBlue,
+                  brightness: value ? Brightness.dark : Brightness.light,
+                ),
+              ),
               // 🔹 Decide landing page
               home: _buildLandingPage(),
               routes: {
@@ -120,7 +118,7 @@ class _MyAppState extends State<MyApp> {
                 },
                 '/login': (context) => const LoginPage(),
               }),
-                );
+        );
       },
     );
   }
@@ -129,7 +127,7 @@ class _MyAppState extends State<MyApp> {
   Widget _buildLandingPage() {
     final user = FirebaseAuth.instance.currentUser;
     if (user != null) {
-      return ProfilePage(currentUserId: user.uid); // ✅ pass UID correctly
+      return ServicesPage(currentUserId: user.uid); // ✅ pass UID correctly
     } else {
       return const  OnboardingScreen();
     }
