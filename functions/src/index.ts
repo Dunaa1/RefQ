@@ -1,39 +1,29 @@
-import * as functions from "firebase-functions";
+import { onCall, HttpsError, CallableRequest } from "firebase-functions/v2/https";
 import * as admin from "firebase-admin";
 import Stripe from "stripe";
+import { distanceBetween } from "geofire-common";
+import { defineSecret } from "firebase-functions/params";
 
 admin.initializeApp();
 const db = admin.firestore();
 
-// ✅ دالة مساعدة لجلب Stripe API بشكل آمن
-function getStripe(): Stripe {
-  const stripeSecret = process.env.STRIPE_SECRET;
-  if (!stripeSecret) {
-    throw new functions.https.HttpsError(
-      "failed-precondition",
-      "❌ Stripe secret key is not configured"
-    );
-  }
+const stripeSecretKey = defineSecret("STRIPE_SECRET");
 
-  return new Stripe(stripeSecret, {
-    apiVersion: "2024-06-20", // ✅ استخدم آخر إصدار مستقر فقط
-  });
+function getStripe(): Stripe {
+  const stripeSecret = stripeSecretKey.value();
+  if (!stripeSecret) {
+    throw new HttpsError("failed-precondition", "❌ Stripe secret key is not configured");
+  }
+  return new Stripe(stripeSecret, { apiVersion: "2024-06-20" });
 }
 
-/**
- * 1️⃣ إنشاء حساب Stripe Connect (Express) للمستخدم إذا ما عنده
- */
-export const createConnectAccountIfNeeded = functions
-  .runWith({ secrets: ["STRIPE_SECRET"] })
-  .https.onCall(async (_data, context) => {
-    if (!context.auth?.uid) {
-      throw new functions.https.HttpsError(
-        "unauthenticated",
-        "🔐 User must be authenticated to create a Connect account"
-      );
+export const createConnectAccountIfNeeded = onCall(
+  { secrets: [stripeSecretKey] },
+  async (request: CallableRequest) => {
+    if (!request.auth?.uid) {
+      throw new HttpsError("unauthenticated", "🔐 User must be authenticated");
     }
-
-    const userId = context.auth.uid;
+    const userId = request.auth.uid;
     const stripe = getStripe();
 
     try {
@@ -41,20 +31,14 @@ export const createConnectAccountIfNeeded = functions
       const userData = userDoc.data();
 
       if (userData?.stripeConnectAccountId) {
-        return {
-          accountId: userData.stripeConnectAccountId,
-          message: "✅ Account already exists",
-        };
+        return { accountId: userData.stripeConnectAccountId, message: "✅ Account already exists" };
       }
 
       const account = await stripe.accounts.create({
         type: "express",
         country: "US",
         email: userData?.email || undefined,
-        capabilities: {
-          card_payments: { requested: true },
-          transfers: { requested: true },
-        },
+        capabilities: { card_payments: { requested: true }, transfers: { requested: true } },
         business_type: "individual",
         metadata: { firebaseUID: userId },
       });
@@ -67,40 +51,25 @@ export const createConnectAccountIfNeeded = functions
         { merge: true }
       );
 
-      return {
-        accountId: account.id,
-        message: "🎉 Connect account created successfully",
-      };
+      return { accountId: account.id, message: "🎉 Connect account created successfully" };
     } catch (error: any) {
       console.error("❌ Error creating Connect account:", error);
-      throw new functions.https.HttpsError(
-        "internal",
-        `Failed to create Connect account: ${error.message}`
-      );
+      throw new HttpsError("internal", `Failed to create Connect account: ${error.message}`);
     }
-  });
+  }
+);
 
-/**
- * 2️⃣ إنشاء رابط Onboarding لإكمال بيانات الحساب البنكي والهوية
- */
-export const createOnboardingLink = functions
-  .runWith({ secrets: ["STRIPE_SECRET"] })
-  .https.onCall(async (data, context) => {
-    if (!context.auth?.uid) {
-      throw new functions.https.HttpsError(
-        "unauthenticated",
-        "🔐 User must be authenticated to create an onboarding link"
-      );
+export const createOnboardingLink = onCall(
+  { secrets: [stripeSecretKey] },
+  async (request: CallableRequest) => {
+    if (!request.auth?.uid) {
+      throw new HttpsError("unauthenticated", "🔐 User must be authenticated");
     }
-
-    const userId = context.auth.uid;
-    const { refreshUrl, returnUrl } = data;
+    const userId = request.auth.uid;
+    const { refreshUrl, returnUrl } = request.data;
 
     if (!refreshUrl || !returnUrl) {
-      throw new functions.https.HttpsError(
-        "invalid-argument",
-        "⚠️ refreshUrl and returnUrl are required"
-      );
+      throw new HttpsError("invalid-argument", "⚠️ refreshUrl and returnUrl are required");
     }
 
     const stripe = getStripe();
@@ -110,24 +79,16 @@ export const createOnboardingLink = functions
       const userData = userDoc.data();
 
       if (!userData?.stripeConnectAccountId) {
-        throw new functions.https.HttpsError(
-          "failed-precondition",
-          "⚠️ No Connect account. Call createConnectAccountIfNeeded first."
-        );
+        throw new HttpsError("failed-precondition", "⚠️ No Connect account.");
       }
 
       const accountId = userData.stripeConnectAccountId;
       const account = await stripe.accounts.retrieve(accountId);
 
-      // ✅ إذا المستخدم خلّص الـ Onboarding خلاص، ما يحتاج رابط جديد
       if (account.details_submitted && account.charges_enabled) {
-        return {
-          message: "✅ Account onboarding already completed.",
-          url: null,
-        };
+        return { message: "✅ Account onboarding already completed.", url: null };
       }
 
-      // ✅ إنشاء رابط الـ Onboarding الجديد فقط إذا ما خلّص
       const accountLink = await stripe.accountLinks.create({
         account: accountId,
         refresh_url: refreshUrl,
@@ -138,28 +99,18 @@ export const createOnboardingLink = functions
       return { url: accountLink.url };
     } catch (error: any) {
       console.error("❌ Error creating onboarding link:", error);
-      throw new functions.https.HttpsError(
-        "internal",
-        `Failed to create onboarding link: ${error.message}`
-      );
+      throw new HttpsError("internal", `Failed to create onboarding link: ${error.message}`);
     }
-  });
+  }
+);
 
-
-/**
- * 3️⃣ التحقق من حالة الحساب البنكي (هل مفعل للسحب أو لا)
- */
-export const getPayoutStatus = functions
-  .runWith({ secrets: ["STRIPE_SECRET"] })
-  .https.onCall(async (_data, context) => {
-    if (!context.auth?.uid) {
-      throw new functions.https.HttpsError(
-        "unauthenticated",
-        "🔐 User must be authenticated to check payout status"
-      );
+export const getPayoutStatus = onCall(
+  { secrets: [stripeSecretKey] },
+  async (request: CallableRequest) => {
+    if (!request.auth?.uid) {
+      throw new HttpsError("unauthenticated", "🔐 User must be authenticated");
     }
-
-    const userId = context.auth.uid;
+    const userId = request.auth.uid;
     const stripe = getStripe();
 
     try {
@@ -171,7 +122,7 @@ export const getPayoutStatus = functions
           chargesEnabled: false,
           payoutsEnabled: false,
           detailsSubmitted: false,
-          message: "⚠️ No Connect account found. Please connect your account first.",
+          message: "⚠️ No Connect account found.",
         };
       }
 
@@ -183,34 +134,22 @@ export const getPayoutStatus = functions
         payoutsEnabled: account.payouts_enabled,
         detailsSubmitted: account.details_submitted,
         requirements: account.requirements ?? null,
-        message: account.payouts_enabled
-          ? "✅ Account is fully connected and ready for payouts."
-          : "🚧 Please complete onboarding to enable payouts.",
+        message: account.payouts_enabled ? "✅ Account ready for payouts." : "🚧 Complete onboarding.",
       };
     } catch (error: any) {
       console.error("❌ Error getting payout status:", error);
-      throw new functions.https.HttpsError(
-        "internal",
-        `Failed to get payout status: ${(error as Error).message}`
-      );
+      throw new HttpsError("internal", `Failed to get payout status: ${error.message}`);
     }
-  });
+  }
+);
 
-
-/**
- * 4️⃣ رابط دخول للـ Dashboard الخاص بـ Stripe Express
- */
-export const createDashboardLoginLink = functions
-  .runWith({ secrets: ["STRIPE_SECRET"] })
-  .https.onCall(async (_data, context) => {
-    if (!context.auth?.uid) {
-      throw new functions.https.HttpsError(
-        "unauthenticated",
-        "🔐 User must be authenticated to access the dashboard"
-      );
+export const createDashboardLoginLink = onCall(
+  { secrets: [stripeSecretKey] },
+  async (request: CallableRequest) => {
+    if (!request.auth?.uid) {
+      throw new HttpsError("unauthenticated", "🔐 User must be authenticated");
     }
-
-    const userId = context.auth.uid;
+    const userId = request.auth.uid;
     const stripe = getStripe();
 
     try {
@@ -218,10 +157,7 @@ export const createDashboardLoginLink = functions
       const userData = userDoc.data();
 
       if (!userData?.stripeConnectAccountId) {
-        throw new functions.https.HttpsError(
-          "failed-precondition",
-          "⚠️ User does not have a Connect account."
-        );
+        throw new HttpsError("failed-precondition", "⚠️ No Connect account.");
       }
 
       const accountId = userData.stripeConnectAccountId;
@@ -230,33 +166,26 @@ export const createDashboardLoginLink = functions
       return { url: loginLink.url };
     } catch (error: any) {
       console.error("❌ Error creating dashboard login link:", error);
-      throw new functions.https.HttpsError(
-        "internal",
-        `Failed to create dashboard login link: ${error.message}`
-      );
+      throw new HttpsError("internal", `Failed to create login link: ${error.message}`);
     }
-  });
+  }
+);
 
-/**
- * 5️⃣ حفظ stripeAccountId داخل مستند petSitter
- */
-exports.saveStripeAccountId = functions.https.onCall(async (data, context) => {
-  const uid = context.auth?.uid;
-  const stripeAccountId = data.stripeAccountId;
+export const saveStripeAccountId = onCall(async (request: CallableRequest) => {
+  const uid = request.auth?.uid;
+  const stripeAccountId = request.data.stripeAccountId;
 
   if (!uid) {
-    throw new functions.https.HttpsError('unauthenticated', 'User not authenticated');
+    throw new HttpsError("unauthenticated", "User not authenticated");
   }
-
   if (!stripeAccountId) {
-    throw new functions.https.HttpsError('invalid-argument', 'Missing Stripe Account ID');
+    throw new HttpsError("invalid-argument", "Missing Stripe Account ID");
   }
 
-  const petSitterRef = admin.firestore().collection('petSitter');
-  const snapshot = await petSitterRef.where('user_id', '==', uid).limit(1).get();
+  const petSitterRef = db.collection("petSitter");
+  const snapshot = await petSitterRef.where("user_id", "==", uid).limit(1).get();
 
   if (snapshot.empty) {
-    // 🔹 إذا ما في سجل، ننشئ واحد جديد مبدئي (بدون ما نخرب على واجهة المستخدم)
     await petSitterRef.add({
       user_id: uid,
       stripeAccountId: stripeAccountId,
@@ -266,133 +195,228 @@ exports.saveStripeAccountId = functions.https.onCall(async (data, context) => {
       district_of_residence: "",
       price_of_pet_day: {},
     });
-    return { message: 'Created new pet sitter record with Stripe account ID.' };
+    return { message: "Created new pet sitter record." };
   } else {
-    // 🔹 إذا فيه سجل، نحدثه
-    const docRef = snapshot.docs[0].ref;
-    await docRef.update({
+    await snapshot.docs[0].ref.update({
       stripeAccountId: stripeAccountId,
       updatedAt: admin.firestore.FieldValue.serverTimestamp(),
     });
-    return { message: 'Updated existing pet sitter record with Stripe account ID.' };
+    return { message: "Updated pet sitter record." };
   }
 });
 
+export const createPaymentIntent = onCall(
+  { secrets: [stripeSecretKey] },
+  async (request: CallableRequest) => {
+    const { bookingId, amount, currency = "sar" } = request.data;
 
-export const createPaymentIntent = functions
-  .runWith({ secrets: ["STRIPE_SECRET"] })
-  .https.onCall(async (data, context) => {
-    const { bookingId, amount, currency = "sar" } = data || {};
-
-    if (!context.auth?.uid) {
-      throw new functions.https.HttpsError("unauthenticated", "User must be logged in");
+    if (!request.auth?.uid) {
+      throw new HttpsError("unauthenticated", "User must be logged in");
     }
     if (!bookingId || typeof amount !== "number") {
-      throw new functions.https.HttpsError("invalid-argument", "bookingId and amount are required");
+      throw new HttpsError("invalid-argument", "bookingId and amount are required");
     }
 
     const stripe = getStripe();
 
     try {
       const pi = await stripe.paymentIntents.create({
-        amount, // بالهللة/السنت
+        amount,
         currency,
         automatic_payment_methods: { enabled: true },
-        metadata: { bookingId, uid: context.auth.uid },
+        metadata: { bookingId, uid: request.auth.uid },
       });
 
       return { clientSecret: pi.client_secret, paymentIntentId: pi.id };
     } catch (err: any) {
       console.error("❌ createPaymentIntent error:", err);
-      throw new functions.https.HttpsError("internal", err.message ?? "Stripe error");
+      throw new HttpsError("internal", err.message ?? "Stripe error");
     }
-  });
+  }
+);
 
-  export const createCheckoutSession = functions
-    .runWith({ secrets: ["STRIPE_SECRET"] })
-    .https.onCall(async (data, context) => {
-      if (!context.auth?.uid) {
-        throw new functions.https.HttpsError("unauthenticated", "User must be logged in");
+export const createCheckoutSession = onCall(
+  { secrets: [stripeSecretKey] },
+  async (request: CallableRequest) => {
+    if (!request.auth?.uid) {
+      throw new HttpsError("unauthenticated", "User must be logged in");
+    }
+
+    const { amountHalalas, currency = "sar", bookingId, userId, customerEmail } = request.data;
+
+    if (!amountHalalas || !bookingId || !userId) {
+      throw new HttpsError("invalid-argument", "amountHalalas, bookingId, userId required");
+    }
+
+    const stripe = getStripe();
+
+    try {
+      const bookingSnap = await db.collection("Boarding_Service").doc(bookingId).get();
+      if (!bookingSnap.exists) {
+        throw new HttpsError("not-found", "Booking not found");
       }
 
-      const { amountHalalas, currency = "sar", bookingId, userId, customerEmail } = data || {};
-      if (!amountHalalas || !bookingId || !userId) {
-        throw new functions.https.HttpsError("invalid-argument", "amountHalalas, bookingId, userId are required");
+      const booking = bookingSnap.data() as any;
+      const petSitterId = booking?.petSitterId || booking?.pet_sitter_id || booking?.sitterUserId;
+
+      if (!petSitterId) {
+        throw new HttpsError("failed-precondition", "petSitterId missing");
       }
 
-      const stripe = getStripe();
+      let psSnap = await db.collection("petSitter").doc(petSitterId).get();
 
-      try {
-        // 1) الحجز
-        const bookingSnap = await db.collection("Boarding_Service").doc(bookingId).get();
-        if (!bookingSnap.exists) {
-          throw new functions.https.HttpsError("not-found", "Booking not found");
+      if (!psSnap.exists) {
+        const query = await db.collection("petSitter").where("user_id", "==", petSitterId).limit(1).get();
+        if (query.empty) {
+          throw new HttpsError("not-found", "Pet sitter not found");
         }
-        const booking = bookingSnap.data() as any;
+        psSnap = query.docs[0];
+      }
 
-        // ⚠️ انتبهي لاسم الحقل — عدليه لو مختلف
-        const petSitterId = booking?.petSitterId || booking?.pet_sitter_id || booking?.sitterUserId;
-        if (!petSitterId) {
-          throw new functions.https.HttpsError("failed-precondition", "petSitterId missing in booking");
-        }
+      const ps = psSnap.data() as any;
+      const destinationAccount = ps?.stripeAccountId;
 
-        // 2) وثيقة petSitter: جرّب doc() ثم where(user_id == ...)
-        let psSnap = await db.collection("petSitter").doc(petSitterId).get();
+      if (!destinationAccount) {
+        throw new HttpsError("failed-precondition", "No Stripe account");
+      }
 
-        if (!psSnap.exists) {
-          const query = await db
-            .collection("petSitter")
-            .where("user_id", "==", petSitterId)
-            .limit(1)
-            .get();
+      const applicationFee = 0;
 
-          if (query.empty) {
-            throw new functions.https.HttpsError("not-found", "Pet sitter not found (by docId nor user_id).");
-          }
-          psSnap = query.docs[0];
-        }
-
-        const ps = psSnap.data() as any;
-        const destinationAccount = ps?.stripeAccountId;
-        if (!destinationAccount) {
-          throw new functions.https.HttpsError(
-            "failed-precondition",
-            "Pet sitter has no Stripe account connected"
-          );
-        }
-
-        // (اختياري) عمولة المنصة
-        const applicationFee = 0; // مثال: Math.floor(amountHalalas * 0.10)
-
-        // 3) إنشاء Session مع تحويل مباشر للمزوّد
-        const session = await stripe.checkout.sessions.create({
-          mode: "payment",
-          customer_email: customerEmail,
-          line_items: [
-            {
-              price_data: {
-                currency,
-                product_data: {
-                  name: "Boarding payment",
-                  metadata: { bookingId, userId, petSitterId, petSitterDoc: psSnap.id },
-                },
-                unit_amount: amountHalalas,
+      const session = await stripe.checkout.sessions.create({
+        mode: "payment",
+        customer_email: customerEmail,
+        line_items: [
+          {
+            price_data: {
+              currency,
+              product_data: {
+                name: "Boarding payment",
+                metadata: { bookingId, userId, petSitterId, petSitterDoc: psSnap.id },
               },
-              quantity: 1,
+              unit_amount: amountHalalas,
             },
-          ],
-          success_url: "https://refq-e43ce.web.app/stripe-success?cs={CHECKOUT_SESSION_ID}",
-          cancel_url: "https://refq-e43ce.web.app/stripe-cancel",
-          metadata: { bookingId, userId, petSitterId, petSitterDoc: psSnap.id },
-          payment_intent_data: {
-            transfer_data: { destination: destinationAccount },
-            application_fee_amount: applicationFee,
+            quantity: 1,
           },
-        });
+        ],
+        success_url: "https://refq-e43ce.web.app/stripe-success?cs={CHECKOUT_SESSION_ID}",
+        cancel_url: "https://refq-e43ce.web.app/stripe-cancel",
+        metadata: { bookingId, userId, petSitterId, petSitterDoc: psSnap.id },
+        payment_intent_data: {
+          transfer_data: { destination: destinationAccount },
+          application_fee_amount: applicationFee,
+        },
+      });
 
-        return { url: session.url };
-      } catch (err: any) {
-        console.error("❌ createCheckoutSession error:", err);
-        throw new functions.https.HttpsError("internal", err.message ?? "Stripe error");
+      return { url: session.url };
+    } catch (err: any) {
+      console.error("❌ createCheckoutSession error:", err);
+      throw new HttpsError("internal", err.message ?? "Stripe error");
+    }
+  }
+);
+
+export const notifyNearbyVolunteers = onCall(async (request: CallableRequest) => {
+  const { reportId, latitude, longitude, description } = request.data;
+
+  if (!reportId || !latitude || !longitude) {
+    throw new HttpsError("invalid-argument", "reportId, latitude, longitude required");
+  }
+
+  try {
+    const RADIUS_KM = 10;
+    const center: [number, number] = [latitude, longitude];
+    const radiusInM = RADIUS_KM * 1000;
+
+    const volunteersSnapshot = await db.collection("users").where("is_volunteer", "==", true).get();
+
+    console.log(`📍 Found ${volunteersSnapshot.size} active volunteers`);
+
+    const notificationPromises: Promise<any>[] = [];
+    let notifiedCount = 0;
+
+    for (const doc of volunteersSnapshot.docs) {
+      const volunteer = doc.data();
+
+      if (!volunteer.latitude || !volunteer.longitude || !volunteer.fcmToken) {
+        console.log(`⚠️ Volunteer ${doc.id} missing location or FCM token`);
+        continue;
       }
-    });
+
+      const volLocation: [number, number] = [volunteer.latitude, volunteer.longitude];
+      const distanceInKm = distanceBetween(volLocation, center);
+      const distanceInM = distanceInKm * 1000;
+
+      console.log(`📏 Volunteer ${doc.id} is ${distanceInKm.toFixed(2)} km away`);
+
+      if (distanceInM <= radiusInM) {
+        notifiedCount++;
+
+        const shortDesc = description.length > 50 ? description.substring(0, 50) + "..." : description;
+
+        const notificationData = {
+          receiverId: doc.id,
+          senderId: "system",
+          title: "🆘 Injured Pet Nearby",
+          body: `An injured pet was reported ${distanceInKm.toFixed(1)} km away: ${shortDesc}`,
+          timestamp: admin.firestore.FieldValue.serverTimestamp(),
+          isRead: false,
+          type: "pet_report",
+          reportId: reportId,
+          location: new admin.firestore.GeoPoint(latitude, longitude),
+        };
+
+        notificationPromises.push(
+          db
+            .collection("notifications")
+            .add(notificationData)
+            .then(() => console.log(`✅ Notification saved for ${doc.id}`))
+            .catch((error) => console.error(`❌ Failed to save for ${doc.id}:`, error))
+        );
+
+const message = {
+  notification: {
+    title: "🆘 Injured Pet Nearby",
+    body: `An injured pet reported ${distanceInKm.toFixed(1)} km away. Tap to view.`,
+  },
+  data: {
+    type: "pet_report",
+    reportId: reportId,
+    latitude: latitude.toString(),
+    longitude: longitude.toString(),
+    click_action: "FLUTTER_NOTIFICATION_CLICK",
+  },
+  token: volunteer.fcmToken,
+  android: {
+    priority: "high" as const, // ← التعديل هنا
+    notification: { sound: "default", channelId: "pet_reports" },
+  },
+  apns: {
+    payload: { aps: { sound: "default", badge: 1 } },
+  },
+};
+
+        notificationPromises.push(
+          admin
+            .messaging()
+            .send(message)
+            .then(() => console.log(`✅ Push sent to ${doc.id}`))
+            .catch((error) => console.error(`❌ Failed to send to ${doc.id}:`, error))
+        );
+      }
+    }
+
+    await Promise.all(notificationPromises);
+
+    console.log(`🎉 Successfully notified ${notifiedCount} volunteers`);
+
+    return {
+      success: true,
+      notifiedCount: notifiedCount,
+      totalVolunteers: volunteersSnapshot.size,
+      message: `Notified ${notifiedCount} nearby volunteers out of ${volunteersSnapshot.size}`,
+    };
+  } catch (error: any) {
+    console.error("❌ Error notifying volunteers:", error);
+    throw new HttpsError("internal", `Failed to notify: ${error.message || "Unknown error"}`);
+  }
+});
