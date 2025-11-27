@@ -1,3 +1,4 @@
+import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter/material.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'user_profile_model.dart';
@@ -53,7 +54,6 @@ class UserProfileController extends ChangeNotifier {
     }
   }
 
-  // Update volunteer location
   Future<void> updateVolunteerLocation(
       String userId,
       double latitude,
@@ -81,41 +81,61 @@ class UserProfileController extends ChangeNotifier {
   // Enable volunteer mode with location
   Future<bool> enableVolunteerMode(String userId) async {
     try {
+      debugPrint('🟢 Enabling volunteer mode...');
+
       // Check location permissions
       bool serviceEnabled = await _location.serviceEnabled();
       if (!serviceEnabled) {
+        debugPrint('Location service not enabled, requesting...');
         serviceEnabled = await _location.requestService();
         if (!serviceEnabled) {
-          debugPrint('Location service not enabled');
+          debugPrint('❌ Location service not enabled');
           return false;
         }
       }
 
       PermissionStatus permissionGranted = await _location.hasPermission();
       if (permissionGranted == PermissionStatus.denied) {
+        debugPrint('Location permission denied, requesting...');
         permissionGranted = await _location.requestPermission();
         if (permissionGranted != PermissionStatus.granted) {
-          debugPrint('Location permission not granted');
+          debugPrint('❌ Location permission not granted');
           return false;
         }
       }
+
+      debugPrint('✅ Location permissions granted');
 
       // Get current location
       LocationData locationData = await _location.getLocation();
 
       if (locationData.latitude == null || locationData.longitude == null) {
-        debugPrint('Could not get location');
+        debugPrint('❌ Could not get location');
         return false;
       }
 
-      // Update Firestore with constant notification radius
+      debugPrint('📍 Got location: ${locationData.latitude}, ${locationData.longitude}');
+
+      // Get FCM token
+      String? fcmToken;
+      try {
+        fcmToken = await FirebaseMessaging.instance.getToken();
+        debugPrint('✅ FCM Token: $fcmToken');
+      } catch (e) {
+        debugPrint('⚠️ Error getting FCM token: $e');
+      }
+
+      // Update Firestore with volunteer data
       await _firestore.collection('users').doc(userId).update({
         'is_volunteer': true,
         'latitude': locationData.latitude,
         'longitude': locationData.longitude,
         'location_updated_at': FieldValue.serverTimestamp(),
-        'notification_radius': NOTIFICATION_RADIUS, // Constant value
+        'notification_radius': NOTIFICATION_RADIUS,
+        'fcmToken': fcmToken,
       });
+
+      debugPrint('✅ Firestore updated with volunteer data');
 
       // Update local model
       if (currentUser != null) {
@@ -127,14 +147,16 @@ class UserProfileController extends ChangeNotifier {
         notifyListeners();
       }
 
-      // Start listening to location updates
+      // ✅ FIXED: Start listening to location updates (no await needed, it's a stream)
       _startLocationUpdates(userId);
 
-      debugPrint('Volunteer mode enabled with location: ${locationData.latitude}, ${locationData.longitude}');
-      debugPrint('Notification radius set to: $NOTIFICATION_RADIUS km');
+      debugPrint('✅ Volunteer mode enabled successfully!');
+      debugPrint('   Location: ${locationData.latitude}, ${locationData.longitude}');
+      debugPrint('   Notification radius: $NOTIFICATION_RADIUS km');
+
       return true;
     } catch (e) {
-      debugPrint('Error enabling volunteer mode: $e');
+      debugPrint('❌ Error enabling volunteer mode: $e');
       return false;
     }
   }
@@ -144,11 +166,11 @@ class UserProfileController extends ChangeNotifier {
     try {
       await _firestore.collection('users').doc(userId).update({
         'is_volunteer': false,
-        // Optionally remove location for privacy
         'latitude': FieldValue.delete(),
         'longitude': FieldValue.delete(),
         'location_updated_at': FieldValue.delete(),
         'notification_radius': FieldValue.delete(),
+        'fcmToken': FieldValue.delete(),
       });
 
       if (currentUser != null) {
@@ -166,11 +188,10 @@ class UserProfileController extends ChangeNotifier {
     }
   }
 
-  // Start listening to location updates
+  // ✅ FIXED: Changed to void (not Future<void>) - this starts a stream listener
   void _startLocationUpdates(String userId) {
     _location.onLocationChanged.listen((LocationData currentLocation) {
       if (currentLocation.latitude != null && currentLocation.longitude != null) {
-        // Update Firestore with new location
         _firestore.collection('users').doc(userId).update({
           'latitude': currentLocation.latitude,
           'longitude': currentLocation.longitude,
@@ -181,7 +202,6 @@ class UserProfileController extends ChangeNotifier {
           debugPrint('Error updating location: $e');
         });
 
-        // Update local model
         if (currentUser != null) {
           currentUser = currentUser!.copyWith(
             latitude: currentLocation.latitude,
@@ -192,7 +212,6 @@ class UserProfileController extends ChangeNotifier {
       }
     });
   }
-
   // Upload profile picture
   Future<String?> uploadProfilePicture(String userId, File imageFile) async {
     try {

@@ -247,37 +247,157 @@ exports.validatePetImage = functions.https.onCall(async (data, context) => {
 // ------------------------------
 // 5. Notify volunteers when a new injured pet is reported
 // ------------------------------
+// ------------------------------
+// 5. Notify volunteers within 10km when a new injured pet is reported
+// ------------------------------
 exports.notifyVolunteersOnNewInjuredPet = functions.firestore
   .document("pet_reports/{reportId}")
   .onCreate(async (snap, context) => {
 
     const data = snap.data();
 
-    // Only notify if it's active and not rescued
-    if (!data.isActive || data.isRescued === true) {
-      console.log("Skipping notification (not active or already rescued)");
+    // Only notify if status is 'active'
+    if (!data.isActive || data.isRescued) {
+      console.log(`Skipping notification (status is '${data.status}', not 'active')`);
       return;
     }
 
-    const description = data.description || "An injured pet needs help!";
-    const shortDesc = description.length > 60 ? description.substring(0, 60) + "..." : description;
+    const reportLocation = data.location; // GeoPoint
+    const reportLat = reportLocation.latitude;
+    const reportLng = reportLocation.longitude;
+    const reporterId = data.userId;
 
-    const payload = {
-      notification: {
-        title: "🚨 Injured Pet Reported",
-        body: shortDesc,
-      },
-      data: {
-        reportId: context.params.reportId,
-        lat: data.location.latitude.toString(),
-        lng: data.location.longitude.toString(),
-      }
-    };
+    console.log(`🐾 New pet report at: ${reportLat}, ${reportLng}`);
 
     try {
-      await admin.messaging().sendToTopic("volunteers", payload);
-      console.log("✅ Notification sent to all volunteers!");
+      // Get all active volunteers
+      const volunteersSnapshot = await admin.firestore()
+        .collection('users')
+        .where('is_volunteer', '==', true)
+        .get();
+
+      if (volunteersSnapshot.empty) {
+        console.log('No volunteers found');
+        return;
+      }
+
+      console.log(`Found ${volunteersSnapshot.size} volunteers`);
+
+      const notificationPromises = [];
+      let notifiedCount = 0;
+
+      // Check each volunteer's distance
+      for (const volunteerDoc of volunteersSnapshot.docs) {
+        const volunteer = volunteerDoc.data();
+        const volunteerId = volunteerDoc.id;
+
+        // Skip if volunteer doesn't have location
+        if (!volunteer.latitude || !volunteer.longitude) {
+          console.log(`Volunteer ${volunteerId} has no location`);
+          continue;
+        }
+
+        // Calculate distance using Haversine formula
+        const distance = calculateDistance(
+          reportLat,
+          reportLng,
+          volunteer.latitude,
+          volunteer.longitude
+        );
+
+        console.log(`Volunteer ${volunteerId} is ${distance.toFixed(2)} km away`);
+
+        // Only notify if within 10km
+        if (distance <= 10) {
+          notifiedCount++;
+
+          // Create in-app notification in Firestore (using your existing structure)
+          const notificationPromise = admin.firestore()
+            .collection('notifications')
+            .add({
+              receiverId: volunteerId,  // Match your existing field name
+              senderId: reporterId,     // The person who reported
+              type: 'injured_pet',
+              title: '🚨 Injured Pet Nearby',
+              body: `An injured pet is ${distance.toFixed(1)} km away from you. Help is needed urgently!`,
+              reportId: context.params.reportId,
+              location: reportLocation,
+              distance: distance,
+              imageUrl: data.imageUrl || null,
+              isRead: false,
+              timestamp: admin.firestore.FieldValue.serverTimestamp(),  // Match your field
+            });
+
+          notificationPromises.push(notificationPromise);
+
+          // Send FCM push notification if user has FCM token
+          if (volunteer.fcmToken) {
+            const fcmPromise = admin.messaging().send({
+              token: volunteer.fcmToken,
+              notification: {
+                title: '🚨 Injured Pet Nearby',
+                body: `An injured pet is ${distance.toFixed(1)} km away. Tap to help!`,
+              },
+              data: {
+                reportId: context.params.reportId,
+                lat: reportLat.toString(),
+                lng: reportLng.toString(),
+                distance: distance.toString(),
+                type: 'injured_pet',
+                click_action: 'FLUTTER_NOTIFICATION_CLICK',
+              },
+              android: {
+                priority: 'high',
+                notification: {
+                  channelId: 'injured_pets',
+                  priority: 'high',
+                  sound: 'default',
+                  clickAction: 'FLUTTER_NOTIFICATION_CLICK',
+                },
+              },
+              apns: {
+                payload: {
+                  aps: {
+                    sound: 'default',
+                    badge: 1,
+                    category: 'INJURED_PET',
+                  },
+                },
+              },
+            }).catch(error => {
+              console.error(`Failed to send FCM to ${volunteerId}:`, error);
+            });
+
+            notificationPromises.push(fcmPromise);
+          }
+        }
+      }
+
+      await Promise.all(notificationPromises);
+      console.log(`✅ Notified ${notifiedCount} volunteers within 10km`);
+
     } catch (error) {
-      console.error("❌ Error sending volunteer notification:", error);
+      console.error("❌ Error sending notifications:", error);
     }
   });
+
+// Helper function: Calculate distance between two points (Haversine formula)
+function calculateDistance(lat1, lon1, lat2, lon2) {
+  const R = 6371; // Earth's radius in kilometers
+  const dLat = toRadians(lat2 - lat1);
+  const dLon = toRadians(lon2 - lon1);
+
+  const a =
+    Math.sin(dLat / 2) * Math.sin(dLat / 2) +
+    Math.cos(toRadians(lat1)) * Math.cos(toRadians(lat2)) *
+    Math.sin(dLon / 2) * Math.sin(dLon / 2);
+
+  const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+  const distance = R * c;
+
+  return distance;
+}
+
+function toRadians(degrees) {
+  return degrees * (Math.PI / 180);
+}
