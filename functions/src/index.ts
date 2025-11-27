@@ -1,4 +1,5 @@
 import { onCall, HttpsError, CallableRequest } from "firebase-functions/v2/https";
+import { onSchedule } from "firebase-functions/v2/scheduler";
 import * as admin from "firebase-admin";
 import Stripe from "stripe";
 import { distanceBetween } from "geofire-common";
@@ -420,3 +421,85 @@ const message = {
     throw new HttpsError("internal", `Failed to notify: ${error.message || "Unknown error"}`);
   }
 });
+
+// Scheduled function to automatically remove expired pet reports from the map
+export const removeExpiredPetReports = onSchedule(
+  {
+    schedule: "every 1 hours", // Run every hour
+    timeZone: "UTC",
+  },
+  async (event) => {
+    console.log("🔄 Starting scheduled cleanup of expired pet reports...");
+    
+    try {
+      const now = admin.firestore.Timestamp.now();
+      const fourteenDaysAgo = new Date(now.toMillis() - 14 * 24 * 60 * 60 * 1000);
+      const twentyFourHoursAgo = new Date(now.toMillis() - 24 * 60 * 60 * 1000);
+      
+      // 1. Find injured pets (NOT rescued) that are older than 14 days from creation
+      const injuredPetsQuery = await db
+        .collection("pet_reports")
+        .where("isActive", "==", true)
+        .where("isRescued", "==", false)
+        .where("timestamp", "<=", admin.firestore.Timestamp.fromDate(fourteenDaysAgo))
+        .get();
+      
+      console.log(`📋 Found ${injuredPetsQuery.size} injured pets older than 14 days`);
+      
+      const injuredBatch = db.batch();
+      let injuredCount = 0;
+      
+      injuredPetsQuery.forEach((doc) => {
+        injuredBatch.update(doc.ref, {
+          isActive: false,
+          removedAt: admin.firestore.FieldValue.serverTimestamp(),
+          removalReason: "expired_14_days",
+        });
+        injuredCount++;
+      });
+      
+      if (injuredCount > 0) {
+        await injuredBatch.commit();
+        console.log(`✅ Deactivated ${injuredCount} injured pets (14+ days old)`);
+      }
+      
+      // 2. Find rescued pets that are older than 24 hours from rescue time
+      const rescuedPetsQuery = await db
+        .collection("pet_reports")
+        .where("isActive", "==", true)
+        .where("isRescued", "==", true)
+        .get();
+      
+      let rescuedCount = 0;
+      const rescuedBatch = db.batch();
+      
+      rescuedPetsQuery.forEach((doc) => {
+        const data = doc.data();
+        const rescuedAt = data.rescuedAt as admin.firestore.Timestamp | undefined;
+        
+        // Check if rescuedAt exists and is older than 24 hours
+        if (rescuedAt && rescuedAt.toMillis() <= twentyFourHoursAgo.getTime()) {
+          rescuedBatch.update(doc.ref, {
+            isActive: false,
+            removedAt: admin.firestore.FieldValue.serverTimestamp(),
+            removalReason: "expired_24_hours_rescued",
+          });
+          rescuedCount++;
+        }
+      });
+      
+      if (rescuedCount > 0) {
+        await rescuedBatch.commit();
+        console.log(`✅ Deactivated ${rescuedCount} rescued pets (24+ hours after rescue)`);
+      }
+      
+      const totalRemoved = injuredCount + rescuedCount;
+      console.log(`🎉 Cleanup complete: ${totalRemoved} pet reports removed from map`);
+      console.log(`   - Injured pets removed: ${injuredCount}`);
+      console.log(`   - Rescued pets removed: ${rescuedCount}`);
+    } catch (error: any) {
+      console.error("❌ Error in scheduled cleanup:", error);
+      throw error;
+    }
+  }
+);
