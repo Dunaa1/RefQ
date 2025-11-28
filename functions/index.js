@@ -196,6 +196,9 @@ Respond ONLY in this JSON format:
 // ------------------------------
 // 4. Validate Pet Image (Vision API)
 // ------------------------------
+// ------------------------------
+// 4. Enhanced Pet Image Validation with ML-based Detection
+// ------------------------------
 exports.validatePetImage = functions.https.onCall(async (data, context) => {
   try {
     const imageUrl = data.imageUrl;
@@ -208,32 +211,191 @@ exports.validatePetImage = functions.https.onCall(async (data, context) => {
     }
 
     const client = new vision.ImageAnnotatorClient();
-    const [result] = await client.labelDetection(imageUrl);
-    const labels = result.labelAnnotations.map(label => label.description.toLowerCase());
 
-    const petKeywords = [
-      'dog',
-      'cat',
-      'animal',
-      'mammal',
-      'puppy',
-      'kitten',
-      'pet',
-      'rabbit',
-      'hamster',
-      'bird',
-      'fish'
+    // Use multiple Vision API features for comprehensive analysis
+    const [result] = await client.annotateImage({
+      image: { source: { imageUri: imageUrl } },
+      features: [
+        { type: 'LABEL_DETECTION', maxResults: 20 },
+        { type: 'OBJECT_LOCALIZATION', maxResults: 10 },
+        { type: 'IMAGE_PROPERTIES' },
+        { type: 'WEB_DETECTION' }, // Detects similar images on the web
+        { type: 'SAFE_SEARCH_DETECTION' } // Additional context
+      ]
+    });
+
+    const labels = result.labelAnnotations?.map(label => ({
+      description: label.description.toLowerCase(),
+      score: label.score,
+      topicality: label.topicality
+    })) || [];
+
+    const objects = result.localizedObjectAnnotations?.map(obj => ({
+      name: obj.name.toLowerCase(),
+      score: obj.score
+    })) || [];
+
+    const webDetection = result.webDetection;
+
+    // ============================================
+    // SMART DETECTION: Use Vision API's Built-in Intelligence
+    // ============================================
+
+    // 1. Check Web Detection for context clues
+    const webEntities = webDetection?.webEntities?.map(entity =>
+      entity.description?.toLowerCase()
+    ).filter(Boolean) || [];
+
+    const bestGuessLabels = webDetection?.bestGuessLabels?.map(label =>
+      label.label?.toLowerCase()
+    ).filter(Boolean) || [];
+
+    // 2. Analyze label confidence and topicality scores
+    // Real animals typically have high-confidence biological labels
+    const biologicalLabels = labels.filter(label => {
+      const isBiological =
+        label.description.includes('animal') ||
+        label.description.includes('mammal') ||
+        label.description.includes('vertebrate') ||
+        label.description.includes('wildlife') ||
+        label.description.includes('fauna') ||
+        label.description.includes('organism') ||
+        label.description.includes('carnivore') ||
+        label.description.includes('herbivore');
+
+      return isBiological && label.score > 0.65;
+    });
+
+    // 3. Check for product/toy indicators using Vision API intelligence
+    const isProductImage = labels.some(label =>
+      (label.description.includes('product') ||
+       label.description.includes('toy')) &&
+      label.score > 0.75
+    );
+
+    const hasTextileIndicators = labels.some(label =>
+      (label.description.includes('textile') ||
+       label.description.includes('plush') ||
+       label.description.includes('stuffed')) &&
+      label.score > 0.7
+    );
+
+    const hasArtIndicators = labels.some(label =>
+      (label.description.includes('art') ||
+       label.description.includes('drawing') ||
+       label.description.includes('illustration') ||
+       label.description.includes('cartoon') ||
+       label.description.includes('animated')) &&
+      label.score > 0.6
+    );
+
+    const hasSculptureIndicators = labels.some(label =>
+      (label.description.includes('sculpture') ||
+       label.description.includes('statue') ||
+       label.description.includes('figurine')) &&
+      label.score > 0.65
+    );
+
+    // 4. Check for live animal physical features with high confidence
+    const physicalFeatures = [
+      'fur', 'feather', 'scale', 'skin', 'whisker',
+      'eye', 'nose', 'ear', 'snout', 'beak', 'wing',
+      'paw', 'claw', 'tail', 'hoof', 'horn'
     ];
 
-    const isPet = labels.some(label => petKeywords.includes(label));
+    const detectedPhysicalFeatures = labels.filter(label =>
+      physicalFeatures.some(feature => label.description.includes(feature)) &&
+      label.score > 0.6
+    );
 
-    return {
-      valid: isPet,
-      labels,
-      message: isPet
-        ? 'This image appears to contain a pet.'
-        : 'No recognizable pet detected in the image.'
+    // 5. Check if objects detected are actual animals (not toys)
+    const animalObjects = objects.filter(obj => {
+      const animalTypes = [
+        'dog', 'cat', 'bird', 'fish', 'rabbit', 'hamster',
+        'animal', 'pet', 'reptile', 'amphibian'
+      ];
+      return animalTypes.some(type => obj.name.includes(type)) && obj.score > 0.6;
+    });
+
+    // 6. Use web entities to understand context
+    const toyRelatedEntities = webEntities.filter(entity =>
+      entity.includes('toy') ||
+      entity.includes('plush') ||
+      entity.includes('stuffed animal')
+    );
+
+    // ============================================
+    // INTELLIGENT DECISION LOGIC
+    // ============================================
+
+    // Strong indicators of artificial/fake images
+    const artificialScore = (
+      (isProductImage ? 25 : 0) +
+      (hasTextileIndicators ? 30 : 0) +
+      (hasArtIndicators ? 25 : 0) +
+      (hasSculptureIndicators ? 30 : 0) +
+      (toyRelatedEntities.length > 0 ? 20 : 0)
+    );
+
+    // Strong indicators of real animals
+    const realAnimalScore = (
+      (biologicalLabels.length * 15) +
+      (detectedPhysicalFeatures.length * 10) +
+      (animalObjects.length * 20)
+    );
+
+    // Additional checks for photo quality
+    const imageProperties = result.imagePropertiesAnnotation;
+    const dominantColors = imageProperties?.dominantColors?.colors || [];
+
+    // Real animal photos typically have natural color variations
+    const hasNaturalColors = dominantColors.length > 3;
+
+    // ============================================
+    // FINAL VALIDATION
+    // ============================================
+
+    const isArtificial = artificialScore > 40;
+    const isRealAnimal = realAnimalScore > 30 && !isArtificial;
+    const hasStrongAnimalEvidence = animalObjects.length > 0 || biologicalLabels.length > 1;
+
+    let validationResult = {
+      valid: false,
+      confidence: 0,
+      labels: labels.map(l => l.description),
+      objects: objects.map(o => o.name),
+      detectedFeatures: detectedPhysicalFeatures.map(f => f.description),
+      webContext: bestGuessLabels,
+      message: ''
     };
+
+    if (isArtificial) {
+      validationResult.message = 'Image appears to be a toy, statue, or artificial representation. Please upload a photo of a real, live animal.';
+      validationResult.reason = 'artificial_detected';
+    } else if (!hasStrongAnimalEvidence) {
+      validationResult.message = 'No clear animal detected in the image. Please upload a photo that clearly shows an animal.';
+      validationResult.reason = 'no_animal_detected';
+    } else if (isRealAnimal && hasNaturalColors) {
+      validationResult.valid = true;
+      validationResult.confidence = Math.min(realAnimalScore / 100, 0.99);
+      validationResult.message = 'Valid animal image detected.';
+      validationResult.reason = 'live_animal_confirmed';
+    } else {
+      validationResult.message = 'Image quality unclear or animal not clearly visible. Please upload a clearer photo.';
+      validationResult.reason = 'unclear_image';
+    }
+
+    // Log for debugging and improvement
+    console.log('Validation Analysis:', {
+      artificialScore,
+      realAnimalScore,
+      biologicalLabels: biologicalLabels.length,
+      physicalFeatures: detectedPhysicalFeatures.length,
+      animalObjects: animalObjects.length,
+      result: validationResult.valid
+    });
+
+    return validationResult;
 
   } catch (error) {
     console.error('Vision API error:', error);
@@ -245,8 +407,86 @@ exports.validatePetImage = functions.https.onCall(async (data, context) => {
 });
 
 // ------------------------------
-// 5. Notify volunteers when a new injured pet is reported
+// Optional: Update Keywords from Firestore (Admin Control)
 // ------------------------------
+exports.updateValidationConfig = functions.https.onCall(async (data, context) => {
+  // Check if user is admin
+  if (!context.auth || !context.auth.token.admin) {
+    throw new functions.https.HttpsError(
+      'permission-denied',
+      'Only admins can update validation configuration.'
+    );
+  }
+
+  try {
+    const { artificialKeywords, animalKeywords } = data;
+
+    await admin.firestore().collection('config').doc('imageValidation').set({
+      artificialKeywords: artificialKeywords || [],
+      animalKeywords: animalKeywords || [],
+      updatedAt: admin.firestore.FieldValue.serverTimestamp()
+    }, { merge: true });
+
+    return { success: true, message: 'Validation config updated successfully.' };
+  } catch (error) {
+    console.error('Error updating config:', error);
+    throw new functions.https.HttpsError('internal', 'Failed to update configuration.');
+  }
+});
+
+// ------------------------------
+// Optional: Batch Validation
+// ------------------------------
+exports.validateMultiplePetImages = functions.https.onCall(async (data, context) => {
+  try {
+    const imageUrls = data.imageUrls;
+
+    if (!imageUrls || !Array.isArray(imageUrls) || imageUrls.length === 0) {
+      throw new functions.https.HttpsError(
+        'invalid-argument',
+        'Array of image URLs is required.'
+      );
+    }
+
+    if (imageUrls.length > 5) {
+      throw new functions.https.HttpsError(
+        'invalid-argument',
+        'Maximum 5 images can be validated at once.'
+      );
+    }
+
+    const validationResults = await Promise.all(
+      imageUrls.map(async (url) => {
+        try {
+          const result = await exports.validatePetImage.run({ imageUrl: url }, context);
+          return { url, ...result };
+        } catch (error) {
+          return {
+            url,
+            valid: false,
+            error: error.message
+          };
+        }
+      })
+    );
+
+    const allValid = validationResults.every(result => result.valid);
+
+    return {
+      allValid,
+      results: validationResults,
+      validCount: validationResults.filter(r => r.valid).length,
+      totalCount: validationResults.length
+    };
+
+  } catch (error) {
+    console.error('Batch validation error:', error);
+    throw new functions.https.HttpsError(
+      'internal',
+      'Error validating images. Please try again later.'
+    );
+  }
+});
 // ------------------------------
 // 5. Notify volunteers within 10km when a new injured pet is reported
 // ------------------------------
@@ -257,7 +497,8 @@ exports.notifyVolunteersOnNewInjuredPet = functions.firestore
     const data = snap.data();
 
     // Only notify if status is 'active'
-    if (!data.isActive || data.isRescued) {
+    if (!data.isActive || data.isRescued)
+    {
       console.log(`Skipping notification (status is '${data.status}', not 'active')`);
       return;
     }
@@ -290,6 +531,11 @@ exports.notifyVolunteersOnNewInjuredPet = functions.firestore
       for (const volunteerDoc of volunteersSnapshot.docs) {
         const volunteer = volunteerDoc.data();
         const volunteerId = volunteerDoc.id;
+
+        if (volunteerId === reporterId) {
+            console.log(`Skipping reporter ${volunteerId} - they reported this pet`);
+            continue;
+          }
 
         // Skip if volunteer doesn't have location
         if (!volunteer.latitude || !volunteer.longitude) {

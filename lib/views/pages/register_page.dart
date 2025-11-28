@@ -2,10 +2,12 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:email_validator/email_validator.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:provider/provider.dart';
 
 import '../../auth_services.dart';
 import 'login_page.dart';
 import 'services_page.dart';
+import 'user_profile_controller.dart';
 
 class RegisterPage extends StatefulWidget {
   const RegisterPage({super.key});
@@ -151,8 +153,189 @@ class _RegisterPageState extends State<RegisterPage>
     );
   }
 
+  Future<bool> _showLocationConsentDialog() async {
+    return await showDialog<bool>(
+      context: context,
+      barrierDismissible: false,
+      builder: (BuildContext context) {
+        return Dialog(
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(20),
+          ),
+          child: Container(
+            padding: const EdgeInsets.all(24),
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(20),
+              color: Colors.white,
+            ),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Container(
+                  padding: const EdgeInsets.all(16),
+                  decoration: BoxDecoration(
+                    color: Color(0xFF429FF2).withOpacity(0.1),
+                    shape: BoxShape.circle,
+                  ),
+                  child: Icon(
+                    Icons.location_on,
+                    color: Color(0xFF429FF2),
+                    size: 48,
+                  ),
+                ),
+                const SizedBox(height: 20),
+                const Text(
+                  'Location Tracking',
+                  style: TextStyle(
+                    fontSize: 22,
+                    fontWeight: FontWeight.bold,
+                    color: Color(0xFF0C1B4D),
+                  ),
+                  textAlign: TextAlign.center,
+                ),
+                const SizedBox(height: 16),
+                const Text(
+                  'To enable volunteer mode, we need to:',
+                  style: TextStyle(
+                    fontSize: 15,
+                    fontWeight: FontWeight.w600,
+                    color: Colors.black87,
+                  ),
+                  textAlign: TextAlign.center,
+                ),
+                const SizedBox(height: 16),
+                Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Icon(Icons.check_circle, color: Colors.green, size: 20),
+                        SizedBox(width: 12),
+                        Expanded(
+                          child: Text(
+                            'Track your location continuously',
+                            style: TextStyle(fontSize: 14, height: 1.5),
+                          ),
+                        ),
+                      ],
+                    ),
+                    SizedBox(height: 12),
+                    Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Icon(Icons.check_circle, color: Colors.green, size: 20),
+                        SizedBox(width: 12),
+                        Expanded(
+                          child: Text(
+                            'Send you notifications about nearby animals',
+                            style: TextStyle(fontSize: 14, height: 1.5),
+                          ),
+                        ),
+                      ],
+                    ),
+                    SizedBox(height: 12),
+                    Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Icon(Icons.check_circle, color: Colors.green, size: 20),
+                        SizedBox(width: 12),
+                        Expanded(
+                          child: Text(
+                            'Update your location every 10 seconds',
+                            style: TextStyle(fontSize: 14, height: 1.5),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 20),
+                const Text(
+                  'You can disable volunteer mode at any time to stop location tracking.',
+                  style: TextStyle(
+                    fontSize: 12,
+                    color: Colors.grey,
+                    height: 1.4,
+                  ),
+                  textAlign: TextAlign.center,
+                ),
+                const SizedBox(height: 24),
+                Column(
+                  children: [
+                    SizedBox(
+                      width: double.infinity,
+                      height: 50,
+                      child: ElevatedButton(
+                        onPressed: () => Navigator.of(context).pop(true),
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: const Color(0xFF0C1B4D),
+                          foregroundColor: Colors.white,
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(12),
+                          ),
+                          elevation: 2,
+                        ),
+                        child: const Text(
+                          'Allow & Continue',
+                          style: TextStyle(
+                            fontSize: 16,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 12),
+                    SizedBox(
+                      width: double.infinity,
+                      height: 50,
+                      child: TextButton(
+                        onPressed: () => Navigator.of(context).pop(false),
+                        style: TextButton.styleFrom(
+                          foregroundColor: Colors.grey.shade700,
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(12),
+                            side: BorderSide(color: Colors.grey.shade300),
+                          ),
+                        ),
+                        child: const Text(
+                          'Cancel',
+                          style: TextStyle(
+                            fontSize: 16,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+        );
+      },
+    ).then((value) => value ?? false);
+  }
+
   Future<void> _register() async {
     if (!_formKey.currentState!.validate()) return;
+
+    // If volunteer is selected, show consent dialog first
+    if (_isVolunteer) {
+      final userConsented = await _showLocationConsentDialog();
+      if (!userConsented) {
+        // User declined location consent, don't proceed with volunteer role
+        setState(() {
+          _isVolunteer = false;
+        });
+        showCustomSnackBar(
+          context,
+          'Volunteer mode requires location permissions',
+          isError: true,
+        );
+        return;
+      }
+    }
 
     final String name = _nameController.text.trim();
     final String email = _emailController.text.trim();
@@ -166,13 +349,28 @@ class _RegisterPageState extends State<RegisterPage>
 
       await authService.value.updateUsername(username: name);
 
+      // Create basic user document
       await FirebaseFirestore.instance.collection('users').doc(uid).set({
         'name': name,
         'email': email,
-        'is_volunteer': _isVolunteer,
+        'is_volunteer': false, // Will be set to true after location is enabled
         'is_pet_sitter': _isPetSitter,
         'createdAt': FieldValue.serverTimestamp(),
       }, SetOptions(merge: true));
+
+      // If volunteer mode was selected, enable it with location tracking
+      if (_isVolunteer && mounted) {
+        final controller = Provider.of<UserProfileController>(context, listen: false);
+        final success = await controller.enableVolunteerMode(uid);
+
+        if (!success) {
+          showCustomSnackBar(
+            context,
+            'Could not enable volunteer mode. You can enable it later in settings.',
+            isError: true,
+          );
+        }
+      }
 
       if (!mounted) return;
       showCustomSnackBar(context, 'Account created successfully!',

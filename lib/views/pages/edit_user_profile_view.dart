@@ -1036,9 +1036,62 @@ class _EditProfilePageState extends State<EditProfilePage> {
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
               const Text('Volunteer', style: TextStyle(fontSize: 16)),
+              // In the Volunteer Switch onChanged callback, replace the existing code with:
+
               Switch(
                 value: _isVolunteer,
-                onChanged: (val) => setState(() => _isVolunteer = val),
+                onChanged: (val) async {
+                  if (val) {
+                    // Enabling volunteer mode - show consent dialog first
+                    final controller = context.read<UserProfileController>();
+                    final userId = controller.currentUser?.id;
+
+                    if (userId == null) {
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        const SnackBar(
+                          content: Text('User ID not found'),
+                          backgroundColor: Colors.red,
+                        ),
+                      );
+                      return;
+                    }
+
+                    // Show consent dialog
+                    final userConsented = await controller.showLocationConsentDialog(context);
+
+                    if (!userConsented) {
+                      // User declined, don't enable volunteer mode
+                      return;
+                    }
+
+                    setState(() => _isSaving = true);
+
+                    final success = await controller.enableVolunteerMode(userId);
+
+                    setState(() => _isSaving = false);
+
+                    if (success) {
+                      setState(() => _isVolunteer = true);
+                    } else {
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        const SnackBar(
+                          content: Text('❌ Failed to enable volunteer mode. Please check location permissions.'),
+                          backgroundColor: Colors.red,
+                        ),
+                      );
+                    }
+                  } else {
+                    // Disabling volunteer mode
+                    final controller = context.read<UserProfileController>();
+                    final userId = controller.currentUser?.id;
+
+                    if (userId != null) {
+                      await controller.disableVolunteerMode(userId);
+                    }
+
+                    setState(() => _isVolunteer = false);
+                  }
+                },
                 activeThumbColor: const Color(0xFF429FF2),
               ),
             ],

@@ -137,34 +137,40 @@ class _MapPageState extends State<MapPage> {
         ),
       );
 
-      // Show floating hint to tap the circles
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Row(
-            children: [
-              Icon(Icons.touch_app, color: Colors.white),
-              const SizedBox(width: 10),
-              Expanded(
-                child: Text(
-                  'Tap the red circles or marker to view details',
-                  style: TextStyle(fontWeight: FontWeight.bold, fontSize: 15),
+      // ONLY show banner when coming from notifications (when highlightReportId is provided)
+      if (widget.highlightReportId != null) {
+        Future.delayed(const Duration(milliseconds: 800), () {
+          if (mounted) {
+            ScaffoldMessenger.of(context).showSnackBar(
+              SnackBar(
+                content: Row(
+                  children: [
+                    Icon(Icons.touch_app, color: Colors.white),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Text(
+                        'Tap the red circles or marker to view details',
+                        style: TextStyle(fontWeight: FontWeight.bold, fontSize: 15),
+                      ),
+                    ),
+                  ],
                 ),
+                backgroundColor: Colors.red.shade600,
+                behavior: SnackBarBehavior.floating,
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                margin: EdgeInsets.only(
+                  bottom: MediaQuery.of(context).size.height - 180,
+                  left: 20,
+                  right: 20,
+                ),
+                duration: const Duration(seconds: 4),
               ),
-            ],
-          ),
-          backgroundColor: Colors.red.shade600,
-          behavior: SnackBarBehavior.floating,
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(12),
-          ),
-          margin: EdgeInsets.only(
-            bottom: MediaQuery.of(context).size.height - 180,
-            left: 20,
-            right: 20,
-          ),
-          duration: const Duration(seconds: 4),
-        ),
-      );
+            );
+          }
+        });
+      }
     } catch (e) {
       debugPrint('Error highlighting report: $e');
     }
@@ -1739,60 +1745,7 @@ class _MapPageState extends State<MapPage> {
               ],
             ),
           ),
-          // Add this after the zoom out button
-          Positioned(
-            bottom: 260,
-            right: 15,
-            child: StreamBuilder<QuerySnapshot>(
-              stream: FirebaseFirestore.instance
-                  .collection('notifications')
-                  .where('userId', isEqualTo: widget.userId)
-                  .where('isRead', isEqualTo: false)
-                  .where('isResolved', isEqualTo: false)
-                  .snapshots(),
-              builder: (context, snapshot) {
-                final unreadCount = snapshot.hasData ? snapshot.data!.docs.length : 0;
 
-                return Stack(
-                  children: [
-                    FloatingActionButton(
-                      heroTag: 'notifications',
-                      backgroundColor: Colors.red.shade400,
-                      onPressed: () {
-                        Navigator.push(
-                          context,
-                          MaterialPageRoute(
-                            builder: (context) => NotificationsPage(),
-                          ),
-                        );
-                      },
-                      child: const Icon(Icons.notifications, color: Colors.white),
-                    ),
-                    if (unreadCount > 0)
-                      Positioned(
-                        right: 0,
-                        top: 0,
-                        child: Container(
-                          padding: const EdgeInsets.all(6),
-                          decoration: const BoxDecoration(
-                            color: Colors.white,
-                            shape: BoxShape.circle,
-                          ),
-                          child: Text(
-                            unreadCount > 9 ? '9+' : '$unreadCount',
-                            style: TextStyle(
-                              color: Colors.red.shade400,
-                              fontSize: 12,
-                              fontWeight: FontWeight.bold,
-                            ),
-                          ),
-                        ),
-                      ),
-                  ],
-                );
-              },
-            ),
-          ),
           if (_markers.isEmpty && !_isLoading)
             Positioned(
               bottom: 30,
