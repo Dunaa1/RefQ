@@ -178,14 +178,14 @@ class _RegisterPageState extends State<RegisterPage>
                     shape: BoxShape.circle,
                   ),
                   child: Icon(
-                    Icons.location_on,
+                    Icons.volunteer_activism,
                     color: Color(0xFF429FF2),
                     size: 48,
                   ),
                 ),
                 const SizedBox(height: 20),
                 const Text(
-                  'Location Tracking',
+                  'Become a Volunteer',
                   style: TextStyle(
                     fontSize: 22,
                     fontWeight: FontWeight.bold,
@@ -195,7 +195,7 @@ class _RegisterPageState extends State<RegisterPage>
                 ),
                 const SizedBox(height: 16),
                 const Text(
-                  'To enable volunteer mode, we need to:',
+                  'Help save injured pets in your area!',
                   style: TextStyle(
                     fontSize: 15,
                     fontWeight: FontWeight.w600,
@@ -207,58 +207,52 @@ class _RegisterPageState extends State<RegisterPage>
                 Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Row(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Icon(Icons.check_circle, color: Colors.green, size: 20),
-                        SizedBox(width: 12),
-                        Expanded(
-                          child: Text(
-                            'Track your location continuously',
-                            style: TextStyle(fontSize: 14, height: 1.5),
-                          ),
-                        ),
-                      ],
+                    _buildConsentFeature(
+                      Icons.location_on,
+                      'Track your location continuously',
+                      Colors.blue,
                     ),
-                    SizedBox(height: 12),
-                    Row(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Icon(Icons.check_circle, color: Colors.green, size: 20),
-                        SizedBox(width: 12),
-                        Expanded(
-                          child: Text(
-                            'Send you notifications about nearby animals',
-                            style: TextStyle(fontSize: 14, height: 1.5),
-                          ),
-                        ),
-                      ],
+                    const SizedBox(height: 12),
+                    _buildConsentFeature(
+                      Icons.notifications_active,
+                      'Send notifications about nearby animals',
+                      Colors.orange,
                     ),
-                    SizedBox(height: 12),
-                    Row(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Icon(Icons.check_circle, color: Colors.green, size: 20),
-                        SizedBox(width: 12),
-                        Expanded(
-                          child: Text(
-                            'Update your location every 10 seconds',
-                            style: TextStyle(fontSize: 14, height: 1.5),
-                          ),
-                        ),
-                      ],
+                    const SizedBox(height: 12),
+                    _buildConsentFeature(
+                      Icons.update,
+                      'Update your location every 10 seconds',
+                      Colors.green,
                     ),
                   ],
                 ),
                 const SizedBox(height: 20),
-                const Text(
-                  'You can disable volunteer mode at any time to stop location tracking.',
-                  style: TextStyle(
-                    fontSize: 12,
-                    color: Colors.grey,
-                    height: 1.4,
+                Container(
+                  padding: const EdgeInsets.all(12),
+                  decoration: BoxDecoration(
+                    color: Colors.amber.shade50,
+                    borderRadius: BorderRadius.circular(12),
+                    border: Border.all(color: Colors.amber.shade200),
                   ),
-                  textAlign: TextAlign.center,
+                  child: Row(
+                    children: [
+                      Icon(
+                        Icons.info_outline,
+                        color: Colors.amber.shade700,
+                        size: 20,
+                      ),
+                      const SizedBox(width: 8),
+                      const Expanded(
+                        child: Text(
+                          'You can disable volunteer mode anytime from your profile settings',
+                          style: TextStyle(
+                            fontSize: 12,
+                            color: Colors.black87,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
                 const SizedBox(height: 24),
                 Column(
@@ -314,7 +308,31 @@ class _RegisterPageState extends State<RegisterPage>
           ),
         );
       },
-    ).then((value) => value ?? false);
+    ) ??
+        false;
+  }
+
+  Widget _buildConsentFeature(IconData icon, String text, Color color) {
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Container(
+          padding: const EdgeInsets.all(6),
+          decoration: BoxDecoration(
+            color: color.withOpacity(0.1),
+            borderRadius: BorderRadius.circular(8),
+          ),
+          child: Icon(icon, color: color, size: 18),
+        ),
+        const SizedBox(width: 12),
+        Expanded(
+          child: Text(
+            text,
+            style: const TextStyle(fontSize: 14, height: 1.4),
+          ),
+        ),
+      ],
+    );
   }
 
   Future<void> _register() async {
@@ -342,14 +360,21 @@ class _RegisterPageState extends State<RegisterPage>
     final String password = _passwordController.text.trim();
 
     setState(() => isLoading = true);
+
     try {
+      debugPrint("🔄 Starting registration process...");
+
+      // Step 1: Create Firebase Auth account
       final UserCredential userCredential = await authService.value
           .createAccount(email: email, password: password);
       final String uid = userCredential.user!.uid;
+      debugPrint("✅ Firebase Auth account created: $uid");
 
+      // Step 2: Update display name
       await authService.value.updateUsername(username: name);
+      debugPrint("✅ Display name updated");
 
-      // Create basic user document
+      // Step 3: Create basic user document
       await FirebaseFirestore.instance.collection('users').doc(uid).set({
         'name': name,
         'email': email,
@@ -357,37 +382,103 @@ class _RegisterPageState extends State<RegisterPage>
         'is_pet_sitter': _isPetSitter,
         'createdAt': FieldValue.serverTimestamp(),
       }, SetOptions(merge: true));
+      debugPrint("✅ User document created in Firestore");
 
-      // If volunteer mode was selected, enable it with location tracking
+      // Step 4: If volunteer mode was selected, enable it with location tracking
       if (_isVolunteer && mounted) {
-        final controller = Provider.of<UserProfileController>(context, listen: false);
-        final success = await controller.enableVolunteerMode(uid);
+        debugPrint("🔄 Enabling volunteer mode...");
 
-        if (!success) {
-          showCustomSnackBar(
-            context,
-            'Could not enable volunteer mode. You can enable it later in settings.',
-            isError: true,
+        final controller = Provider.of<UserProfileController>(context, listen: false);
+
+        try {
+          final success = await controller.enableVolunteerMode(uid).timeout(
+            const Duration(seconds: 20),
+            onTimeout: () {
+              debugPrint("⏱️ Enable volunteer mode timed out");
+              return false;
+            },
           );
+
+          if (!success) {
+            debugPrint("⚠️ Could not enable volunteer mode during registration");
+            if (mounted) {
+              showCustomSnackBar(
+                context,
+                '⚠️ Account created! However, volunteer mode could not be enabled. You can enable it later in settings.',
+                isError: false,
+              );
+            }
+          } else {
+            debugPrint("✅ Volunteer mode enabled successfully");
+          }
+        } catch (e) {
+          debugPrint("❌ Error enabling volunteer mode: $e");
+          if (mounted) {
+            showCustomSnackBar(
+              context,
+              '⚠️ Account created! However, volunteer mode encountered an error. You can enable it later in settings.',
+              isError: false,
+            );
+          }
         }
       }
 
       if (!mounted) return;
-      showCustomSnackBar(context, 'Account created successfully!',
-          isSuccess: true);
 
+      // Show success message
+      showCustomSnackBar(
+        context,
+        '🎉 Account created successfully!',
+        isSuccess: true,
+      );
+
+      debugPrint("✅ Registration complete, navigating to services page");
+
+      // Navigate to services page
       Navigator.pushReplacement(
         context,
         MaterialPageRoute(builder: (_) => ServicesPage(currentUserId: uid)),
       );
+
     } on FirebaseAuthException catch (e) {
-      showCustomSnackBar(context, e.message ?? 'Registration failed',
-          isError: true);
+      debugPrint("❌ Firebase Auth error: ${e.code} - ${e.message}");
+
+      String errorMessage = 'Registration failed';
+
+      switch (e.code) {
+        case 'email-already-in-use':
+          errorMessage = 'This email is already registered. Please login instead.';
+          break;
+        case 'invalid-email':
+          errorMessage = 'Invalid email address format.';
+          break;
+        case 'weak-password':
+          errorMessage = 'Password is too weak. Please use a stronger password.';
+          break;
+        case 'operation-not-allowed':
+          errorMessage = 'Email/password accounts are not enabled.';
+          break;
+        default:
+          errorMessage = e.message ?? 'Registration failed';
+      }
+
+      if (mounted) {
+        showCustomSnackBar(context, errorMessage, isError: true);
+      }
     } catch (e) {
-      showCustomSnackBar(context, 'Unexpected error occurred',
-          isError: true);
+      debugPrint("❌ Unexpected error during registration: $e");
+      if (mounted) {
+        showCustomSnackBar(
+          context,
+          'An unexpected error occurred. Please try again.',
+          isError: true,
+        );
+      }
     } finally {
-      if (mounted) setState(() => isLoading = false);
+      if (mounted) {
+        setState(() => isLoading = false);
+        debugPrint("✅ Registration process completed");
+      }
     }
   }
 
@@ -405,7 +496,7 @@ class _RegisterPageState extends State<RegisterPage>
             scale: 0.6,
             child: Checkbox(
               value: value,
-              onChanged: onChanged,
+              onChanged: isLoading ? null : onChanged, // Disable during loading
               activeColor: const Color(0xFF429FF2),
               materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
               shape: RoundedRectangleBorder(
@@ -570,11 +661,13 @@ class _RegisterPageState extends State<RegisterPage>
                                           _isPasswordVisible
                                               ? Icons.visibility
                                               : Icons.visibility_off,
-                                          color: const Color(0xFF064273).withOpacity(0.6),
+                                          color: const Color(0xFF064273)
+                                              .withOpacity(0.6),
                                         ),
                                         onPressed: () {
                                           setState(() {
-                                            _isPasswordVisible = !_isPasswordVisible;
+                                            _isPasswordVisible =
+                                            !_isPasswordVisible;
                                           });
                                         },
                                       ),
@@ -692,7 +785,7 @@ class _RegisterPageState extends State<RegisterPage>
                                           ),
                                         ),
                                         GestureDetector(
-                                          onTap: () {
+                                          onTap: isLoading ? null : () {
                                             Navigator.pushReplacement(
                                               context,
                                               MaterialPageRoute(
@@ -771,6 +864,7 @@ class _RegisterPageState extends State<RegisterPage>
             controller: controller,
             obscureText: obscure,
             keyboardType: keyboardType,
+            enabled: !isLoading, // Disable during loading
             style: const TextStyle(
               fontSize: 16,
               color: Color(0xFF064273),

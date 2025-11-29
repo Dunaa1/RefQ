@@ -15,7 +15,17 @@ class UserProfileController extends ChangeNotifier {
   bool isLoading = false;
   UserProfileModel? currentUser;
 
+  // Add subscription to manage location updates
+  StreamSubscription<LocationData>? _locationSubscription;
+  bool _isTrackingLocation = false;
+
   static const double NOTIFICATION_RADIUS = 10.0;
+
+  @override
+  void dispose() {
+    _stopLocationUpdates();
+    super.dispose();
+  }
 
   Future<void> initializeUser(String userId) async {
     isLoading = true;
@@ -24,6 +34,11 @@ class UserProfileController extends ChangeNotifier {
       final doc = await _firestore.collection("users").doc(userId).get();
       if (doc.exists && doc.data() != null) {
         currentUser = UserProfileModel.fromMap(doc.data()!, doc.id);
+
+        // If user is already a volunteer, restart location tracking
+        if (currentUser?.isVolunteer == true) {
+          await _startLocationUpdates(userId);
+        }
       }
     } catch (e) {
       debugPrint("Error fetching user: $e");
@@ -255,42 +270,117 @@ class UserProfileController extends ChangeNotifier {
     );
   }
 
-  /// Enable volunteer mode
+  /// Enable volunteer mode with optimized location handling
   Future<bool> enableVolunteerMode(String userId) async {
     try {
+      debugPrint("🔄 Starting volunteer mode enablement...");
+
+      // Step 1: Configure location settings FIRST (before checking service)
+      await _location.changeSettings(
+        accuracy: LocationAccuracy.high,
+        interval: 10000,
+        distanceFilter: 10,
+      );
+      debugPrint("✅ Location settings configured");
+
+      // Step 2: Check if location service is enabled
       bool serviceEnabled = await _location.serviceEnabled();
+      debugPrint("📍 Location service enabled: $serviceEnabled");
+
       if (!serviceEnabled) {
+        debugPrint("⚠️ Requesting location service...");
         serviceEnabled = await _location.requestService();
-        if (!serviceEnabled) return false;
+        if (!serviceEnabled) {
+          debugPrint("❌ Location service not enabled by user");
+          return false;
+        }
+        debugPrint("✅ Location service enabled");
       }
 
+      // Step 3: Check location permission
       PermissionStatus permissionGranted = await _location.hasPermission();
+      debugPrint("🔐 Current permission status: $permissionGranted");
+
       if (permissionGranted == PermissionStatus.denied) {
+        debugPrint("⚠️ Requesting location permission...");
         permissionGranted = await _location.requestPermission();
-        if (permissionGranted != PermissionStatus.granted) return false;
+        debugPrint("🔐 Permission after request: $permissionGranted");
+
+        if (permissionGranted != PermissionStatus.granted &&
+            permissionGranted != PermissionStatus.grantedLimited) {
+          debugPrint("❌ Location permission not granted");
+          return false;
+        }
+        debugPrint("✅ Location permission granted");
       }
 
-      LocationData locationData = await _location.getLocation();
-      if (locationData.latitude == null || locationData.longitude == null) {
+      // Step 4: Get current location with timeout and retry logic
+      debugPrint("📍 Attempting to get current location...");
+      LocationData? locationData;
+
+      for (int attempt = 0; attempt < 3; attempt++) {
+        try {
+          debugPrint("📍 Location attempt ${attempt + 1}/3");
+
+          locationData = await _location.getLocation().timeout(
+            const Duration(seconds: 10),
+            onTimeout: () {
+              debugPrint("⏱️ Location request timed out (attempt ${attempt + 1})");
+              throw TimeoutException('Location request timed out');
+            },
+          );
+
+          if (locationData.latitude != null && locationData.longitude != null) {
+            debugPrint("✅ Got location: ${locationData.latitude}, ${locationData.longitude}");
+            break; // Success, exit retry loop
+          }
+        } catch (e) {
+          debugPrint("⚠️ Error getting location (attempt ${attempt + 1}): $e");
+          if (attempt == 2) {
+            // Last attempt failed
+            debugPrint("❌ Failed to get location after 3 attempts");
+            return false;
+          }
+          // Wait before retry
+          await Future.delayed(const Duration(seconds: 1));
+        }
+      }
+
+      if (locationData == null ||
+          locationData.latitude == null ||
+          locationData.longitude == null) {
+        debugPrint("❌ Could not get valid location data");
         return false;
       }
 
+      // Step 5: Get FCM token (non-blocking)
       String? fcmToken;
       try {
         fcmToken = await FirebaseMessaging.instance.getToken();
+        debugPrint("🔔 FCM Token obtained: ${fcmToken != null}");
       } catch (e) {
-        debugPrint("Error getting FCM token: $e");
+        debugPrint("⚠️ Error getting FCM token (non-critical): $e");
       }
 
+      // Step 6: Update Firestore with volunteer status and location
+      debugPrint("💾 Updating Firestore...");
       await _firestore.collection('users').doc(userId).update({
         'is_volunteer': true,
         'latitude': locationData.latitude,
         'longitude': locationData.longitude,
         'location_updated_at': FieldValue.serverTimestamp(),
         'notification_radius': NOTIFICATION_RADIUS,
-        'fcmToken': fcmToken,
-      });
+        if (fcmToken != null) 'fcmToken': fcmToken,
+      }).timeout(
+        const Duration(seconds: 10),
+        onTimeout: () {
+          debugPrint("⏱️ Firestore update timed out");
+          throw TimeoutException('Firestore update timed out');
+        },
+      );
+      debugPrint("✅ Firestore updated successfully");
 
+      // Step 7: Update local user model
       if (currentUser != null) {
         currentUser = currentUser!.copyWith(
           isVolunteer: true,
@@ -298,44 +388,104 @@ class UserProfileController extends ChangeNotifier {
           longitude: locationData.longitude,
         );
         notifyListeners();
+        debugPrint("✅ Local user model updated");
       }
 
-      _startLocationUpdates(userId);
+      // Step 8: Start location tracking
+      await _startLocationUpdates(userId);
+
+      debugPrint("🎉 Volunteer mode enabled successfully");
       return true;
-    } catch (e) {
-      debugPrint("Error enabling volunteer mode: $e");
+
+    } catch (e, stackTrace) {
+      debugPrint("❌ Error enabling volunteer mode: $e");
+      debugPrint("Stack trace: $stackTrace");
       return false;
     }
   }
 
-  void _startLocationUpdates(String userId) {
-    _location.changeSettings(
-      accuracy: LocationAccuracy.high,
-      interval: 10000,
-      distanceFilter: 10,
-    );
+  Future<void> _startLocationUpdates(String userId) async {
+    // Prevent multiple subscriptions
+    if (_isTrackingLocation) {
+      debugPrint("⚠️ Location tracking already active");
+      return;
+    }
 
-    _location.onLocationChanged.listen((LocationData currentLocation) {
-      if (currentLocation.latitude != null &&
-          currentLocation.longitude != null) {
-        _firestore.collection('users').doc(userId).update({
-          'latitude': currentLocation.latitude,
-          'longitude': currentLocation.longitude,
-          'location_updated_at': FieldValue.serverTimestamp(),
-        });
-        if (currentUser != null) {
-          currentUser = currentUser!.copyWith(
-            latitude: currentLocation.latitude,
-            longitude: currentLocation.longitude,
-          );
-          notifyListeners();
-        }
-      }
-    });
+    // Cancel any existing subscription first
+    _stopLocationUpdates();
+
+    debugPrint("🚀 Starting location tracking...");
+
+    try {
+      // Configure location settings
+      await _location.changeSettings(
+        accuracy: LocationAccuracy.high,
+        interval: 10000, // Update every 10 seconds
+        distanceFilter: 10, // Update when moved 10 meters
+      );
+
+      _isTrackingLocation = true;
+
+      // Start listening to location changes
+      _locationSubscription = _location.onLocationChanged.listen(
+            (LocationData currentLocation) {
+          if (currentLocation.latitude != null &&
+              currentLocation.longitude != null) {
+
+            debugPrint("📍 Location updated: ${currentLocation.latitude}, ${currentLocation.longitude}");
+
+            // Update Firestore (non-blocking)
+            _firestore.collection('users').doc(userId).update({
+              'latitude': currentLocation.latitude,
+              'longitude': currentLocation.longitude,
+              'location_updated_at': FieldValue.serverTimestamp(),
+            }).then((_) {
+              debugPrint("✅ Location saved to Firestore");
+            }).catchError((error) {
+              debugPrint("❌ Error updating location in Firestore: $error");
+            });
+
+            // Update local model
+            if (currentUser != null) {
+              currentUser = currentUser!.copyWith(
+                latitude: currentLocation.latitude,
+                longitude: currentLocation.longitude,
+              );
+              notifyListeners();
+            }
+          }
+        },
+        onError: (error) {
+          debugPrint("❌ Error in location stream: $error");
+        },
+        cancelOnError: false, // Keep listening even if there's an error
+      );
+
+      debugPrint("✅ Location tracking started for user: $userId");
+
+    } catch (e) {
+      debugPrint("❌ Error starting location tracking: $e");
+      _isTrackingLocation = false;
+    }
+  }
+
+  void _stopLocationUpdates() {
+    if (_locationSubscription != null) {
+      _locationSubscription?.cancel();
+      _locationSubscription = null;
+      _isTrackingLocation = false;
+      debugPrint("🛑 Location tracking stopped");
+    }
   }
 
   Future<void> disableVolunteerMode(String userId) async {
     try {
+      debugPrint("🔄 Disabling volunteer mode...");
+
+      // Stop location tracking first
+      _stopLocationUpdates();
+
+      // Update Firestore
       await _firestore.collection('users').doc(userId).update({
         'is_volunteer': false,
         'latitude': FieldValue.delete(),
@@ -344,6 +494,8 @@ class UserProfileController extends ChangeNotifier {
         'notification_radius': FieldValue.delete(),
         'fcmToken': FieldValue.delete(),
       });
+
+      // Update local model
       if (currentUser != null) {
         currentUser = currentUser!.copyWith(
           isVolunteer: false,
@@ -352,8 +504,10 @@ class UserProfileController extends ChangeNotifier {
         );
         notifyListeners();
       }
+
+      debugPrint("✅ Volunteer mode disabled successfully");
     } catch (e) {
-      debugPrint("Error disabling volunteer mode: $e");
+      debugPrint("❌ Error disabling volunteer mode: $e");
     }
   }
 

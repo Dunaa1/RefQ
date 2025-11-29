@@ -422,84 +422,100 @@ const message = {
   }
 });
 
+import { onSchedule } from "firebase-functions/v2/scheduler";
+import * as admin from "firebase-admin";
+
+const db = admin.firestore();
+
 // Scheduled function to automatically remove expired pet reports from the map
-export const removeExpiredPetReports = onSchedule(
-  {
-    schedule: "every 1 hours", // Run every hour
-    timeZone: "UTC",
-  },
-  async (event) => {
-    console.log("🔄 Starting scheduled cleanup of expired pet reports...");
-    
-    try {
-      const now = admin.firestore.Timestamp.now();
-      const fourteenDaysAgo = new Date(now.toMillis() - 14 * 24 * 60 * 60 * 1000);
-      const twentyFourHoursAgo = new Date(now.toMillis() - 24 * 60 * 60 * 1000);
-      
-      // 1. Find injured pets (NOT rescued) that are older than 14 days from creation
-      const injuredPetsQuery = await db
-        .collection("pet_reports")
-        .where("isActive", "==", true)
-        .where("isRescued", "==", false)
-        .where("timestamp", "<=", admin.firestore.Timestamp.fromDate(fourteenDaysAgo))
-        .get();
-      
-      console.log(`📋 Found ${injuredPetsQuery.size} injured pets older than 14 days`);
-      
-      const injuredBatch = db.batch();
-      let injuredCount = 0;
-      
-      injuredPetsQuery.forEach((doc) => {
+
+
+// Optional: Manual trigger function for testing
+export const manualCleanupPetReports = onCall(async (request: CallableRequest) => {
+  // Only allow admins or specific users to trigger this
+  if (!request.auth?.uid) {
+    throw new HttpsError("unauthenticated", "User must be authenticated");
+  }
+
+  console.log(`🔧 Manual cleanup triggered by user: ${request.auth.uid}`);
+
+  try {
+    const now = admin.firestore.Timestamp.now();
+    const fourteenDaysAgo = admin.firestore.Timestamp.fromDate(
+      new Date(now.toMillis() - 14 * 24 * 60 * 60 * 1000)
+    );
+    const twentyFourHoursAgo = admin.firestore.Timestamp.fromDate(
+      new Date(now.toMillis() -  60 * 60 * 1000)
+    );
+
+    // Part 1: Injured pets
+    const injuredPetsQuery = await db
+      .collection("pet_reports")
+      .where("isActive", "==", true)
+      .where("isRescued", "==", false)
+      .get();
+
+    const injuredBatch = db.batch();
+    let injuredCount = 0;
+
+    injuredPetsQuery.forEach((doc) => {
+      const data = doc.data();
+      const timestamp = data.timestamp as admin.firestore.Timestamp | undefined;
+
+      if (timestamp && timestamp.toMillis() <= fourteenDaysAgo.toMillis()) {
         injuredBatch.update(doc.ref, {
           isActive: false,
           removedAt: admin.firestore.FieldValue.serverTimestamp(),
-          removalReason: "expired_14_days",
+          removalReason: "manual_cleanup_14_days",
         });
         injuredCount++;
-      });
-      
-      if (injuredCount > 0) {
-        await injuredBatch.commit();
-        console.log(`✅ Deactivated ${injuredCount} injured pets (14+ days old)`);
       }
-      
-      // 2. Find rescued pets that are older than 24 hours from rescue time
-      const rescuedPetsQuery = await db
-        .collection("pet_reports")
-        .where("isActive", "==", true)
-        .where("isRescued", "==", true)
-        .get();
-      
-      let rescuedCount = 0;
-      const rescuedBatch = db.batch();
-      
-      rescuedPetsQuery.forEach((doc) => {
-        const data = doc.data();
-        const rescuedAt = data.rescuedAt as admin.firestore.Timestamp | undefined;
-        
-        // Check if rescuedAt exists and is older than 24 hours
-        if (rescuedAt && rescuedAt.toMillis() <= twentyFourHoursAgo.getTime()) {
-          rescuedBatch.update(doc.ref, {
-            isActive: false,
-            removedAt: admin.firestore.FieldValue.serverTimestamp(),
-            removalReason: "expired_24_hours_rescued",
-          });
-          rescuedCount++;
-        }
-      });
-      
-      if (rescuedCount > 0) {
-        await rescuedBatch.commit();
-        console.log(`✅ Deactivated ${rescuedCount} rescued pets (24+ hours after rescue)`);
-      }
-      
-      const totalRemoved = injuredCount + rescuedCount;
-      console.log(`🎉 Cleanup complete: ${totalRemoved} pet reports removed from map`);
-      console.log(`   - Injured pets removed: ${injuredCount}`);
-      console.log(`   - Rescued pets removed: ${rescuedCount}`);
-    } catch (error: any) {
-      console.error("❌ Error in scheduled cleanup:", error);
-      throw error;
+    });
+
+    if (injuredCount > 0) {
+      await injuredBatch.commit();
     }
+
+    // Part 2: Rescued pets
+    const rescuedPetsQuery = await db
+      .collection("pet_reports")
+      .where("isActive", "==", false)
+      .where("isRescued", "==", true)
+      .get();
+
+    let rescuedCount = 0;
+    const rescuedBatch = db.batch();
+
+    rescuedPetsQuery.forEach((doc) => {
+      const data = doc.data();
+      const rescuedAt = data.rescuedAt as admin.firestore.Timestamp | undefined;
+
+      if (rescuedAt && rescuedAt.toMillis() <= twentyFourHoursAgo.toMillis()) {
+        rescuedBatch.update(doc.ref, {
+          isActive: false,
+          removedAt: admin.firestore.FieldValue.serverTimestamp(),
+          removalReason: "manual_cleanup_24_hours_rescued",
+        });
+        rescuedCount++;
+      }
+    });
+
+    if (rescuedCount > 0) {
+      await rescuedBatch.commit();
+    }
+
+    return {
+      success: true,
+      removed: {
+        total: injuredCount + rescuedCount,
+        injured: injuredCount,
+        rescued: rescuedCount,
+      },
+      message: `✅ Manually removed ${injuredCount + rescuedCount} pet reports`,
+    };
+
+  } catch (error: any) {
+    console.error("❌ Error in manual cleanup:", error);
+    throw new HttpsError("internal", `Cleanup failed: ${error.message}`);
   }
-);
+});

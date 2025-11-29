@@ -133,7 +133,7 @@ class _MapPageState extends State<MapPage> {
       // Animate camera to the report location with high zoom
       await mapController.animateCamera(
         CameraUpdate.newCameraPosition(
-          CameraPosition(target: position, zoom: 17.5, tilt: 45),
+          CameraPosition(target: position, zoom: 18.5, tilt: 45),
         ),
       );
 
@@ -641,7 +641,7 @@ class _MapPageState extends State<MapPage> {
         if (mapController != null) {
           mapController.animateCamera(
             CameraUpdate.newCameraPosition(
-              CameraPosition(target: _center, zoom: 15.0),
+              CameraPosition(target: _center, zoom: 17.0),
             ),
           );
         }
