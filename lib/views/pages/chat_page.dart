@@ -28,6 +28,7 @@ class ChatPage extends StatefulWidget {
 }
 
 class _ChatPageState extends State<ChatPage> {
+  String currentUserName = '';
   final TextEditingController _messageController = TextEditingController();
   final ScrollController _scrollController = ScrollController();
   final ChatService _chatService = ChatService();
@@ -45,17 +46,28 @@ class _ChatPageState extends State<ChatPage> {
 
   Future<void> _initializeChat() async {
     try {
+      // 🟦 اجلب بيانات المستخدم الحالي
+      final currentUserDoc = await FirebaseFirestore.instance
+          .collection('users')
+          .doc(widget.currentUserId)
+          .get();
+
+      currentUserName = currentUserDoc.data()?['name'] ?? 'User';
+
+      // 🟦 أنشئ أو اجلب غرفة الشات
       final id = await _chatService.createChatRoom(
         widget.currentUserId,
         widget.otherUserId,
       );
+
       setState(() {
         _chatRoomId = id;
         _isLoading = false;
       });
 
-      // Mark any received messages as read on open
+      // 🟦 عند فتح الشات نحدد الرسائل كمقروءة
       await _chatService.markMessagesAsRead(id, widget.currentUserId);
+
     } catch (e) {
       setState(() => _isLoading = false);
       ScaffoldMessenger.of(context).showSnackBar(
@@ -63,6 +75,7 @@ class _ChatPageState extends State<ChatPage> {
       );
     }
   }
+
 
   Future<void> _sendMessage() async {
     final text = _messageController.text.trim();
@@ -87,9 +100,10 @@ class _ChatPageState extends State<ChatPage> {
         final receiverToken = receiverDoc['fcmToken'];
         await sendChatNotification(
           receiverToken,
-          title: 'New Message',
+          title: currentUserName ?? "New message",
           body: text,
         );
+
 
       }
 
@@ -191,9 +205,10 @@ class _ChatPageState extends State<ChatPage> {
         final receiverToken = receiverDoc['fcmToken'];
         await sendChatNotification(
           receiverToken,
-          title: 'New Photo',
-          body: '${widget.otherUserName} sent you a photo 📸',
+          title: currentUserName ?? "New photo",
+          body: '$currentUserName sent you a photo 📸',
         );
+
       }
 
 
