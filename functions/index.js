@@ -673,7 +673,7 @@ exports.removeExpiredPetReports = onSchedule(
         new Date(now.toMillis() - 14 * 24 * 60 * 60 * 1000)
       );
       const twentyFourHoursAgo = admin.firestore.Timestamp.fromDate(
-        new Date(now.toMillis() - 60 * 60 * 1000)
+        new Date(now.toMillis() - 2 * 60 * 1000)
       );
 
       console.log(`📅 14 days ago: ${fourteenDaysAgo.toDate().toISOString()}`);
@@ -686,7 +686,6 @@ exports.removeExpiredPetReports = onSchedule(
 
       const injuredPetsQuery = await db
         .collection("pet_reports")
-        .where("isActive", "==", true)
         .where("isRescued", "==", false)
         .get();
 
@@ -726,7 +725,6 @@ exports.removeExpiredPetReports = onSchedule(
 
       const rescuedPetsQuery = await db
         .collection("pet_reports")
-        .where("isActive", "==", false)
         .where("isRescued", "==", true)
         .get();
 
@@ -803,13 +801,12 @@ exports.manualCleanupPetReports = onCall(async (request) => {
       new Date(now.toMillis() - 14 * 24 * 60 * 60 * 1000)
     );
     const twentyFourHoursAgo = admin.firestore.Timestamp.fromDate(
-      new Date(now.toMillis() - 60 * 60 * 1000)
+      new Date(now.toMillis() -2 * 60 * 1000)
     );
 
     // Part 1: Injured pets
     const injuredPetsQuery = await db
       .collection("pet_reports")
-      .where("isActive", "==", true)
       .where("isRescued", "==", false)
       .get();
 
@@ -837,7 +834,6 @@ exports.manualCleanupPetReports = onCall(async (request) => {
     // Part 2: Rescued pets
     const rescuedPetsQuery = await db
       .collection("pet_reports")
-      .where("isActive", "==", false)
       .where("isRescued", "==", true)
       .get();
 

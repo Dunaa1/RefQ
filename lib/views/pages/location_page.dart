@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:google_maps_flutter/google_maps_flutter.dart';
 import 'package:location/location.dart';
@@ -29,6 +31,8 @@ class MapPage extends StatefulWidget {
 }
 
 class _MapPageState extends State<MapPage> {
+  StreamSubscription<QuerySnapshot>? _petReportsSubscription;
+  Timer? _cleanupTimer;
   late GoogleMapController mapController;
   Location location = Location();
   LatLng _center = const LatLng(24.7136, 46.6753);
@@ -58,6 +62,10 @@ class _MapPageState extends State<MapPage> {
     _getUserLocation();
     _createCustomMarkerIcons();
     _loadPetReports();
+    _runAutomaticCleanup();
+    _cleanupTimer = Timer.periodic(const Duration(minutes: 5), (timer) {
+      _runAutomaticCleanup();
+    });
   }
 
   @override
@@ -70,7 +78,78 @@ class _MapPageState extends State<MapPage> {
       });
     }
   }
+  Future<void> _runAutomaticCleanup() async {
+    try {
+      final now = Timestamp.now();
+      final fourteenDaysAgo = Timestamp.fromDate(
+        DateTime.now().subtract(const Duration(days: 14)),
+      );
+      final twoMinutesAgo = Timestamp.fromDate(
+        DateTime.now().subtract(const Duration(hours: 24)), // For testing
+      );
 
+      int injuredCount = 0;
+      int rescuedCount = 0;
+
+      // Part 1: Injured pets older than 14 days
+      final injuredPetsQuery = await FirebaseFirestore.instance
+          .collection('pet_reports')
+          .where('isActive', isEqualTo: true)
+          .where('isRescued', isEqualTo: false)
+          .get();
+
+      final WriteBatch injuredBatch = FirebaseFirestore.instance.batch();
+
+      for (var doc in injuredPetsQuery.docs) {
+        final data = doc.data();
+        final timestamp = data['timestamp'] as Timestamp?;
+
+        if (timestamp != null && timestamp.compareTo(fourteenDaysAgo) <= 0) {
+          injuredBatch.update(doc.reference, {
+            'isActive': false,
+            'removedAt': FieldValue.serverTimestamp(),
+            'removalReason': 'auto_cleanup_14_days',
+          });
+          injuredCount++;
+        }
+      }
+
+      if (injuredCount > 0) {
+        await injuredBatch.commit();
+      }
+
+      // Part 2: Rescued pets older than 2 minutes
+      final rescuedPetsQuery = await FirebaseFirestore.instance
+          .collection('pet_reports')
+          .where('isActive', isEqualTo: true)
+          .where('isRescued', isEqualTo: true)
+          .get();
+
+      final WriteBatch rescuedBatch = FirebaseFirestore.instance.batch();
+
+      for (var doc in rescuedPetsQuery.docs) {
+        final data = doc.data();
+        final rescuedAt = data['rescuedAt'] as Timestamp?;
+
+        if (rescuedAt != null && rescuedAt.compareTo(twoMinutesAgo) <= 0) {
+          rescuedBatch.update(doc.reference, {
+            'isActive': false,
+            'removedAt': FieldValue.serverTimestamp(),
+            'removalReason': 'auto_cleanup_2_minutes_rescued',
+          });
+          rescuedCount++;
+        }
+      }
+
+      if (rescuedCount > 0) {
+        await rescuedBatch.commit();
+      }
+
+      print('🧹 Auto cleanup complete: $injuredCount injured, $rescuedCount rescued');
+    } catch (e) {
+      print('❌ Error in automatic cleanup: $e');
+    }
+  }
   Future<void> _highlightAndShowReport(String reportId) async {
     try {
       final reportDoc = await FirebaseFirestore.instance
@@ -78,50 +157,122 @@ class _MapPageState extends State<MapPage> {
           .doc(reportId)
           .get();
 
-      if (!reportDoc.exists || !mounted) return;
+      // ✅ Case 1: Pet report doesn't exist or was removed
+      if (!reportDoc.exists) {
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              content: Row(
+                children: [
+                  Icon(Icons.info_outline, color: Colors.white),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Text(
+                      'This pet report is no longer available. It may have been rescued or removed.',
+                      style: TextStyle(fontSize: 14),
+                    ),
+                  ),
+                ],
+              ),
+              backgroundColor: Colors.orange.shade600,
+              behavior: SnackBarBehavior.floating,
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(12),
+              ),
+              duration: const Duration(seconds: 5),
+            ),
+          );
+        }
+        return;
+      }
 
       final reportData = reportDoc.data() as Map<String, dynamic>;
+      final isActive = reportData['isActive'] ?? true;
+
+      // ✅ Case 2: Pet was marked as inactive (cleaned up)
+      if (!isActive) {
+        if (mounted) {
+          final isRescued = reportData['isRescued'] ?? false;
+          final removalReason = reportData['removalReason'] ?? 'unknown';
+
+          String message;
+          if (isRescued) {
+            message = '✅ Great news! This pet has been rescued and is no longer on the map.';
+          } else if (removalReason.contains('14_days')) {
+            message = 'This report was automatically removed after 14 days of inactivity.';
+          } else {
+            message = 'This pet report has been removed from the map.';
+          }
+
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              content: Row(
+                children: [
+                  Icon(
+                    isRescued ? Icons.check_circle : Icons.info_outline,
+                    color: Colors.white,
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Text(message, style: TextStyle(fontSize: 14)),
+                  ),
+                ],
+              ),
+              backgroundColor: isRescued ? Colors.green.shade600 : Colors.orange.shade600,
+              behavior: SnackBarBehavior.floating,
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(12),
+              ),
+              duration: const Duration(seconds: 5),
+            ),
+          );
+        }
+        return;
+      }
+
+      if (!mounted) return;
+
       final GeoPoint geoPoint = reportData['location'];
       final LatLng position = LatLng(geoPoint.latitude, geoPoint.longitude);
 
       setState(() {
         _highlightedReportId = reportId;
-        // Add clickable pulsing circles around the highlighted marker
+        // ✅ Larger, more visible circles
         _circles = {
-          // Outer circle - large pulsing effect - CLICKABLE
+          // Outer circle - extra large
           Circle(
             circleId: CircleId('${reportId}_outer'),
             center: position,
-            radius: 100,
-            fillColor: Colors.red.withOpacity(0.2),
+            radius: 150, // Increased from 100
+            fillColor: Colors.red.withOpacity(0.15),
             strokeColor: Colors.red,
-            strokeWidth: 3,
+            strokeWidth: 4,
             consumeTapEvents: true,
             onTap: () {
               _showPetDetailsWithHighlight(reportId, reportData, position);
             },
           ),
-          // Inner circle - medium - CLICKABLE
+          // Middle circle
           Circle(
             circleId: CircleId('${reportId}_middle'),
             center: position,
-            radius: 50,
-            fillColor: Colors.red.withOpacity(0.3),
+            radius: 80, // Increased from 50
+            fillColor: Colors.red.withOpacity(0.25),
             strokeColor: Colors.red.shade700,
-            strokeWidth: 2,
+            strokeWidth: 3,
             consumeTapEvents: true,
             onTap: () {
               _showPetDetailsWithHighlight(reportId, reportData, position);
             },
           ),
-          // Innermost circle - small and prominent - CLICKABLE
+          // Inner circle
           Circle(
             circleId: CircleId('${reportId}_inner'),
             center: position,
-            radius: 20,
-            fillColor: Colors.red.withOpacity(0.5),
+            radius: 30, // Increased from 20
+            fillColor: Colors.red.withOpacity(0.4),
             strokeColor: Colors.red.shade900,
-            strokeWidth: 3,
+            strokeWidth: 4,
             consumeTapEvents: true,
             onTap: () {
               _showPetDetailsWithHighlight(reportId, reportData, position);
@@ -130,42 +281,69 @@ class _MapPageState extends State<MapPage> {
         };
       });
 
-      // Animate camera to the report location with high zoom
+      // ✅ Zoom in more to ensure circles are visible
       await mapController.animateCamera(
         CameraUpdate.newCameraPosition(
-          CameraPosition(target: position, zoom: 18.5, tilt: 45),
+          CameraPosition(
+            target: position,
+            zoom: 17.0, // Increased from 18.5 for better circle visibility
+            tilt: 0, // Changed from 45 for clearer top-down view
+          ),
         ),
       );
 
-      // ONLY show banner when coming from notifications (when highlightReportId is provided)
+      // ✅ Enhanced instruction banner
       if (widget.highlightReportId != null) {
-        Future.delayed(const Duration(milliseconds: 800), () {
+        Future.delayed(const Duration(milliseconds: 1000), () {
           if (mounted) {
             ScaffoldMessenger.of(context).showSnackBar(
               SnackBar(
-                content: Row(
+                content: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Icon(Icons.touch_app, color: Colors.white),
-                    const SizedBox(width: 10),
-                    Expanded(
-                      child: Text(
-                        'Tap the red circles or marker to view details',
-                        style: TextStyle(fontWeight: FontWeight.bold, fontSize: 15),
-                      ),
+                    Row(
+                      children: [
+                        Icon(Icons.pets, color: Colors.white, size: 24),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: Text(
+                            '🔴 Injured Pet Located!',
+                            style: TextStyle(
+                              fontWeight: FontWeight.bold,
+                              fontSize: 16,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 8),
+                    Text(
+                      '• Look for the RED CIRCLES on the map\n'
+                          '• Tap anywhere on the circles to view details\n'
+                          '• You can also tap the red paw marker',
+                      style: TextStyle(fontSize: 13, height: 1.4),
                     ),
                   ],
                 ),
-                backgroundColor: Colors.red.shade600,
+                backgroundColor: Colors.red.shade700,
                 behavior: SnackBarBehavior.floating,
                 shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(12),
+                  borderRadius: BorderRadius.circular(15),
                 ),
                 margin: EdgeInsets.only(
-                  bottom: MediaQuery.of(context).size.height - 180,
+                  bottom: MediaQuery.of(context).size.height - 250,
                   left: 20,
                   right: 20,
                 ),
-                duration: const Duration(seconds: 4),
+                duration: const Duration(seconds: 6),
+                action: SnackBarAction(
+                  label: 'GOT IT',
+                  textColor: Colors.white,
+                  onPressed: () {
+                    ScaffoldMessenger.of(context).hideCurrentSnackBar();
+                  },
+                ),
               ),
             );
           }
@@ -173,6 +351,27 @@ class _MapPageState extends State<MapPage> {
       }
     } catch (e) {
       debugPrint('Error highlighting report: $e');
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Row(
+              children: [
+                Icon(Icons.error_outline, color: Colors.white),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Text('Unable to locate this pet report. Please try again.'),
+                ),
+              ],
+            ),
+            backgroundColor: Colors.red.shade600,
+            behavior: SnackBarBehavior.floating,
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(12),
+            ),
+            duration: const Duration(seconds: 4),
+          ),
+        );
+      }
     }
   }
   // New method to show pet details with a clear highlighted banner
@@ -480,54 +679,69 @@ class _MapPageState extends State<MapPage> {
     }
   }
   // Load pet reports from Firestore
+  // Add this variable at the top of your _MapPageState class
+
+// Replace the entire _loadPetReports method with this:
   Future<void> _loadPetReports() async {
     try {
-      final snapshot = await FirebaseFirestore.instance
+      // Cancel any existing subscription
+      await _petReportsSubscription?.cancel();
+
+      // Set up real-time listener
+      _petReportsSubscription = FirebaseFirestore.instance
           .collection('pet_reports')
-          .where('isActive', isEqualTo: true)
-          .get();
+          .where('isActive', isEqualTo: true)  // ✅ Only active pets
+          .snapshots()  // ✅ Real-time updates
+          .listen((snapshot) {
+        final newMarkers = <Marker>{};
 
-      final newMarkers = <Marker>{};
+        for (var doc in snapshot.docs) {
+          final data = doc.data();
+          final GeoPoint geoPoint = data['location'];
+          final LatLng position = LatLng(geoPoint.latitude, geoPoint.longitude);
+          final bool isRescued = data['isRescued'] ?? false;
 
-      for (var doc in snapshot.docs) {
-        final data = doc.data();
-        final GeoPoint geoPoint = data['location'];
-        final LatLng position = LatLng(geoPoint.latitude, geoPoint.longitude);
-        final bool isRescued = data['isRescued'] ?? false;
-
-        newMarkers.add(
-          Marker(
-            markerId: MarkerId(doc.id),
-            position: position,
-            icon: isRescued
-                ? (_rescuedMarkerIcon ?? BitmapDescriptor.defaultMarkerWithHue(
-                BitmapDescriptor.hueGreen))
-                : (_petMarkerIcon ?? BitmapDescriptor.defaultMarker),
-            infoWindow: InfoWindow(
-              title: isRescued ? '✅ Rescued Pet' : '🐾 Injured Pet',
-              snippet: data['description'].length > 50
-                  ? '${data['description'].substring(0, 50)}...'
-                  : data['description'],
+          newMarkers.add(
+            Marker(
+              markerId: MarkerId(doc.id),
+              position: position,
+              icon: isRescued
+                  ? (_rescuedMarkerIcon ?? BitmapDescriptor.defaultMarkerWithHue(
+                  BitmapDescriptor.hueGreen))
+                  : (_petMarkerIcon ?? BitmapDescriptor.defaultMarker),
+              infoWindow: InfoWindow(
+                title: isRescued ? '✅ Rescued Pet' : '🐾 Injured Pet',
+                snippet: data['description'].length > 50
+                    ? '${data['description'].substring(0, 50)}...'
+                    : data['description'],
+              ),
+              onTap: () => _showPetDetails(doc.id, data, position),
             ),
-            onTap: () => _showPetDetails(doc.id, data, position),
-          ),
-        );
-      }
+          );
+        }
 
-      setState(() {
-        _markers = newMarkers;
-        _isLoading = false;
+        if (mounted) {
+          setState(() {
+            _markers = newMarkers;
+            _isLoading = false;
+          });
+        }
+      }, onError: (error) {
+        print('Error loading pet reports: $error');
+        if (mounted) {
+          setState(() {
+            _isLoading = false;
+          });
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(content: Text('Error loading pet reports: $error')),
+          );
+        }
       });
     } catch (e) {
-      print('Error loading pet reports: $e');
+      print('Error setting up pet reports listener: $e');
       setState(() {
         _isLoading = false;
       });
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Error loading pet reports: $e')),
-        );
-      }
     }
   }
 
@@ -1788,6 +2002,7 @@ class _MapPageState extends State<MapPage> {
   @override
   void dispose() {
     _searchController.dispose();
+    _petReportsSubscription?.cancel();
     super.dispose();
   }
 }
