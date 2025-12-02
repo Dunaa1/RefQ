@@ -60,4 +60,15 @@ class AuthService {
     await currentUser!.reauthenticateWithCredential(credential);
     await currentUser!.updatePassword(newPassword);
   }
+  Future<void> sendEmailVerification() async {
+    if (currentUser != null && !currentUser!.emailVerified) {
+      await currentUser!.sendEmailVerification();
+    }
+  }
+
+  Future<void> reloadUser() async {
+    await currentUser?.reload();
+  }
+
+  bool get isEmailVerified => currentUser?.emailVerified ?? false;
 }

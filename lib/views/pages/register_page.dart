@@ -342,7 +342,6 @@ class _RegisterPageState extends State<RegisterPage>
     if (_isVolunteer) {
       final userConsented = await _showLocationConsentDialog();
       if (!userConsented) {
-        // User declined location consent, don't proceed with volunteer role
         setState(() {
           _isVolunteer = false;
         });
@@ -374,71 +373,27 @@ class _RegisterPageState extends State<RegisterPage>
       await authService.value.updateUsername(username: name);
       debugPrint("✅ Display name updated");
 
-      // Step 3: Create basic user document
+      // Step 3: Send email verification
+      await authService.value.sendEmailVerification();
+      debugPrint("✅ Email verification sent");
+
+      // Step 4: Create basic user document
       await FirebaseFirestore.instance.collection('users').doc(uid).set({
         'name': name,
         'email': email,
-        'is_volunteer': false, // Will be set to true after location is enabled
+        'is_volunteer': false,
         'is_pet_sitter': _isPetSitter,
+        'emailVerified': false,
         'createdAt': FieldValue.serverTimestamp(),
       }, SetOptions(merge: true));
       debugPrint("✅ User document created in Firestore");
 
-      // Step 4: If volunteer mode was selected, enable it with location tracking
-      if (_isVolunteer && mounted) {
-        debugPrint("🔄 Enabling volunteer mode...");
-
-        final controller = Provider.of<UserProfileController>(context, listen: false);
-
-        try {
-          final success = await controller.enableVolunteerMode(uid).timeout(
-            const Duration(seconds: 20),
-            onTimeout: () {
-              debugPrint("⏱️ Enable volunteer mode timed out");
-              return false;
-            },
-          );
-
-          if (!success) {
-            debugPrint("⚠️ Could not enable volunteer mode during registration");
-            if (mounted) {
-              showCustomSnackBar(
-                context,
-                '⚠️ Account created! However, volunteer mode could not be enabled. You can enable it later in settings.',
-                isError: false,
-              );
-            }
-          } else {
-            debugPrint("✅ Volunteer mode enabled successfully");
-          }
-        } catch (e) {
-          debugPrint("❌ Error enabling volunteer mode: $e");
-          if (mounted) {
-            showCustomSnackBar(
-              context,
-              '⚠️ Account created! However, volunteer mode encountered an error. You can enable it later in settings.',
-              isError: false,
-            );
-          }
-        }
-      }
-
       if (!mounted) return;
 
-      // Show success message
-      showCustomSnackBar(
-        context,
-        '🎉 Account created successfully!',
-        isSuccess: true,
-      );
+      setState(() => isLoading = false);
 
-      debugPrint("✅ Registration complete, navigating to services page");
-
-      // Navigate to services page
-      Navigator.pushReplacement(
-        context,
-        MaterialPageRoute(builder: (_) => ServicesPage(currentUserId: uid)),
-      );
+      // Show email verification dialog
+      await _showEmailVerificationDialog(email, uid);
 
     } on FirebaseAuthException catch (e) {
       debugPrint("❌ Firebase Auth error: ${e.code} - ${e.message}");
@@ -477,11 +432,250 @@ class _RegisterPageState extends State<RegisterPage>
     } finally {
       if (mounted) {
         setState(() => isLoading = false);
-        debugPrint("✅ Registration process completed");
       }
     }
   }
 
+  Future<void> _showEmailVerificationDialog(String email, String uid) async {
+    return showDialog(
+      context: context,
+      barrierDismissible: false,
+      builder: (BuildContext context) {
+        return Dialog(
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(20),
+          ),
+          child: Container(
+            padding: const EdgeInsets.all(24),
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(20),
+              color: Colors.white,
+            ),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Container(
+                  padding: const EdgeInsets.all(16),
+                  decoration: BoxDecoration(
+                    color: Color(0xFF429FF2).withOpacity(0.1),
+                    shape: BoxShape.circle,
+                  ),
+                  child: Icon(
+                    Icons.email_outlined,
+                    color: Color(0xFF429FF2),
+                    size: 48,
+                  ),
+                ),
+                const SizedBox(height: 20),
+                const Text(
+                  'Verify Your Email',
+                  style: TextStyle(
+                    fontSize: 22,
+                    fontWeight: FontWeight.bold,
+                    color: Color(0xFF0C1B4D),
+                  ),
+                  textAlign: TextAlign.center,
+                ),
+                const SizedBox(height: 16),
+                Text(
+                  'We\'ve sent a verification link to:',
+                  style: TextStyle(
+                    fontSize: 14,
+                    color: Colors.grey.shade600,
+                  ),
+                  textAlign: TextAlign.center,
+                ),
+                const SizedBox(height: 8),
+                Text(
+                  email,
+                  style: const TextStyle(
+                    fontSize: 15,
+                    fontWeight: FontWeight.w600,
+                    color: Color(0xFF064273),
+                  ),
+                  textAlign: TextAlign.center,
+                ),
+                const SizedBox(height: 16),
+                Container(
+                  padding: const EdgeInsets.all(12),
+                  decoration: BoxDecoration(
+                    color: Colors.blue.shade50,
+                    borderRadius: BorderRadius.circular(12),
+                    border: Border.all(color: Colors.blue.shade200),
+                  ),
+                  child: Row(
+                    children: [
+                      Icon(
+                        Icons.info_outline,
+                        color: Colors.blue.shade700,
+                        size: 20,
+                      ),
+                      const SizedBox(width: 8),
+                      const Expanded(
+                        child: Text(
+                          'Please check your email and click the verification link to continue',
+                          style: TextStyle(
+                            fontSize: 12,
+                            color: Colors.black87,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 24),
+                Column(
+                  children: [
+                    SizedBox(
+                      width: double.infinity,
+                      height: 50,
+                      child: ElevatedButton(
+                        onPressed: () async {
+                          await _checkEmailVerification(uid);
+                        },
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: const Color(0xFF0C1B4D),
+                          foregroundColor: Colors.white,
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(12),
+                          ),
+                          elevation: 2,
+                        ),
+                        child: const Text(
+                          'I\'ve Verified My Email',
+                          style: TextStyle(
+                            fontSize: 16,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 12),
+                    SizedBox(
+                      width: double.infinity,
+                      height: 50,
+                      child: TextButton(
+                        onPressed: () async {
+                          try {
+                            await authService.value.sendEmailVerification();
+                            if (mounted) {
+                              showCustomSnackBar(
+                                context,
+                                'Verification email resent!',
+                                isSuccess: true,
+                              );
+                            }
+                          } catch (e) {
+                            if (mounted) {
+                              showCustomSnackBar(
+                                context,
+                                'Failed to resend email. Please try again.',
+                                isError: true,
+                              );
+                            }
+                          }
+                        },
+                        style: TextButton.styleFrom(
+                          foregroundColor: Colors.grey.shade700,
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(12),
+                            side: BorderSide(color: Colors.grey.shade300),
+                          ),
+                        ),
+                        child: const Text(
+                          'Resend Email',
+                          style: TextStyle(
+                            fontSize: 16,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+        );
+      },
+    );
+  }
+
+  Future<void> _checkEmailVerification(String uid) async {
+    try {
+      // Reload user to get latest email verification status
+      await authService.value.reloadUser();
+
+      if (authService.value.isEmailVerified) {
+        // Update Firestore
+        await FirebaseFirestore.instance.collection('users').doc(uid).update({
+          'emailVerified': true,
+        });
+
+        // Enable volunteer mode if selected
+        if (_isVolunteer && mounted) {
+          debugPrint("🔄 Enabling volunteer mode...");
+          final controller = Provider.of<UserProfileController>(context, listen: false);
+
+          try {
+            final success = await controller.enableVolunteerMode(uid).timeout(
+              const Duration(seconds: 20),
+              onTimeout: () {
+                debugPrint("⏱️ Enable volunteer mode timed out");
+                return false;
+              },
+            );
+
+            if (!success) {
+              debugPrint("⚠️ Could not enable volunteer mode");
+              if (mounted) {
+                showCustomSnackBar(
+                  context,
+                  '⚠️ Volunteer mode could not be enabled. You can enable it later in settings.',
+                  isError: false,
+                );
+              }
+            }
+          } catch (e) {
+            debugPrint("❌ Error enabling volunteer mode: $e");
+          }
+        }
+
+        if (!mounted) return;
+
+        Navigator.of(context).pop(); // Close dialog
+
+        showCustomSnackBar(
+          context,
+          '🎉 Email verified! Welcome to RefQ',
+          isSuccess: true,
+        );
+
+        // Navigate to services page
+        Navigator.pushReplacement(
+          context,
+          MaterialPageRoute(builder: (_) => ServicesPage(currentUserId: uid)),
+        );
+      } else {
+        if (mounted) {
+          showCustomSnackBar(
+            context,
+            'Email not verified yet. Please check your inbox and click the verification link.',
+            isError: true,
+          );
+        }
+      }
+    } catch (e) {
+      debugPrint("❌ Error checking verification: $e");
+      if (mounted) {
+        showCustomSnackBar(
+          context,
+          'Error checking verification status. Please try again.',
+          isError: true,
+        );
+      }
+    }
+  }
   Widget _buildRoleCheckbox({
     required String title,
     required String description,

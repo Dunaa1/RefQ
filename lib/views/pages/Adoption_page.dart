@@ -74,9 +74,31 @@ class _AdoptionPageState extends State<AdoptionPage> {
 
     return Scaffold(
       backgroundColor: Colors.white,
-      appBar: const PreferredSize(
-        preferredSize: Size.fromHeight(56),
-        child: CustomTopBar(title: 'Adoption'),
+      appBar: AppBar(
+        title: Center( child: Text(
+          'Adoption',
+          style: TextStyle(
+            fontWeight: FontWeight.bold,
+            color: Colors.white,
+
+          ),
+        ),
+        ),
+        flexibleSpace: Container(
+          decoration: const BoxDecoration(
+            gradient: LinearGradient(
+              colors: [
+                Color(0xFF64ADEF),
+                Color(0xFFC2EBFF),
+              ],
+              begin: Alignment.topLeft,
+              end: Alignment.bottomRight,
+            ),
+          ),
+        ),
+        elevation: 0,
+        iconTheme: const IconThemeData(color: Colors.white),
+
       ),
 
       bottomNavigationBar: CustomBottomNavBar(
