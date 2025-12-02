@@ -195,7 +195,43 @@ class _ChatListPageState extends State<ChatListPage> {
                   );
                 }
 
-                List<ChatRoom> chatRooms = snapshot.data!;
+                // Filter out chat rooms with no messages
+                List<ChatRoom> chatRooms = snapshot.data!
+                    .where((chatRoom) => chatRoom.lastMessage.isNotEmpty)
+                    .toList();
+
+                // If all chat rooms are filtered out, show empty state
+                if (chatRooms.isEmpty) {
+                  return Center(
+                    child: Column(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        Icon(
+                          Icons.chat_bubble_outline,
+                          size: 80,
+                          color: Colors.grey[400],
+                        ),
+                        const SizedBox(height: 16),
+                        Text(
+                          'No messages yet',
+                          style: TextStyle(
+                            fontSize: 20,
+                            fontWeight: FontWeight.w600,
+                            color: Colors.grey[700],
+                          ),
+                        ),
+                        const SizedBox(height: 8),
+                        Text(
+                          'Start a conversation with a pet sitter!',
+                          style: TextStyle(
+                            fontSize: 14,
+                            color: Colors.grey[500],
+                          ),
+                        ),
+                      ],
+                    ),
+                  );
+                }
 
                 return ListView.builder(
                   padding: const EdgeInsets.symmetric(vertical: 8),
