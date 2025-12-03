@@ -142,6 +142,8 @@ exports.scheduledHealthCheck = functions.pubsub
 // ------------------------------
 // 3. Validate Pet Type (Gemini)
 // ------------------------------
+// Replace your validatePetType function with this improved version:
+
 exports.validatePetType = functions.https.onCall(async (data, context) => {
   try {
     const petType = data.petType;
@@ -150,49 +152,151 @@ exports.validatePetType = functions.https.onCall(async (data, context) => {
       return { isValid: false, message: 'Pet type cannot be empty.' };
     }
 
+    const trimmedPetType = petType.trim();
+
+    // ==================================================
+    // STEP 1: Pre-validate common animals (no AI needed)
+    // ==================================================
+    const commonPets = [
+      'dog', 'cat', 'bird', 'fish', 'rabbit', 'hamster', 'guinea pig',
+      'turtle', 'snake', 'lizard', 'parrot', 'canary', 'budgie',
+      'ferret', 'chinchilla', 'rat', 'mouse', 'gerbil', 'hedgehog',
+      'chicken', 'duck', 'goose', 'pig', 'goat', 'sheep', 'horse',
+      'pony', 'donkey', 'cow', 'iguana', 'gecko', 'chameleon',
+      'tarantula', 'hermit crab', 'frog', 'toad', 'salamander',
+      'goldfish', 'betta', 'guppy', 'tetra', 'koi',
+      // Add Australian animals
+      'koala', 'kangaroo', 'wallaby', 'wombat', 'possum',
+      'sugar glider', 'cockatoo', 'galah', 'budgerigar',
+      // Add more exotic but real pets
+      'bearded dragon', 'ball python', 'corn snake', 'axolotl',
+      'macaw', 'cockatiel', 'lovebird', 'conure', 'african grey',
+      'miniature pig', 'pygmy goat', 'alpaca', 'llama'
+    ];
+
+    if (commonPets.includes(trimmedPetType.toLowerCase())) {
+      console.log(`✅ ${trimmedPetType} is a pre-approved animal`);
+      return {
+        isValid: true,
+        message: 'Pet type validated successfully.'
+      };
+    }
+
+    // ==================================================
+    // STEP 2: Check for obvious non-animals
+    // ==================================================
+    const definitelyNotAnimals = [
+      'table', 'chair', 'desk', 'sofa', 'couch', 'bed',
+      'car', 'truck', 'bike', 'motorcycle', 'vehicle',
+      'phone', 'computer', 'laptop', 'tablet', 'screen',
+      'book', 'pen', 'pencil', 'paper', 'notebook',
+      'house', 'building', 'door', 'window', 'wall',
+      'tv', 'television', 'monitor', 'keyboard', 'mouse',
+      'cup', 'plate', 'bowl', 'spoon', 'fork', 'knife',
+      'shoe', 'shirt', 'pants', 'hat', 'jacket',
+      'rock', 'stone', 'metal', 'plastic', 'wood',
+      'human', 'person', 'man', 'woman', 'child', 'baby'
+    ];
+
+    if (definitelyNotAnimals.includes(trimmedPetType.toLowerCase())) {
+      console.log(`❌ ${trimmedPetType} is clearly not an animal`);
+      return {
+        isValid: false,
+        message: 'Please enter a valid animal type, not an object or person.'
+      };
+    }
+
+    // ==================================================
+    // STEP 3: Use AI for ambiguous cases
+    // ==================================================
+    console.log(`🤖 Using AI to validate: ${trimmedPetType}`);
+
     const genAI = new GoogleGenerativeAI(functions.config().gemini.api_key);
     const model = genAI.getGenerativeModel({ model: 'gemini-pro' });
 
-    const prompt = `You are a pet validation expert. Determine if the following text represents a real, legitimate pet animal that people commonly keep as pets.
+    const prompt = `You are an animal classification expert. Your job is to determine if the given text is a REAL ANIMAL that exists in nature or could reasonably be kept as a pet.
 
-Text to validate: "${petType}"
+Text to validate: "${trimmedPetType}"
 
-Rules:
-- Accept: dogs, cats, birds, fish, rabbits, hamsters, guinea pigs, reptiles, and other legitimate pet animals
-- Reject: furniture (table, chair), appliances, random objects, or anything not an animal
-- Exotic but real animals are acceptable
+IMPORTANT RULES:
+✅ ACCEPT these as VALID:
+- ALL real animals (wild or domestic): dogs, cats, birds, fish, reptiles, amphibians, insects, mammals
+- Exotic animals: koalas, kangaroos, wallabies, fennec foxes, capybaras, sloths
+- Farm animals: chickens, goats, pigs, horses, cows, sheep
+- Unusual pets: tarantulas, snakes, lizards, frogs, hedgehogs, sugar gliders
+- Aquatic animals: goldfish, betta fish, turtles, axolotls, jellyfish
+- Any animal species that actually exists in real life
+- Scientific names or common names of real animals
 
-Respond ONLY in this JSON format:
+❌ REJECT these as INVALID:
+- Furniture: table, chair, desk, sofa
+- Electronics: phone, computer, laptop, TV
+- Household items: cup, plate, book, pen
+- Vehicles: car, bike, truck
+- Humans or human-related: person, man, woman, child
+- Fictional creatures: dragon, unicorn, phoenix, pokemon
+- Random nonsense words: asdfgh, 123xyz, qwerty
+- Generic objects that are clearly not living animals
+
+IF YOU ARE UNSURE: Accept it as valid if it could reasonably be a real animal name.
+
+Respond ONLY in this exact JSON format (no markdown, no extra text):
 {
-  "isValid": true or false,
-  "reason": "brief explanation"
+  "isValid": true,
+  "reason": "This is a real animal species"
+}
+
+OR
+
+{
+  "isValid": false,
+  "reason": "This is not an animal, it's a [category]"
 }`;
 
     const result = await model.generateContent(prompt);
     const response = await result.response;
     const text = response.text();
-    console.log('Gemini response:', text);
+    console.log('🤖 Gemini raw response:', text);
 
-    const jsonMatch = text.match(/\{[\s\S]*\}/);
-    if (!jsonMatch) throw new Error('Invalid response format from Gemini');
+    // Parse JSON from response (handle markdown if present)
+    let jsonText = text.trim();
+
+    // Remove markdown code blocks if present
+    jsonText = jsonText.replace(/```json\n?/g, '').replace(/```\n?/g, '');
+
+    // Extract JSON object
+    const jsonMatch = jsonText.match(/\{[\s\S]*\}/);
+    if (!jsonMatch) {
+      console.error('❌ Could not parse JSON from Gemini response');
+      // Default to accepting if AI fails to respond properly
+      return {
+        isValid: true,
+        message: 'Pet type accepted (AI service unavailable).'
+      };
+    }
+
     const validation = JSON.parse(jsonMatch[0]);
+    console.log('📊 Parsed validation:', validation);
 
     return {
-      isValid: validation.isValid,
+      isValid: validation.isValid === true,
       message: validation.isValid
         ? 'Pet type validated successfully.'
-        : `Invalid pet type: ${validation.reason}`
+        : `Invalid: ${validation.reason || 'Not recognized as a valid animal type.'}`
     };
 
   } catch (error) {
-    console.error('Gemini validation error:', error);
+    console.error('❌ Gemini validation error:', error);
+    console.error('Stack trace:', error.stack);
+
+    // IMPORTANT: Don't block users if AI fails
+    // Default to accepting the input
     return {
-      isValid: false,
-      message: 'Validation service unavailable. Please try again later.'
+      isValid: true,
+      message: 'Pet type accepted (validation service temporarily unavailable).'
     };
   }
 });
-
 // ------------------------------
 // 4. Validate Pet Image (Vision API)
 // ------------------------------
