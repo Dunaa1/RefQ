@@ -187,7 +187,6 @@ class EditPetController extends ChangeNotifier {
     notifyListeners();
   }
 
-
   void updateMedical(String value) {
     medicalController.text = value;
     errors['medical'] = null;
@@ -249,356 +248,421 @@ class EditPetController extends ChangeNotifier {
 }
 
 // ---------------- View ----------------
-class _EditPetView extends StatelessWidget {
+class _EditPetView extends StatefulWidget {
   const _EditPetView();
+
+  @override
+  State<_EditPetView> createState() => _EditPetViewState();
+}
+
+class _EditPetViewState extends State<_EditPetView> {
+  final _sheetController = DraggableScrollableController();
+
+  @override
+  void dispose() {
+    _sheetController.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
     final c = context.watch<EditPetController>();
-    final shortestSide = MediaQuery.of(context).size.shortestSide;
-    final screenHeight = MediaQuery.of(context).size.height;
-
-    // Dynamic photo size - smaller in edit mode
-    final photoSize = c.isEditing
-        ? (shortestSide * 0.40).clamp(150.0, 250.0)
-        : (shortestSide * 0.68).clamp(280.0, 460.0);
-
-    // Dynamic sheet position - higher in edit mode to give more space
-    final sheetTop = c.isEditing
-        ? screenHeight * 0.28  // Sheet starts at 28% in edit mode (more space)
-        : screenHeight * 0.55; // Sheet starts at 55% in view mode
 
     return Scaffold(
       backgroundColor: kLightBlue,
       resizeToAvoidBottomInset: true,
       body: SafeArea(
-        child: Stack(
-          children: [
-            Positioned(
-              top: 12,
-              left: 4,
-              child: IconButton(
-                icon: const Icon(Icons.arrow_back, color: kNavy),
-                onPressed: () => Navigator.pop(context),
-              ),
-            ),
+        child: LayoutBuilder(
+          builder: (context, constraints) {
+            final shortestSide = constraints.biggest.shortestSide;
 
-            // Photo with animated positioning
-            AnimatedPositioned(
-              duration: const Duration(milliseconds: 300),
-              curve: Curves.easeInOut,
-              top: c.isEditing ? 50 : screenHeight * 0.12,
-              left: 0,
-              right: 0,
-              child: Center(
-                child: AnimatedContainer(
-                  duration: const Duration(milliseconds: 300),
-                  curve: Curves.easeInOut,
-                  width: photoSize,
-                  height: photoSize,
-                  child: Stack(
-                    clipBehavior: Clip.none,
-                    children: [
-                      _PetPhotoBox(
-                        size: photoSize,
-                        imageUrl: c.pet.imageUrl,
-                        localImage: c.pickedImage,
-                      ),
-                      if (c.isEditing)
-                        Positioned(
-                          bottom: 8,
-                          right: 8,
-                          child: Material(
-                            elevation: 6,
-                            borderRadius: BorderRadius.circular(8),
-                            color: kBlue,
-                            child: InkWell(
-                              borderRadius: BorderRadius.circular(8),
-                              onTap: () async {
-                                final source =
-                                await showModalBottomSheet<ImageSource?>(
-                                  context: context,
-                                  builder: (_) => SafeArea(
-                                    child: Wrap(
-                                      children: [
-                                        ListTile(
-                                          leading: const Icon(Icons.photo),
-                                          title: const Text("Pick from Gallery"),
-                                          onTap: () => Navigator.pop(
-                                              context, ImageSource.gallery),
-                                        ),
-                                        ListTile(
-                                          leading: const Icon(Icons.camera_alt),
-                                          title: const Text("Take a Photo"),
-                                          onTap: () => Navigator.pop(
-                                              context, ImageSource.camera),
-                                        ),
-                                        if (c.pickedImage != null ||
-                                            (c.pet.imageUrl.isNotEmpty ?? false))
-                                          ListTile(
-                                            leading: const Icon(Icons.delete,
-                                                color: Colors.red),
-                                            title: const Text("Remove Image"),
-                                            onTap: () async {
-                                              Navigator.pop(context, null);
-                                              await c.removeImage();
-                                            },
-                                          ),
-                                      ],
-                                    ),
-                                  ),
-                                );
-                                if (source != null) {
-                                  await c.pickImage(
-                                      fromCamera: source == ImageSource.camera);
-                                }
-                              },
-                              child: const Padding(
-                                padding: EdgeInsets.all(12.0),
-                                child: Icon(Icons.camera_alt,
-                                    color: Colors.white, size: 20),
-                              ),
-                            ),
-                          ),
-                        ),
-                    ],
+            // Dynamic photo size - smaller in edit mode
+            final photoSize = c.isEditing
+                ? (shortestSide * 0.40).clamp(150.0, 250.0)
+                : (shortestSide * 0.68).clamp(260.0, 460.0);
+
+            return Stack(
+              children: [
+                // Back button
+                Positioned(
+                  top: 12,
+                  left: 4,
+                  child: IconButton(
+                    icon: const Icon(Icons.arrow_back, color: kNavy),
+                    onPressed: () => Navigator.pop(context),
                   ),
                 ),
-              ),
-            ),
 
-            // Bottom sheet
-            AnimatedPositioned(
-              duration: const Duration(milliseconds: 300),
-              curve: Curves.easeInOut,
-              top: sheetTop,
-              left: 0,
-              right: 0,
-              bottom: 0,
-              child: Container(
-                decoration: const BoxDecoration(
-                  color: Colors.white,
-                  borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
-                ),
-                child: Column(
-                  children: [
-                    Padding(
-                      padding: const EdgeInsets.fromLTRB(20, 22, 20, 0),
-                      child: Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                // Photo with animated positioning
+                AnimatedPositioned(
+                  duration: const Duration(milliseconds: 300),
+                  curve: Curves.easeInOut,
+                  top: c.isEditing ? 50 : null,
+                  bottom: c.isEditing ? null : constraints.maxHeight * 0.52,
+                  left: 0,
+                  right: 0,
+                  child: Center(
+                    child: AnimatedContainer(
+                      duration: const Duration(milliseconds: 300),
+                      curve: Curves.easeInOut,
+                      width: photoSize,
+                      height: photoSize,
+                      child: Stack(
+                        clipBehavior: Clip.none,
                         children: [
-                          IconButton(
-                            icon: const Icon(Icons.delete_outline,
-                                color: Colors.redAccent),
-                            tooltip: 'Remove pet',
-                            onPressed: () => _confirmAndDelete(context, c),
+                          _PetPhotoBox(
+                            size: photoSize,
+                            imageUrl: c.pet.imageUrl,
+                            localImage: c.pickedImage,
                           ),
-                          Expanded(
-                            child: Text(
-                              c.pet.name,
-                              textAlign: TextAlign.center,
-                              style: const TextStyle(
-                                fontSize: 26,
-                                fontWeight: FontWeight.w900,
-                                color: kNavy,
+                          if (c.isEditing)
+                            Positioned(
+                              bottom: 8,
+                              right: 8,
+                              child: Material(
+                                elevation: 6,
+                                borderRadius: BorderRadius.circular(8),
+                                color: kBlue,
+                                child: InkWell(
+                                  borderRadius: BorderRadius.circular(8),
+                                  onTap: () async {
+                                    final source =
+                                    await showModalBottomSheet<ImageSource?>(
+                                      context: context,
+                                      builder: (_) => SafeArea(
+                                        child: Wrap(
+                                          children: [
+                                            ListTile(
+                                              leading: const Icon(Icons.photo),
+                                              title: const Text("Pick from Gallery"),
+                                              onTap: () => Navigator.pop(
+                                                  context, ImageSource.gallery),
+                                            ),
+                                            ListTile(
+                                              leading: const Icon(Icons.camera_alt),
+                                              title: const Text("Take a Photo"),
+                                              onTap: () => Navigator.pop(
+                                                  context, ImageSource.camera),
+                                            ),
+                                            if (c.pickedImage != null ||
+                                                (c.pet.imageUrl.isNotEmpty))
+                                              ListTile(
+                                                leading: const Icon(Icons.delete,
+                                                    color: Colors.red),
+                                                title: const Text("Remove Image"),
+                                                onTap: () async {
+                                                  Navigator.pop(context, null);
+                                                  await c.removeImage();
+                                                },
+                                              ),
+                                          ],
+                                        ),
+                                      ),
+                                    );
+                                    if (source != null) {
+                                      await c.pickImage(
+                                          fromCamera: source == ImageSource.camera);
+                                    }
+                                  },
+                                  child: const Padding(
+                                    padding: EdgeInsets.all(12.0),
+                                    child: Icon(Icons.camera_alt,
+                                        color: Colors.white, size: 20),
+                                  ),
+                                ),
                               ),
                             ),
-                          ),
-                          IconButton(
-                            icon: Icon(
-                              c.isEditing ? Icons.check : Icons.edit,
-                              color: kBlue,
-                            ),
-                            onPressed: () async {
-                              if (c.isEditing) {
-                                c.updateName(c.nameController.text);
-                                c.updateAge(c.ageController.text);
-                                c.updateWeight(c.weightController.text);
-                                c.updateBreed(c.breedController.text);
-
-                                if (!c.isValid) {
-                                  ScaffoldMessenger.of(context).showSnackBar(
-                                    SnackBar(
-                                      behavior: SnackBarBehavior.floating,
-                                      backgroundColor: Colors.red,
-                                      content: Row(
-                                        children: const [
-                                          Icon(Icons.error_outline, color: Colors.white),
-                                          SizedBox(width: 8),
-                                          Text(
-                                            'Please enter valid input',
-                                            style: TextStyle(color: Colors.white),
-                                          ),
-                                        ],
-                                      ),
-                                    ),
-                                  );
-
-                                  return;
-                                }
-                                await c.save();
-                              } else {
-                                c.toggleEdit();
-                              }
-                            },
-                          ),
                         ],
                       ),
                     ),
-                    Expanded(
-                      child: SingleChildScrollView(
-                        padding: EdgeInsets.only(
-                          left: 20,
-                          right: 20,
-                          top: 18,
-                          bottom: MediaQuery.of(context).viewInsets.bottom + 24,
+                  ),
+                ),
+
+                // Draggable Bottom Sheet
+                DraggableScrollableSheet(
+                  controller: _sheetController,
+                  initialChildSize: c.isEditing ? 0.72 : 0.46,
+                  minChildSize: c.isEditing ? 0.68 : 0.42,
+                  maxChildSize: 0.9,
+                  builder: (context, scrollController) {
+                    return Container(
+                      decoration: const BoxDecoration(
+                        color: Colors.white,
+                        borderRadius: BorderRadius.vertical(
+                          top: Radius.circular(28),
                         ),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.center,
-                          children: [
-                            c.isEditing
-                                ? Column(
+                      ),
+                      child: Column(
+                        children: [
+                          // Drag handle
+                          Container(
+                            width: 42,
+                            height: 4,
+                            margin: const EdgeInsets.only(top: 12, bottom: 10),
+                            decoration: BoxDecoration(
+                              color: Colors.black12,
+                              borderRadius: BorderRadius.circular(999),
+                            ),
+                          ),
+
+                          // Header with name and buttons
+                          Padding(
+                            padding: const EdgeInsets.fromLTRB(20, 0, 20, 0),
+                            child: Row(
+                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
                               children: [
-                                TextFormField(
-                                  controller: c.nameController,
-                                  decoration: InputDecoration(
-                                    labelText: 'Name',
-                                    errorText: c.errors['name'],
-                                  ),
-                                  onChanged: c.updateName,
+                                IconButton(
+                                  icon: const Icon(Icons.delete_outline,
+                                      color: Colors.redAccent),
+                                  tooltip: 'Remove pet',
+                                  onPressed: () => _confirmAndDelete(context, c),
                                 ),
-                                const SizedBox(height: 12),
-                                TextFormField(
-                                  controller: c.ageController,
-                                  keyboardType:
-                                  const TextInputType.numberWithOptions(
-                                      decimal: true),
-                                  decoration: InputDecoration(
-                                    labelText: 'Age (months)',
-                                    errorText: c.errors['age'],
+                                Expanded(
+                                  child: Text(
+                                    c.pet.name,
+                                    textAlign: TextAlign.center,
+                                    style: const TextStyle(
+                                      fontSize: 26,
+                                      fontWeight: FontWeight.w900,
+                                      color: kNavy,
+                                    ),
                                   ),
-                                  onChanged: c.updateAge,
                                 ),
-                                const SizedBox(height: 12),
-                                c.loadingSpecies
-                                    ? const CircularProgressIndicator()
-                                    : DropdownButtonFormField<String>(
-                                  initialValue: c.selectedSpecies,
-                                  items: c.speciesList
-                                      .map((s) => DropdownMenuItem(
-                                    value: s,
-                                    child: Text(s),
-                                  ))
-                                      .toList(),
-                                  onChanged: (v) {
-                                    c.selectedSpecies = v;
-                                    c.errors['species'] =
-                                    (v == null || v.isEmpty)
-                                        ? 'Species is required'
-                                        : null;
-                                    c.notifyListeners();
+                                IconButton(
+                                  icon: Icon(
+                                    c.isEditing ? Icons.check : Icons.edit,
+                                    color: kBlue,
+                                  ),
+                                  onPressed: () async {
+                                    if (c.isEditing) {
+                                      c.updateName(c.nameController.text);
+                                      c.updateAge(c.ageController.text);
+                                      c.updateWeight(c.weightController.text);
+                                      c.updateBreed(c.breedController.text);
+
+                                      if (!c.isValid) {
+                                        ScaffoldMessenger.of(context).showSnackBar(
+                                          SnackBar(
+                                            behavior: SnackBarBehavior.floating,
+                                            backgroundColor: Colors.red,
+                                            content: Row(
+                                              children: const [
+                                                Icon(Icons.error_outline,
+                                                    color: Colors.white),
+                                                SizedBox(width: 8),
+                                                Text(
+                                                  'Please enter valid input',
+                                                  style:
+                                                  TextStyle(color: Colors.white),
+                                                ),
+                                              ],
+                                            ),
+                                          ),
+                                        );
+                                        return;
+                                      }
+                                      await c.save();
+
+                                      // Animate sheet back to initial position
+                                      if (_sheetController.isAttached) {
+                                        _sheetController.animateTo(
+                                          0.46,
+                                          duration: const Duration(milliseconds: 300),
+                                          curve: Curves.easeInOut,
+                                        );
+                                      }
+                                    } else {
+                                      c.toggleEdit();
+                                    }
                                   },
-                                  decoration: InputDecoration(
-                                    labelText: 'Species',
-                                    errorText: c.errors['species'],
-                                  ),
-                                ),
-                                const SizedBox(height: 12),
-                                TextFormField(
-                                  controller: c.breedController,
-                                  decoration: InputDecoration(
-                                    labelText: 'Breed (Optional)',
-                                    hintText: 'Optional',
-                                    errorText: c.errors['breed'],
-                                  ),
-                                  onChanged: c.updateBreed,
-                                ),
-                                const SizedBox(height: 12),
-                                DropdownButtonFormField<String>(
-                                  initialValue: c.selectedGender,
-                                  items: const ['Male', 'Female', 'Unknown']
-                                      .map((g) => DropdownMenuItem(
-                                    value: g,
-                                    child: Text(g),
-                                  ))
-                                      .toList(),
-                                  onChanged: (v) {
-                                    c.selectedGender = v;
-                                    c.errors['gender'] =
-                                    (v == null || v.isEmpty)
-                                        ? 'Gender is required'
-                                        : null;
-                                    c.notifyListeners();
-                                  },
-                                  decoration: InputDecoration(
-                                    labelText: 'Gender',
-                                    errorText: c.errors['gender'],
-                                  ),
-                                ),
-                                const SizedBox(height: 12),
-                                TextFormField(
-                                  controller: c.weightController,
-                                  keyboardType:
-                                  const TextInputType.numberWithOptions(
-                                      decimal: true),
-                                  decoration: InputDecoration(
-                                    labelText: 'Weight (kg)',
-                                    hintText: 'Optional',
-                                    errorText: c.errors['weight'],
-                                  ),
-                                  onChanged: c.updateWeight,
-                                ),
-                                const SizedBox(height: 12),
-                                TextFormField(
-                                  controller: c.medicalController,
-                                  maxLines: 4,
-                                  decoration: InputDecoration(
-                                    labelText: 'Medical Info',
-                                    errorText: c.errors['medical'],
-                                  ),
-                                  onChanged: c.updateMedical,
-                                ),
-                              ],
-                            )
-                                : Wrap(
-                              alignment: WrapAlignment.center,
-                              spacing: 12,
-                              runSpacing: 12,
-                              children: [
-                                _InfoPill(
-                                    title: 'Age',
-                                    value: '${c.pet.age} mo'),
-                                _InfoPill(
-                                    title: 'Gender', value: c.pet.gender),
-                                _InfoPill(
-                                    title: 'Weight',
-                                    value: c.pet.weight == 0 ? '—' : '${c.pet.weight}kg'),
-                                _InfoPill(
-                                    title: 'Species', value: c.pet.species),
-                                _InfoPill(
-                                  title: 'Breed',
-                                  value: c.pet.breed.isEmpty
-                                      ? '—'
-                                      : c.pet.breed,
                                 ),
                               ],
                             ),
-                            const SizedBox(height: 22),
-                            if (!c.isEditing && c.pet.medicalInfo.isNotEmpty)
-                              Text(
-                                c.pet.medicalInfo,
-                                textAlign: TextAlign.center,
-                                style: const TextStyle(fontSize: 16, height: 1.5),
+                          ),
+
+                          // Scrollable content
+                          Expanded(
+                            child: SingleChildScrollView(
+                              controller: scrollController,
+                              padding: EdgeInsets.only(
+                                left: 20,
+                                right: 20,
+                                top: 18,
+                                bottom: MediaQuery.of(context).viewInsets.bottom + 24,
                               ),
-                          ],
-                        ),
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.center,
+                                children: [
+                                  c.isEditing
+                                      ? Column(
+                                    children: [
+                                      TextFormField(
+                                        controller: c.nameController,
+                                        decoration: InputDecoration(
+                                          labelText: 'Name',
+                                          errorText: c.errors['name'],
+                                        ),
+                                        onChanged: c.updateName,
+                                      ),
+                                      const SizedBox(height: 12),
+                                      TextFormField(
+                                        controller: c.ageController,
+                                        keyboardType: const TextInputType
+                                            .numberWithOptions(decimal: true),
+                                        decoration: InputDecoration(
+                                          labelText: 'Age (months)',
+                                          errorText: c.errors['age'],
+                                        ),
+                                        onChanged: c.updateAge,
+                                      ),
+                                      const SizedBox(height: 12),
+                                      c.loadingSpecies
+                                          ? const CircularProgressIndicator()
+                                          : DropdownButtonFormField<String>(
+                                        value: c.selectedSpecies,
+                                        items: c.speciesList
+                                            .map((s) => DropdownMenuItem(
+                                          value: s,
+                                          child: Text(s),
+                                        ))
+                                            .toList(),
+                                        onChanged: (v) {
+                                          c.selectedSpecies = v;
+                                          c.errors['species'] =
+                                          (v == null || v.isEmpty)
+                                              ? 'Species is required'
+                                              : null;
+                                          c.notifyListeners();
+                                        },
+                                        decoration: InputDecoration(
+                                          labelText: 'Species',
+                                          errorText: c.errors['species'],
+                                        ),
+                                      ),
+                                      const SizedBox(height: 12),
+                                      TextFormField(
+                                        controller: c.breedController,
+                                        decoration: InputDecoration(
+                                          labelText: 'Breed (Optional)',
+                                          hintText: 'Optional',
+                                          errorText: c.errors['breed'],
+                                        ),
+                                        onChanged: c.updateBreed,
+                                      ),
+                                      const SizedBox(height: 12),
+                                      DropdownButtonFormField<String>(
+                                        value: c.selectedGender,
+                                        items: const [
+                                          'Male',
+                                          'Female',
+                                          'Unknown'
+                                        ]
+                                            .map((g) => DropdownMenuItem(
+                                          value: g,
+                                          child: Text(g),
+                                        ))
+                                            .toList(),
+                                        onChanged: (v) {
+                                          c.selectedGender = v;
+                                          c.errors['gender'] =
+                                          (v == null || v.isEmpty)
+                                              ? 'Gender is required'
+                                              : null;
+                                          c.notifyListeners();
+                                        },
+                                        decoration: InputDecoration(
+                                          labelText: 'Gender',
+                                          errorText: c.errors['gender'],
+                                        ),
+                                      ),
+                                      const SizedBox(height: 12),
+                                      TextFormField(
+                                        controller: c.weightController,
+                                        keyboardType: const TextInputType
+                                            .numberWithOptions(decimal: true),
+                                        decoration: InputDecoration(
+                                          labelText: 'Weight (kg)',
+                                          hintText: 'Optional',
+                                          errorText: c.errors['weight'],
+                                        ),
+                                        onChanged: c.updateWeight,
+                                      ),
+                                      const SizedBox(height: 12),
+                                      TextFormField(
+                                        controller: c.medicalController,
+                                        maxLines: 4,
+                                        decoration: InputDecoration(
+                                          labelText: 'Medical Info (Optional)',
+                                          hintText: 'Enter any medical conditions or notes',
+                                          errorText: c.errors['medical'],
+                                        ),
+                                        onChanged: c.updateMedical,
+                                      ),
+                                    ],
+                                  )
+                                      : Wrap(
+                                    alignment: WrapAlignment.center,
+                                    spacing: 12,
+                                    runSpacing: 12,
+                                    children: [
+                                      _InfoPill(
+                                          title: 'Age',
+                                          value: '${c.pet.age} mo'),
+                                      _InfoPill(
+                                          title: 'Gender', value: c.pet.gender),
+                                      _InfoPill(
+                                          title: 'Weight',
+                                          value: c.pet.weight == 0
+                                              ? '—'
+                                              : '${c.pet.weight}kg'),
+                                      _InfoPill(
+                                          title: 'Species',
+                                          value: c.pet.species),
+                                      _InfoPill(
+                                        title: 'Breed',
+                                        value: c.pet.breed.isEmpty
+                                            ? '—'
+                                            : c.pet.breed,
+                                      ),
+                                    ],
+                                  ),
+                                  const SizedBox(height: 22),
+                                  if (!c.isEditing) ...[
+                                    const Text(
+                                      'Medical Info',
+                                      textAlign: TextAlign.center,
+                                      style: TextStyle(
+                                        color: kNavy,
+                                        fontWeight: FontWeight.w700,
+                                        fontSize: 14,
+                                        letterSpacing: .3,
+                                      ),
+                                    ),
+                                    const SizedBox(height: 8),
+                                    Text(
+                                      c.pet.medicalInfo.isEmpty
+                                          ? '—'
+                                          : c.pet.medicalInfo,
+                                      textAlign: TextAlign.center,
+                                      style: const TextStyle(
+                                        fontSize: 16,
+                                        height: 1.5,
+                                        color: kNavy,
+                                      ),
+                                    ),
+                                  ],
+                                ],
+                              ),
+                            ),
+                          ),
+                        ],
                       ),
-                    ),
-                  ],
+                    );
+                  },
                 ),
-              ),
-            ),
-          ],
+              ],
+            );
+          },
         ),
       ),
     );
@@ -723,7 +787,6 @@ class _EditPetView extends StatelessWidget {
       }
     }
   }
-
 }
 
 // --------------- Widgets ---------------
@@ -780,26 +843,42 @@ class _PetPhotoBox extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final border = BorderRadius.circular(36);
     return Container(
       width: size,
       height: size,
       decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: Colors.white, width: 8),
-        boxShadow: const [BoxShadow(color: Colors.black26, blurRadius: 10)],
+        color: Colors.white,
+        borderRadius: border,
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withAlpha(28),
+            blurRadius: 24,
+            offset: const Offset(0, 10),
+          ),
+        ],
+        border: Border.all(color: Colors.black12, width: 1),
       ),
-      child: ClipRRect(
-        borderRadius: BorderRadius.circular(12),
-        child: localImage != null
-            ? Image.file(localImage!, fit: BoxFit.cover)
-            : (imageUrl != null && imageUrl!.isNotEmpty
-            ? Image.network(imageUrl!, fit: BoxFit.cover)
-            : Container(
-          color: Colors.grey.shade300,
-          child: const Icon(Icons.pets,
-              size: 80, color: Colors.black54),
-        )),
-      ),
+      clipBehavior: Clip.antiAlias,
+      child: localImage != null
+          ? Image.file(localImage!, fit: BoxFit.cover)
+          : (imageUrl != null && imageUrl!.isNotEmpty
+          ? Image.network(
+        imageUrl!,
+        fit: BoxFit.cover,
+        loadingBuilder: (c, w, p) =>
+        p == null ? w : const Center(child: CircularProgressIndicator()),
+        errorBuilder: (c, e, s) => _placeholder(),
+      )
+          : _placeholder()),
+    );
+  }
+
+  Widget _placeholder() {
+    return Container(
+      color: kLightBlue,
+      alignment: Alignment.center,
+      child: const Icon(Icons.pets, color: kBlue, size: 110),
     );
   }
 }

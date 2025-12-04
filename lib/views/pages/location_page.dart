@@ -33,13 +33,15 @@ class MapPage extends StatefulWidget {
 class _MapPageState extends State<MapPage> {
   StreamSubscription<QuerySnapshot>? _petReportsSubscription;
   Timer? _cleanupTimer;
-  late GoogleMapController mapController;
+  bool _hasShownHighlightNotification = false;
+  GoogleMapController? mapController; // ✅ Make nullable
   Location location = Location();
   LatLng _center = const LatLng(24.7136, 46.6753);
   Set<Marker> _markers = {};
   bool _isLoading = true;
   Set<Circle> _circles = {};
   String? _highlightedReportId;
+  String? _lastHighlightedReportId;
   MapType _currentMapType = MapType.normal;
   bool _locationLoaded = false;
   BitmapDescriptor? _petMarkerIcon;
@@ -53,6 +55,10 @@ class _MapPageState extends State<MapPage> {
   bool _isNavigating = false;
   LatLng? _destination;
   String _navigationInfo = '';
+
+  // ✅ NEW: Track if map is ready
+  bool _isMapReady = false;
+  bool _isPetReportsLoaded = false;
 
   final String _googleApiKey = 'AIzaSyCkffB0cgWBzv3cjq8CyJlEJFIt5EVhCqE';
 
@@ -71,13 +77,59 @@ class _MapPageState extends State<MapPage> {
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    // Check if we need to highlight a specific report
-    if (widget.highlightReportId != null) {
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        _highlightAndShowReport(widget.highlightReportId!);
-      });
+    // ✅ Only trigger highlight once map and data are ready
+    if (widget.highlightReportId != null &&
+        widget.highlightReportId != _lastHighlightedReportId) {
+      _lastHighlightedReportId = widget.highlightReportId;
+      _hasShownHighlightNotification = false;
+
+      // ✅ Wait for map and data to be ready
+      _waitForMapAndHighlight();
     }
   }
+
+  // ✅ NEW: Wait for map controller and pet reports to load
+  Future<void> _waitForMapAndHighlight() async {
+    int attempts = 0;
+    const maxAttempts = 20; // Wait max 10 seconds (20 * 500ms)
+
+    while (attempts < maxAttempts) {
+      await Future.delayed(const Duration(milliseconds: 500));
+
+      if (_isMapReady && _isPetReportsLoaded && mapController != null) {
+        print('✅ Map ready, highlighting report: ${widget.highlightReportId}');
+        _highlightAndShowReport(widget.highlightReportId!);
+        return;
+      }
+
+      attempts++;
+      print('⏳ Waiting for map... attempt $attempts/$maxAttempts');
+    }
+
+    // ✅ If timeout, show error
+    if (mounted && !_isMapReady) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Row(
+            children: [
+              Icon(Icons.error_outline, color: Colors.white),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Text('Map is still loading. Please wait a moment and try again.'),
+              ),
+            ],
+          ),
+          backgroundColor: Colors.orange.shade600,
+          behavior: SnackBarBehavior.floating,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(12),
+          ),
+          duration: const Duration(seconds: 4),
+        ),
+      );
+    }
+  }
+
   Future<void> _runAutomaticCleanup() async {
     try {
       final now = Timestamp.now();
@@ -85,7 +137,7 @@ class _MapPageState extends State<MapPage> {
         DateTime.now().subtract(const Duration(days: 14)),
       );
       final twoMinutesAgo = Timestamp.fromDate(
-        DateTime.now().subtract(const Duration(hours: 24)), // For testing
+        DateTime.now().subtract(const Duration(hours: 24)),
       );
 
       int injuredCount = 0;
@@ -118,7 +170,7 @@ class _MapPageState extends State<MapPage> {
         await injuredBatch.commit();
       }
 
-      // Part 2: Rescued pets older than 2 minutes
+      // Part 2: Rescued pets older than 24 hours
       final rescuedPetsQuery = await FirebaseFirestore.instance
           .collection('pet_reports')
           .where('isActive', isEqualTo: true)
@@ -150,15 +202,46 @@ class _MapPageState extends State<MapPage> {
       print('❌ Error in automatic cleanup: $e');
     }
   }
+
   Future<void> _highlightAndShowReport(String reportId) async {
+    // ✅ Safety check
+    if (mapController == null) {
+      print('❌ Map controller not ready yet');
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Row(
+              children: [
+                Icon(Icons.error_outline, color: Colors.white),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Text('Map is still loading. Please wait...'),
+                ),
+              ],
+            ),
+            backgroundColor: Colors.orange.shade600,
+            behavior: SnackBarBehavior.floating,
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(12),
+            ),
+            duration: const Duration(seconds: 3),
+          ),
+        );
+      }
+      return;
+    }
+
     try {
+      print('🔍 Fetching report: $reportId');
+
       final reportDoc = await FirebaseFirestore.instance
           .collection('pet_reports')
           .doc(reportId)
           .get();
 
-      // ✅ Case 1: Pet report doesn't exist or was removed
+      // ✅ Case 1: Pet report doesn't exist
       if (!reportDoc.exists) {
+        print('❌ Report not found: $reportId');
         if (mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
             SnackBar(
@@ -189,7 +272,9 @@ class _MapPageState extends State<MapPage> {
       final reportData = reportDoc.data() as Map<String, dynamic>;
       final isActive = reportData['isActive'] ?? true;
 
-      // ✅ Case 2: Pet was marked as inactive (cleaned up)
+      print('📋 Report found - isActive: $isActive');
+
+      // ✅ Case 2: Pet was marked as inactive
       if (!isActive) {
         if (mounted) {
           final isRescued = reportData['isRescued'] ?? false;
@@ -235,15 +320,15 @@ class _MapPageState extends State<MapPage> {
       final GeoPoint geoPoint = reportData['location'];
       final LatLng position = LatLng(geoPoint.latitude, geoPoint.longitude);
 
+      print('📍 Highlighting position: ${position.latitude}, ${position.longitude}');
+
       setState(() {
         _highlightedReportId = reportId;
-        // ✅ Larger, more visible circles
         _circles = {
-          // Outer circle - extra large
           Circle(
             circleId: CircleId('${reportId}_outer'),
             center: position,
-            radius: 150, // Increased from 100
+            radius: 150,
             fillColor: Colors.red.withOpacity(0.15),
             strokeColor: Colors.red,
             strokeWidth: 4,
@@ -252,11 +337,10 @@ class _MapPageState extends State<MapPage> {
               _showPetDetailsWithHighlight(reportId, reportData, position);
             },
           ),
-          // Middle circle
           Circle(
             circleId: CircleId('${reportId}_middle'),
             center: position,
-            radius: 80, // Increased from 50
+            radius: 80,
             fillColor: Colors.red.withOpacity(0.25),
             strokeColor: Colors.red.shade700,
             strokeWidth: 3,
@@ -265,11 +349,10 @@ class _MapPageState extends State<MapPage> {
               _showPetDetailsWithHighlight(reportId, reportData, position);
             },
           ),
-          // Inner circle
           Circle(
             circleId: CircleId('${reportId}_inner'),
             center: position,
-            radius: 30, // Increased from 20
+            radius: 30,
             fillColor: Colors.red.withOpacity(0.4),
             strokeColor: Colors.red.shade900,
             strokeWidth: 4,
@@ -281,19 +364,23 @@ class _MapPageState extends State<MapPage> {
         };
       });
 
-      // ✅ Zoom in more to ensure circles are visible
-      await mapController.animateCamera(
+      // ✅ Animate camera with null check
+      await mapController?.animateCamera(
         CameraUpdate.newCameraPosition(
           CameraPosition(
             target: position,
-            zoom: 17.0, // Increased from 18.5 for better circle visibility
-            tilt: 0, // Changed from 45 for clearer top-down view
+            zoom: 17.0,
+            tilt: 0,
           ),
         ),
       );
 
-      // ✅ Enhanced instruction banner
-      if (widget.highlightReportId != null) {
+      print('✅ Camera animated to position');
+
+      // ✅ Show notification banner only once
+      if (!_hasShownHighlightNotification) {
+        _hasShownHighlightNotification = true;
+
         Future.delayed(const Duration(milliseconds: 1000), () {
           if (mounted) {
             ScaffoldMessenger.of(context).showSnackBar(
@@ -350,7 +437,7 @@ class _MapPageState extends State<MapPage> {
         });
       }
     } catch (e) {
-      debugPrint('Error highlighting report: $e');
+      debugPrint('❌ Error highlighting report: $e');
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
@@ -359,7 +446,7 @@ class _MapPageState extends State<MapPage> {
                 Icon(Icons.error_outline, color: Colors.white),
                 const SizedBox(width: 10),
                 Expanded(
-                  child: Text('Unable to locate this pet report. Please try again.'),
+                  child: Text('Unable to locate this pet report: ${e.toString()}'),
                 ),
               ],
             ),
@@ -368,13 +455,13 @@ class _MapPageState extends State<MapPage> {
             shape: RoundedRectangleBorder(
               borderRadius: BorderRadius.circular(12),
             ),
-            duration: const Duration(seconds: 4),
+            duration: const Duration(seconds: 5),
           ),
         );
       }
     }
   }
-  // New method to show pet details with a clear highlighted banner
+
   void _showPetDetailsWithHighlight(String reportId, Map<String, dynamic> data, LatLng position) {
     final bool isRescued = data['isRescued'] ?? false;
 
@@ -403,7 +490,6 @@ class _MapPageState extends State<MapPage> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      // Highlighted banner
                       Container(
                         width: double.infinity,
                         padding: const EdgeInsets.all(12),
@@ -645,7 +731,6 @@ class _MapPageState extends State<MapPage> {
         );
       },
     ).whenComplete(() {
-      // Clear highlight when modal is closed
       if (mounted) {
         setState(() {
           _circles.clear();
@@ -654,7 +739,7 @@ class _MapPageState extends State<MapPage> {
       }
     });
   }
-  // NEW: Validate pet image using Cloud Function
+
   Future<Map<String, dynamic>> _validatePetImage(String imageUrl) async {
     try {
       final HttpsCallable callable = FirebaseFunctions.instance
@@ -678,20 +763,15 @@ class _MapPageState extends State<MapPage> {
       };
     }
   }
-  // Load pet reports from Firestore
-  // Add this variable at the top of your _MapPageState class
 
-// Replace the entire _loadPetReports method with this:
   Future<void> _loadPetReports() async {
     try {
-      // Cancel any existing subscription
       await _petReportsSubscription?.cancel();
 
-      // Set up real-time listener
       _petReportsSubscription = FirebaseFirestore.instance
           .collection('pet_reports')
-          .where('isActive', isEqualTo: true)  // ✅ Only active pets
-          .snapshots()  // ✅ Real-time updates
+          .where('isActive', isEqualTo: true)
+          .snapshots()
           .listen((snapshot) {
         final newMarkers = <Marker>{};
 
@@ -724,13 +804,16 @@ class _MapPageState extends State<MapPage> {
           setState(() {
             _markers = newMarkers;
             _isLoading = false;
+            _isPetReportsLoaded = true; // ✅ Mark as loaded
           });
+          print('✅ Pet reports loaded: ${newMarkers.length} markers');
         }
       }, onError: (error) {
         print('Error loading pet reports: $error');
         if (mounted) {
           setState(() {
             _isLoading = false;
+            _isPetReportsLoaded = true;
           });
           ScaffoldMessenger.of(context).showSnackBar(
             SnackBar(content: Text('Error loading pet reports: $error')),
@@ -741,12 +824,13 @@ class _MapPageState extends State<MapPage> {
       print('Error setting up pet reports listener: $e');
       setState(() {
         _isLoading = false;
+        _isPetReportsLoaded = true;
       });
     }
   }
 
   Future<void> _createCustomMarkerIcons() async {
-    _petMarkerIcon = await _createMarkerIcon(Colors.red );
+    _petMarkerIcon = await _createMarkerIcon(Colors.red);
     _rescuedMarkerIcon = await _createMarkerIcon(Colors.green);
   }
 
@@ -757,7 +841,8 @@ class _MapPageState extends State<MapPage> {
 
     final Path pointerPath = Path()
       ..moveTo(size / 2, size)
-      ..lineTo(size / 2 - 15, size - 25)..lineTo(size / 2 + 15, size - 25)
+      ..lineTo(size / 2 - 15, size - 25)
+      ..lineTo(size / 2 + 15, size - 25)
       ..close();
 
     final Paint pointerPaint = Paint()
@@ -783,8 +868,7 @@ class _MapPageState extends State<MapPage> {
       ..color = Colors.white
       ..style = PaintingStyle.fill;
 
-    canvas.drawCircle(
-        const Offset(size / 2, size / 2 - 10), 38, innerCirclePaint);
+    canvas.drawCircle(const Offset(size / 2, size / 2 - 10), 38, innerCirclePaint);
 
     final Paint pawPaint = Paint()
       ..color = color[400]!
@@ -853,7 +937,7 @@ class _MapPageState extends State<MapPage> {
         });
 
         if (mapController != null) {
-          mapController.animateCamera(
+          mapController!.animateCamera(
             CameraUpdate.newCameraPosition(
               CameraPosition(target: _center, zoom: 17.0),
             ),
@@ -877,6 +961,8 @@ class _MapPageState extends State<MapPage> {
 
   void _onMapCreated(GoogleMapController controller) {
     mapController = controller;
+    _isMapReady = true; // ✅ Mark map as ready
+    print('✅ Map controller ready');
     _getUserLocation();
   }
 
@@ -891,7 +977,7 @@ class _MapPageState extends State<MapPage> {
     final TextEditingController descriptionController = TextEditingController();
     String? selectedImagePath;
     bool isUploading = false;
-    bool isValidating = false; // NEW: For validation state
+    bool isValidating = false;
     final ImagePicker picker = ImagePicker();
 
     showDialog(
@@ -930,8 +1016,7 @@ class _MapPageState extends State<MapPage> {
                       mainAxisSize: MainAxisSize.min,
                       children: [
                         ListTile(
-                          leading: const Icon(
-                              Icons.camera_alt, color: Colors.blue),
+                          leading: const Icon(Icons.camera_alt, color: Colors.blue),
                           title: const Text('Camera'),
                           onTap: () {
                             Navigator.pop(context);
@@ -939,8 +1024,7 @@ class _MapPageState extends State<MapPage> {
                           },
                         ),
                         ListTile(
-                          leading: const Icon(
-                              Icons.photo_library, color: Colors.green),
+                          leading: const Icon(Icons.photo_library, color: Colors.green),
                           title: const Text('Gallery'),
                           onTap: () {
                             Navigator.pop(context);
@@ -978,19 +1062,14 @@ class _MapPageState extends State<MapPage> {
               });
 
               try {
-                // Upload image first to get URL for validation
                 final file = File(selectedImagePath!);
                 final String fileName =
-                    'injured_pets/${widget.userId}_${DateTime
-                    .now()
-                    .millisecondsSinceEpoch}.jpg';
+                    'injured_pets/${widget.userId}_${DateTime.now().millisecondsSinceEpoch}.jpg';
 
-                final storageRef = FirebaseStorage.instance.ref().child(
-                    fileName);
+                final storageRef = FirebaseStorage.instance.ref().child(fileName);
                 final uploadTask = await storageRef.putFile(file);
                 final imageUrl = await uploadTask.ref.getDownloadURL();
 
-                // NEW: Validate the image using Cloud Function
                 final validationResult = await _validatePetImage(imageUrl);
 
                 setDialogState(() {
@@ -998,14 +1077,12 @@ class _MapPageState extends State<MapPage> {
                 });
 
                 if (!validationResult['valid']) {
-                  // Delete the uploaded image if validation fails
                   await storageRef.delete();
 
                   setDialogState(() {
                     isUploading = false;
                   });
 
-                  // Show validation error
                   showDialog(
                     context: context,
                     builder: (BuildContext context) {
@@ -1015,8 +1092,7 @@ class _MapPageState extends State<MapPage> {
                         ),
                         title: Row(
                           children: [
-                            Icon(Icons.warning, color: Colors.orange.shade400,
-                                size: 30),
+                            Icon(Icons.warning, color: Colors.orange.shade400, size: 30),
                             const SizedBox(width: 10),
                             const Text('Invalid Pet Image'),
                           ],
@@ -1029,17 +1105,14 @@ class _MapPageState extends State<MapPage> {
                             const SizedBox(height: 10),
                             const Text(
                               'Please upload a clear image of an injured pet.',
-                              style: TextStyle(
-                                  fontSize: 12, color: Colors.grey),
+                              style: TextStyle(fontSize: 12, color: Colors.grey),
                             ),
                             if (validationResult['labels'].isNotEmpty) ...[
                               const SizedBox(height: 10),
-                              const Text('Detected labels:', style: TextStyle(
-                                  fontWeight: FontWeight.bold)),
+                              const Text('Detected labels:', style: TextStyle(fontWeight: FontWeight.bold)),
                               Text(
                                 validationResult['labels'].join(', '),
-                                style: const TextStyle(
-                                    fontSize: 12, color: Colors.grey),
+                                style: const TextStyle(fontSize: 12, color: Colors.grey),
                               ),
                             ],
                           ],
@@ -1053,8 +1126,7 @@ class _MapPageState extends State<MapPage> {
                                 borderRadius: BorderRadius.circular(10),
                               ),
                             ),
-                            child: const Text(
-                                'OK', style: TextStyle(color: Colors.white)),
+                            child: const Text('OK', style: TextStyle(color: Colors.white)),
                           ),
                         ],
                       );
@@ -1063,7 +1135,6 @@ class _MapPageState extends State<MapPage> {
                   return;
                 }
 
-                // If validation passes, save to Firestore
                 final report = {
                   'userId': widget.userId,
                   'location': GeoPoint(position.latitude, position.longitude),
@@ -1075,7 +1146,6 @@ class _MapPageState extends State<MapPage> {
                   'rescuedBy': null,
                   'rescuedAt': null,
                   'validationLabels': validationResult['labels'],
-                  // Store validation info
                 };
                 await FirebaseFirestore.instance.collection('pet_reports').add(report);
                 await _loadPetReports();
@@ -1274,7 +1344,6 @@ class _MapPageState extends State<MapPage> {
                           ),
                         ),
                       ),
-                      // NEW: Validation status indicator
                       if (isValidating)
                         Container(
                           margin: const EdgeInsets.only(top: 15),
@@ -1313,8 +1382,7 @@ class _MapPageState extends State<MapPage> {
                                 Navigator.pop(context);
                               },
                               style: OutlinedButton.styleFrom(
-                                padding: const EdgeInsets.symmetric(
-                                    vertical: 15),
+                                padding: const EdgeInsets.symmetric(vertical: 15),
                                 shape: RoundedRectangleBorder(
                                   borderRadius: BorderRadius.circular(12),
                                 ),
@@ -1328,8 +1396,7 @@ class _MapPageState extends State<MapPage> {
                               onPressed: isUploading ? null : submitReport,
                               style: ElevatedButton.styleFrom(
                                 backgroundColor: Colors.red.shade400,
-                                padding: const EdgeInsets.symmetric(
-                                    vertical: 15),
+                                padding: const EdgeInsets.symmetric(vertical: 15),
                                 shape: RoundedRectangleBorder(
                                   borderRadius: BorderRadius.circular(12),
                                 ),
@@ -1383,9 +1450,7 @@ class _MapPageState extends State<MapPage> {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Text(
-              isRescued
-                  ? '✅ Pet marked as rescued!'
-                  : 'Pet marked as not rescued',
+              isRescued ? '✅ Pet marked as rescued!' : 'Pet marked as not rescued',
             ),
             backgroundColor: isRescued ? Colors.green : Colors.orange,
             behavior: SnackBarBehavior.floating,
@@ -1405,8 +1470,7 @@ class _MapPageState extends State<MapPage> {
     }
   }
 
-  void _showPetDetails(String reportId, Map<String, dynamic> data,
-      LatLng position) {
+  void _showPetDetails(String reportId, Map<String, dynamic> data, LatLng position) {
     final bool isRescued = data['isRescued'] ?? false;
 
     showModalBottomSheet(
@@ -1445,16 +1509,12 @@ class _MapPageState extends State<MapPage> {
                         Container(
                           padding: const EdgeInsets.all(12),
                           decoration: BoxDecoration(
-                            color: isRescued
-                                ? Colors.green.shade50
-                                : Colors.red.shade50,
+                            color: isRescued ? Colors.green.shade50 : Colors.red.shade50,
                             borderRadius: BorderRadius.circular(15),
                           ),
                           child: Icon(
                             Icons.pets,
-                            color: isRescued
-                                ? Colors.green.shade400
-                                : Colors.red.shade400,
+                            color: isRescued ? Colors.green.shade400 : Colors.red.shade400,
                             size: 35,
                           ),
                         ),
@@ -1464,22 +1524,16 @@ class _MapPageState extends State<MapPage> {
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
                               Text(
-                                isRescued
-                                    ? 'Rescued Pet Report'
-                                    : 'Injured Pet Report',
+                                isRescued ? 'Rescued Pet Report' : 'Injured Pet Report',
                                 style: const TextStyle(
                                   fontSize: 20,
                                   fontWeight: FontWeight.bold,
                                 ),
                               ),
                               Text(
-                                isRescued
-                                    ? 'This pet has been rescued ✅'
-                                    : 'Needs help urgently',
+                                isRescued ? 'This pet has been rescued ✅' : 'Needs help urgently',
                                 style: TextStyle(
-                                  color: isRescued
-                                      ? Colors.green.shade700
-                                      : Colors.grey,
+                                  color: isRescued ? Colors.green.shade700 : Colors.grey,
                                   fontSize: 14,
                                 ),
                               ),
@@ -1487,22 +1541,15 @@ class _MapPageState extends State<MapPage> {
                           ),
                         ),
                         Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 12,
-                            vertical: 6,
-                          ),
+                          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
                           decoration: BoxDecoration(
-                            color: isRescued
-                                ? Colors.green.shade100
-                                : Colors.red.shade100,
+                            color: isRescued ? Colors.green.shade100 : Colors.red.shade100,
                             borderRadius: BorderRadius.circular(20),
                           ),
                           child: Text(
                             isRescued ? 'RESCUED' : 'NEEDS HELP',
                             style: TextStyle(
-                              color: isRescued
-                                  ? Colors.green.shade700
-                                  : Colors.red.shade700,
+                              color: isRescued ? Colors.green.shade700 : Colors.red.shade700,
                               fontSize: 12,
                               fontWeight: FontWeight.bold,
                             ),
@@ -1514,8 +1561,7 @@ class _MapPageState extends State<MapPage> {
                     ClipRRect(
                       borderRadius: BorderRadius.circular(15),
                       child: Image.network(
-                        data['imageUrl'] ??
-                            'https://via.placeholder.com/400x200',
+                        data['imageUrl'] ?? 'https://via.placeholder.com/400x200',
                         width: double.infinity,
                         height: 200,
                         fit: BoxFit.cover,
@@ -1523,9 +1569,7 @@ class _MapPageState extends State<MapPage> {
                           return Container(
                             height: 200,
                             color: Colors.grey.shade200,
-                            child: const Center(
-                              child: Icon(Icons.error, size: 50),
-                            ),
+                            child: const Center(child: Icon(Icons.error, size: 50)),
                           );
                         },
                         loadingBuilder: (context, child, loadingProgress) {
@@ -1533,9 +1577,7 @@ class _MapPageState extends State<MapPage> {
                           return Container(
                             height: 200,
                             color: Colors.grey.shade200,
-                            child: const Center(
-                              child: CircularProgressIndicator(),
-                            ),
+                            child: const Center(child: CircularProgressIndicator()),
                           );
                         },
                       ),
@@ -1552,10 +1594,7 @@ class _MapPageState extends State<MapPage> {
                         children: [
                           const Text(
                             'Description',
-                            style: TextStyle(
-                              fontWeight: FontWeight.bold,
-                              fontSize: 16,
-                            ),
+                            style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
                           ),
                           const SizedBox(height: 8),
                           Text(
@@ -1578,9 +1617,7 @@ class _MapPageState extends State<MapPage> {
                           color: Colors.white,
                         ),
                         label: Text(
-                          isRescued
-                              ? 'Mark as Not Rescued'
-                              : 'Mark as Rescued',
+                          isRescued ? 'Mark as Not Rescued' : 'Mark as Rescued',
                           style: const TextStyle(
                             fontSize: 16,
                             fontWeight: FontWeight.bold,
@@ -1588,13 +1625,9 @@ class _MapPageState extends State<MapPage> {
                           ),
                         ),
                         style: ElevatedButton.styleFrom(
-                          backgroundColor: isRescued
-                              ? Colors.orange.shade400
-                              : Colors.green.shade400,
+                          backgroundColor: isRescued ? Colors.orange.shade400 : Colors.green.shade400,
                           padding: const EdgeInsets.symmetric(vertical: 15),
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(12),
-                          ),
+                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
                         ),
                       ),
                     ),
@@ -1602,9 +1635,7 @@ class _MapPageState extends State<MapPage> {
                     SizedBox(
                       width: double.infinity,
                       child: ElevatedButton.icon(
-                        onPressed: () {
-                          _openInGoogleMaps(position);
-                        },
+                        onPressed: () => _openInGoogleMaps(position),
                         icon: const Icon(Icons.navigation, color: Colors.white),
                         label: const Text(
                           'Navigate with Google Maps',
@@ -1617,9 +1648,7 @@ class _MapPageState extends State<MapPage> {
                         style: ElevatedButton.styleFrom(
                           backgroundColor: Colors.blue.shade400,
                           padding: const EdgeInsets.symmetric(vertical: 15),
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(12),
-                          ),
+                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
                         ),
                       ),
                     ),
@@ -1636,63 +1665,56 @@ class _MapPageState extends State<MapPage> {
   void _showRescueConfirmation(String reportId, bool newStatus) {
     showDialog(
       context: context,
-      builder: (context) =>
-          AlertDialog(
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(20),
+      builder: (context) => AlertDialog(
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+        title: Row(
+          children: [
+            Icon(
+              newStatus ? Icons.check_circle : Icons.cancel,
+              color: newStatus ? Colors.green : Colors.orange,
+              size: 30,
             ),
-            title: Row(
-              children: [
-                Icon(
-                  newStatus ? Icons.check_circle : Icons.cancel,
-                  color: newStatus ? Colors.green : Colors.orange,
-                  size: 30,
-                ),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: Text(
-                    newStatus ? 'Confirm Rescue' : 'Undo Rescue Status',
-                    style: const TextStyle(fontSize: 18),
-                  ),
-                ),
-              ],
-            ),
-            content: Text(
-              newStatus
-                  ? 'Are you sure this pet has been rescued and is safe?'
-                  : 'Are you sure you want to mark this pet as not rescued?',
-            ),
-            actions: [
-              TextButton(
-                onPressed: () => Navigator.pop(context),
-                child: const Text('Cancel'),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Text(
+                newStatus ? 'Confirm Rescue' : 'Undo Rescue Status',
+                style: const TextStyle(fontSize: 18),
               ),
-              ElevatedButton(
-                onPressed: () {
-                  Navigator.pop(context);
-                  _updateRescueStatus(reportId, newStatus);
-                },
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: newStatus ? Colors.green : Colors.orange,
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(10),
-                  ),
-                ),
-                child: Text(
-                  newStatus ? 'Yes, Rescued' : 'Yes, Undo',
-                  style: const TextStyle(color: Colors.white),
-                ),
-              ),
-            ],
+            ),
+          ],
+        ),
+        content: Text(
+          newStatus
+              ? 'Are you sure this pet has been rescued and is safe?'
+              : 'Are you sure you want to mark this pet as not rescued?',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('Cancel'),
           ),
+          ElevatedButton(
+            onPressed: () {
+              Navigator.pop(context);
+              _updateRescueStatus(reportId, newStatus);
+            },
+            style: ElevatedButton.styleFrom(
+              backgroundColor: newStatus ? Colors.green : Colors.orange,
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+            ),
+            child: Text(
+              newStatus ? 'Yes, Rescued' : 'Yes, Undo',
+              style: const TextStyle(color: Colors.white),
+            ),
+          ),
+        ],
+      ),
     );
   }
 
   Future<void> _openInGoogleMaps(LatLng destination) async {
     final String googleMapsUrl =
-        'https://www.google.com/maps/dir/?api=1&origin=${_center
-        .latitude},${_center.longitude}&destination=${destination
-        .latitude},${destination.longitude}&travelmode=driving';
+        'https://www.google.com/maps/dir/?api=1&origin=${_center.latitude},${_center.longitude}&destination=${destination.latitude},${destination.longitude}&travelmode=driving';
 
     final Uri url = Uri.parse(googleMapsUrl);
 
@@ -1741,7 +1763,7 @@ class _MapPageState extends State<MapPage> {
       _searchController.text = place['name'];
     });
 
-    mapController.animateCamera(
+    mapController?.animateCamera(
       CameraUpdate.newCameraPosition(
         CameraPosition(target: position, zoom: 16.0),
       ),
@@ -1749,7 +1771,7 @@ class _MapPageState extends State<MapPage> {
   }
 
   void _goToMyLocation() {
-    mapController.animateCamera(
+    mapController?.animateCamera(
       CameraUpdate.newCameraPosition(
         CameraPosition(target: _center, zoom: 15.0),
       ),
@@ -1758,8 +1780,7 @@ class _MapPageState extends State<MapPage> {
 
   void _changeMapType() {
     setState(() {
-      _currentMapType =
-      _currentMapType == MapType.normal ? MapType.satellite : MapType.normal;
+      _currentMapType = _currentMapType == MapType.normal ? MapType.satellite : MapType.normal;
     });
   }
 
@@ -1772,16 +1793,11 @@ class _MapPageState extends State<MapPage> {
         children: [
           GoogleMap(
             onMapCreated: _onMapCreated,
-            initialCameraPosition: CameraPosition(
-              target: _center,
-              zoom: 12.0,
-            ),
+            initialCameraPosition: CameraPosition(target: _center, zoom: 12.0),
             markers: _markers,
             circles: _circles,
             polylines: _polylines,
             onTap: _onMapTapped,
-            myLocationEnabled: true,
-            myLocationButtonEnabled: false,
             mapType: _currentMapType,
             zoomControlsEnabled: false,
             compassEnabled: true,
@@ -1789,10 +1805,7 @@ class _MapPageState extends State<MapPage> {
             buildingsEnabled: true,
           ),
           Positioned(
-            top: MediaQuery
-                .of(context)
-                .padding
-                .top + 10,
+            top: MediaQuery.of(context).padding.top + 10,
             left: 15,
             right: 15,
             child: Container(
@@ -1821,8 +1834,7 @@ class _MapPageState extends State<MapPage> {
                         hintText: 'Search location...',
                         hintStyle: TextStyle(color: Colors.grey.shade400),
                         border: InputBorder.none,
-                        contentPadding: const EdgeInsets.symmetric(
-                            vertical: 15),
+                        contentPadding: const EdgeInsets.symmetric(vertical: 15),
                       ),
                       onChanged: (value) {
                         setState(() {
@@ -1869,10 +1881,7 @@ class _MapPageState extends State<MapPage> {
           ),
           if (_showSearchResults)
             Positioned(
-              top: MediaQuery
-                  .of(context)
-                  .padding
-                  .top + 70,
+              top: MediaQuery.of(context).padding.top + 70,
               left: 15,
               right: 15,
               child: Container(
@@ -1907,10 +1916,7 @@ class _MapPageState extends State<MapPage> {
               ),
             ),
           Positioned(
-            top: MediaQuery
-                .of(context)
-                .padding
-                .top + 80,
+            top: MediaQuery.of(context).padding.top + 80,
             right: 15,
             child: FloatingActionButton(
               mini: true,
@@ -1928,10 +1934,7 @@ class _MapPageState extends State<MapPage> {
             child: FloatingActionButton(
               backgroundColor: Colors.white,
               onPressed: _goToMyLocation,
-              child: const Icon(
-                Icons.my_location,
-                color: Colors.blue,
-              ),
+              child: const Icon(Icons.my_location, color: Colors.blue),
             ),
           ),
           Positioned(
@@ -1943,7 +1946,7 @@ class _MapPageState extends State<MapPage> {
                   mini: true,
                   backgroundColor: Colors.white,
                   onPressed: () {
-                    mapController.animateCamera(CameraUpdate.zoomIn());
+                    mapController?.animateCamera(CameraUpdate.zoomIn());
                   },
                   child: const Icon(Icons.add, color: Colors.black87),
                 ),
@@ -1952,14 +1955,13 @@ class _MapPageState extends State<MapPage> {
                   mini: true,
                   backgroundColor: Colors.white,
                   onPressed: () {
-                    mapController.animateCamera(CameraUpdate.zoomOut());
+                    mapController?.animateCamera(CameraUpdate.zoomOut());
                   },
                   child: const Icon(Icons.remove, color: Colors.black87),
                 ),
               ],
             ),
           ),
-
           if (_markers.isEmpty && !_isLoading)
             Positioned(
               bottom: 30,
@@ -1967,8 +1969,7 @@ class _MapPageState extends State<MapPage> {
               right: 0,
               child: Center(
                 child: Container(
-                  padding: const EdgeInsets.symmetric(
-                      horizontal: 20, vertical: 12),
+                  padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
                   decoration: BoxDecoration(
                     color: Colors.black87,
                     borderRadius: BorderRadius.circular(25),
@@ -1980,10 +1981,7 @@ class _MapPageState extends State<MapPage> {
                       SizedBox(width: 10),
                       Text(
                         'Tap on map to report injured pet',
-                        style: TextStyle(
-                          color: Colors.white,
-                          fontSize: 14,
-                        ),
+                        style: TextStyle(color: Colors.white, fontSize: 14),
                       ),
                     ],
                   ),
@@ -2003,6 +2001,7 @@ class _MapPageState extends State<MapPage> {
   void dispose() {
     _searchController.dispose();
     _petReportsSubscription?.cancel();
+    _cleanupTimer?.cancel();
     super.dispose();
   }
 }

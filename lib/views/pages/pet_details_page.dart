@@ -240,23 +240,22 @@ class _PetDetailsPageState extends State<PetDetailsPage> {
                                 _InfoPill(title: 'Breed', value: breed),
                               ],
                             ),
-                            const SizedBox(height: 18),
-                            if (_notEmpty(pet.medicalInfo))
-                              const Text(
-                                'Medical Info',
-                                textAlign: TextAlign.center,
-                                style: TextStyle(
-                                  color: kNavy,
-                                  fontWeight: FontWeight.w700,
-                                  fontSize: 15,
-                                ),
+                            const SizedBox(height: 22),
+                            const Text(
+                              'Medical Info',
+                              textAlign: TextAlign.center,
+                              style: TextStyle(
+                                color: kNavy,
+                                fontWeight: FontWeight.w700,
+                                fontSize: 14,
+                                letterSpacing: .3,
                               ),
-                            if (_notEmpty(pet.medicalInfo))
-                              const SizedBox(height: 8),
+                            ),
+                            const SizedBox(height: 8),
                             Text(
-                              _notEmpty(pet.medicalInfo)
-                                  ? pet.medicalInfo
-                                  : '-',
+                              pet.medicalInfo.trim().isEmpty
+                                  ? '—'
+                                  : pet.medicalInfo,
                               textAlign: TextAlign.center,
                               softWrap: true,
                               style: const TextStyle(
@@ -377,13 +376,13 @@ class _PetDetailsPageState extends State<PetDetailsPage> {
   static bool _notEmpty(String? s) => s != null && s.trim().isNotEmpty;
 
   static String _orDash(String? v) {
-    if (v == null) return '-';
+    if (v == null) return '—';
     final t = v.trim();
-    return t.isEmpty ? '-' : t;
+    return t.isEmpty ? '—' : t;
   }
 
   static String _numOrDash(num? v, {String? suffix}) {
-    if (v == null || v == 0) return '-';
+    if (v == null || v == 0) return '—';
     return suffix == null ? '$v' : '$v$suffix';
   }
 }

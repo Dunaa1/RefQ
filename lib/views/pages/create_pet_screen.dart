@@ -2,8 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
-import 'dart:convert';
-import 'package:http/http.dart' as http;
+import 'package:cloud_functions/cloud_functions.dart';
+import 'dart:async';
 
 import 'package:refq_app/views/pages/pet_validators.dart';
 import 'package:refq_app/data/theme_colors.dart';
@@ -46,6 +46,10 @@ class _CreatePetViewState extends State<_CreatePetView> {
   String _customSpeciesError = '';
   String _customSpeciesSuccess = '';
   String _validatedCustomSpecies = '';
+
+  // Debounce timer for AI validation
+  Timer? _debounce;
+  bool _isValidatingWithAI = false;
 
   // Validation lists
   final List<String> notAnimals = [
@@ -95,13 +99,18 @@ class _CreatePetViewState extends State<_CreatePetView> {
   }
 
   void _validateCustomSpeciesRealtime(String value) {
+    // Cancel previous debounce timer
+    if (_debounce?.isActive ?? false) _debounce!.cancel();
+
     value = value.trim();
 
+    // Clear everything if empty
     if (value.isEmpty) {
       setState(() {
         _customSpeciesError = '';
         _customSpeciesSuccess = '';
         _validatedCustomSpecies = '';
+        _isValidatingWithAI = false;
       });
       return;
     }
@@ -109,12 +118,22 @@ class _CreatePetViewState extends State<_CreatePetView> {
     String lowerValue = value.toLowerCase();
     String capitalizedValue = value[0].toUpperCase() + value.substring(1).toLowerCase();
 
+    // ========================================
+    // INSTANT VALIDATIONS (No debounce needed)
+    // ========================================
+
     // Check if it's already in the main species list
     if (_speciesList != null && _speciesList!.any((s) => s.toLowerCase() == lowerValue && s != 'Other')) {
+      // Find the exact match to show proper capitalization
+      final existingSpecies = _speciesList!.firstWhere(
+            (s) => s.toLowerCase() == lowerValue && s != 'Other',
+        orElse: () => capitalizedValue,
+      );
       setState(() {
-        _customSpeciesError = 'This species is already in the list. Please select it from the dropdown.';
-        _customSpeciesSuccess = '';
+        _customSpeciesError = 'already_in_list'; // Special flag
+        _customSpeciesSuccess = '💡 "$existingSpecies" is already available in the dropdown above';
         _validatedCustomSpecies = '';
+        _isValidatingWithAI = false;
       });
       return;
     }
@@ -122,9 +141,10 @@ class _CreatePetViewState extends State<_CreatePetView> {
     // Check if it's clearly not an animal
     if (notAnimals.contains(lowerValue)) {
       setState(() {
-        _customSpeciesError = 'Please enter a valid animal type, not an object.';
+        _customSpeciesError = 'not_animal';
         _customSpeciesSuccess = '';
         _validatedCustomSpecies = '';
+        _isValidatingWithAI = false;
       });
       return;
     }
@@ -132,9 +152,10 @@ class _CreatePetViewState extends State<_CreatePetView> {
     // Basic validation: should contain only letters and spaces
     if (!RegExp(r'^[a-zA-Z\s]+$').hasMatch(value)) {
       setState(() {
-        _customSpeciesError = 'Please use only letters for the animal name.';
+        _customSpeciesError = 'invalid_characters';
         _customSpeciesSuccess = '';
         _validatedCustomSpecies = '';
+        _isValidatingWithAI = false;
       });
       return;
     }
@@ -142,71 +163,109 @@ class _CreatePetViewState extends State<_CreatePetView> {
     // Minimum length check
     if (value.length < 2) {
       setState(() {
-        _customSpeciesError = 'Animal name must be at least 2 characters long.';
+        _customSpeciesError = 'too_short';
         _customSpeciesSuccess = '';
         _validatedCustomSpecies = '';
+        _isValidatingWithAI = false;
       });
       return;
     }
 
-    // Valid animal name
+    // ========================================
+    // SHOW "TYPING..." INDICATOR
+    // User is still typing - don't validate yet
+    // ========================================
     setState(() {
       _customSpeciesError = '';
-      _customSpeciesSuccess = '✓ "$capitalizedValue" looks valid!';
-      _validatedCustomSpecies = capitalizedValue;
+      _customSpeciesSuccess = '⌨️ Keep typing...';
+      _validatedCustomSpecies = '';
+      _isValidatingWithAI = false;
+    });
+
+    // ========================================
+    // DEBOUNCED AI VALIDATION
+    // Wait 2.5 seconds after user STOPS typing
+    // ========================================
+    _debounce = Timer(const Duration(milliseconds: 2500), () async {
+      // Now show loading state
+      if (mounted) {
+        setState(() {
+          _customSpeciesError = '';
+          _customSpeciesSuccess = '🔍 Checking if this is a real animal...';
+          _validatedCustomSpecies = '';
+          _isValidatingWithAI = true;
+        });
+      }
+
+      await _validateWithCloudFunction(capitalizedValue);
     });
   }
 
-  Future<bool> _validateAnimalSpecies(String species) async {
-    // First, check against a local list for quick validation (offline support)
-    final validAnimals = [
-      'dog', 'cat', 'bird', 'fish', 'rabbit', 'hamster', 'guinea pig',
-      'turtle', 'snake', 'lizard', 'ferret', 'chinchilla', 'rat', 'mouse',
-      'parrot', 'canary', 'parakeet', 'cockatiel', 'goldfish', 'betta',
-      'gerbil', 'hedgehog', 'frog', 'gecko', 'iguana', 'horse', 'pony',
-      'donkey', 'chicken', 'duck', 'goose', 'pig', 'goat', 'sheep', 'cow',
-      'llama', 'alpaca', 'bearded dragon', 'tortoise', 'salamander',
-    ];
-
-    final lowerSpecies = species.toLowerCase().trim();
-
-    // Quick check against local list first
-    if (validAnimals.any((animal) =>
-    lowerSpecies.contains(animal) || animal.contains(lowerSpecies)
-    )) {
-      return true;
-    }
-
-    // If not in local list, use AI validation
+  Future<void> _validateWithCloudFunction(String species) async {
     try {
-      // Using Gemini API (Google's free AI)
-      final response = await http.post(
-        Uri.parse('https://generativelanguage.googleapis.com/v1beta/models/gemini-pro:generateContent?key=AIzaSyBtOoQccJHKCdTvaBxXePDxJzV_czjlwxM'),
-        headers: {'Content-Type': 'application/json'},
-        body: jsonEncode({
-          'contents': [{
-            'parts': [{
-              'text': 'Is "$species" a real animal species or type of animal that can be kept as a pet or livestock? Answer only YES or NO.'
-            }]
-          }],
-          'generationConfig': {
-            'temperature': 0.1,
-            'maxOutputTokens': 10,
-          }
-        }),
-      );
+      print('🔍 Validating species with Cloud Function: $species');
 
-      if (response.statusCode == 200) {
-        final data = jsonDecode(response.body);
-        final aiResponse = data['candidates']?[0]?['content']?['parts']?[0]?['text']?.toString().toUpperCase() ?? '';
-        return aiResponse.contains('YES');
+      final HttpsCallable callable = FirebaseFunctions.instance
+          .httpsCallable('validatePetType');
+
+      final result = await callable.call(<String, dynamic>{
+        'petType': species,
+      });
+
+      print('✅ Cloud Function response: ${result.data}');
+
+      if (!mounted) return;
+
+      final isValid = result.data['isValid'] ?? false;
+      final message = result.data['message'] ?? '';
+
+      if (isValid) {
+        setState(() {
+          _customSpeciesError = '';
+          _customSpeciesSuccess = '✓ Perfect! "$species" is a valid animal';
+          _validatedCustomSpecies = species;
+          _isValidatingWithAI = false;
+        });
+      } else {
+        setState(() {
+          _customSpeciesError = 'ai_rejected';
+          _customSpeciesSuccess = '';
+          _validatedCustomSpecies = '';
+          _isValidatingWithAI = false;
+        });
       }
     } catch (e) {
-      print('AI validation error: $e');
-    }
+      print('❌ Error calling Cloud Function: $e');
 
-    // Fallback: if AI fails, allow it (better UX than blocking valid entries)
-    return true;
+      if (!mounted) return;
+
+      setState(() {
+        _customSpeciesError = 'network_error';
+        _customSpeciesSuccess = '';
+        _validatedCustomSpecies = '';
+        _isValidatingWithAI = false;
+      });
+    }
+  }
+
+  // Helper method to get user-friendly error messages
+  String _getErrorMessage(String errorCode) {
+    switch (errorCode) {
+      case 'already_in_list':
+        return ''; // Message shown in success field instead
+      case 'not_animal':
+        return 'Hmm, that looks like an object. Try an animal name like "Parrot" or "Rabbit"';
+      case 'invalid_characters':
+        return 'Please use only letters (A-Z) for the animal name';
+      case 'too_short':
+        return 'Animal name should be at least 2 letters';
+      case 'ai_rejected':
+        return 'We couldn\'t recognize this as an animal. Try a different name?';
+      case 'network_error':
+        return 'Connection issue. Please check your internet and try again';
+      default:
+        return 'Please enter a valid animal name';
+    }
   }
 
   Future<void> _saveCustomSpeciesToDatabase(String customSpecies) async {
@@ -221,7 +280,9 @@ class _CreatePetViewState extends State<_CreatePetView> {
       if (querySnapshot.docs.isEmpty) {
         await FirebaseFirestore.instance.collection('type').add({
           'species': customSpecies,
+          'addedAt': FieldValue.serverTimestamp(),
         });
+        print('✅ Added new species to database: $customSpecies');
       }
     } catch (e) {
       print('Error saving custom species: $e');
@@ -230,6 +291,7 @@ class _CreatePetViewState extends State<_CreatePetView> {
 
   @override
   void dispose() {
+    _debounce?.cancel();
     nameController.dispose();
     ageController.dispose();
     weightController.dispose();
@@ -261,34 +323,32 @@ class _CreatePetViewState extends State<_CreatePetView> {
       return;
     }
 
-    // If "Other" was selected and custom species was entered, validate and save it
-    if (_showCustomSpeciesField && _validatedCustomSpecies.isNotEmpty) {
-      // Validate that it's an actual animal using AI
-      final isValidAnimal = await _validateAnimalSpecies(_validatedCustomSpecies);
-      if (!isValidAnimal) {
-        if (context.mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(
-              behavior: SnackBarBehavior.floating,
-              backgroundColor: Colors.orange,
-              content: Row(
-                children: const [
-                  Icon(Icons.warning_amber_rounded, color: Colors.white),
-                  SizedBox(width: 8),
-                  Expanded(
-                    child: Text(
-                      'Please enter a valid animal species',
-                      style: TextStyle(color: Colors.white),
-                    ),
-                  ),
-                ],
-              ),
+    // Check if still validating with AI
+    if (_isValidatingWithAI) {
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            behavior: SnackBarBehavior.floating,
+            backgroundColor: Colors.orange,
+            content: Row(
+              children: const [
+                Icon(Icons.hourglass_empty, color: Colors.white),
+                SizedBox(width: 8),
+                Text(
+                  'Please wait for AI validation to complete...',
+                  style: TextStyle(color: Colors.white),
+                ),
+              ],
             ),
-          );
-        }
-        return;
+          ),
+        );
       }
+      return;
+    }
 
+    // If "Other" was selected and custom species was entered
+    if (_showCustomSpeciesField && _validatedCustomSpecies.isNotEmpty) {
+      // Save the validated custom species to database
       await _saveCustomSpeciesToDatabase(_validatedCustomSpecies);
       // Update the controller with the custom species
       c.updateSpecies(_validatedCustomSpecies);
@@ -305,7 +365,9 @@ class _CreatePetViewState extends State<_CreatePetView> {
                 SizedBox(width: 8),
                 Expanded(
                   child: Text(
-                    _customSpeciesError.isNotEmpty ? _customSpeciesError : 'Please enter a valid animal name',
+                    _customSpeciesError.isNotEmpty
+                        ? _getErrorMessage(_customSpeciesError)
+                        : 'Please enter a valid animal name and wait for validation',
                     style: TextStyle(color: Colors.white),
                   ),
                 ),
@@ -430,8 +492,7 @@ class _CreatePetViewState extends State<_CreatePetView> {
                                 controller: nameController,
                                 onChanged: c.updateName,
                                 textInputAction: TextInputAction.next,
-                                decoration:
-                                const InputDecoration(hintText: ''),
+                                decoration: const InputDecoration(hintText: ''),
                                 validator: PetValidators.validateName,
                               ),
                             ),
@@ -462,6 +523,8 @@ class _CreatePetViewState extends State<_CreatePetView> {
                                           _customSpeciesError = '';
                                           _customSpeciesSuccess = '';
                                           _validatedCustomSpecies = '';
+                                          _isValidatingWithAI = false;
+                                          _debounce?.cancel();
                                           c.updateSpecies(value ?? '');
                                         }
                                       });
@@ -481,7 +544,7 @@ class _CreatePetViewState extends State<_CreatePetView> {
                                         return 'Species is required';
                                       }
                                       if (v == 'Other' && _validatedCustomSpecies.isEmpty) {
-                                        return 'Please enter a valid custom species';
+                                        return 'Please enter and validate a custom species';
                                       }
                                       return null;
                                     },
@@ -493,25 +556,130 @@ class _CreatePetViewState extends State<_CreatePetView> {
                                     TextFormField(
                                       controller: customSpeciesController,
                                       textInputAction: TextInputAction.next,
+                                      enabled: !_isValidatingWithAI,
                                       decoration: InputDecoration(
-                                        hintText: 'Enter animal type (e.g., Parrot, Turtle)',
+                                        hintText: 'e.g., Parrot, Turtle, Hedgehog, Koala',
+                                        hintStyle: TextStyle(color: Colors.grey.shade400, fontSize: 14),
+
+                                        // Softer border colors
                                         border: OutlineInputBorder(
                                           borderRadius: BorderRadius.circular(14),
+                                          borderSide: BorderSide(
+                                            color: _customSpeciesError.isNotEmpty && _customSpeciesError != 'already_in_list'
+                                                ? Colors.orange.shade300  // Softer orange instead of red
+                                                : _validatedCustomSpecies.isNotEmpty
+                                                ? Colors.green.shade400
+                                                : _customSpeciesError == 'already_in_list'
+                                                ? Colors.blue.shade300  // Blue for "already in list"
+                                                : Colors.black26,
+                                            width: (_customSpeciesError.isNotEmpty || _validatedCustomSpecies.isNotEmpty) ? 2 : 1,
+                                          ),
                                         ),
-                                        errorText: _customSpeciesError.isNotEmpty ? _customSpeciesError : null,
-                                        helperText: _customSpeciesSuccess.isNotEmpty ? _customSpeciesSuccess : null,
-                                        helperStyle: TextStyle(
-                                          color: Colors.green,
+
+                                        enabledBorder: OutlineInputBorder(
+                                          borderRadius: BorderRadius.circular(14),
+                                          borderSide: BorderSide(
+                                            color: _customSpeciesError.isNotEmpty && _customSpeciesError != 'already_in_list'
+                                                ? Colors.orange.shade300
+                                                : _validatedCustomSpecies.isNotEmpty
+                                                ? Colors.green.shade400
+                                                : _customSpeciesError == 'already_in_list'
+                                                ? Colors.blue.shade300
+                                                : Colors.black26,
+                                            width: (_customSpeciesError.isNotEmpty || _validatedCustomSpecies.isNotEmpty) ? 2 : 1,
+                                          ),
+                                        ),
+
+                                        focusedBorder: OutlineInputBorder(
+                                          borderRadius: BorderRadius.circular(14),
+                                          borderSide: BorderSide(
+                                            color: _customSpeciesError.isNotEmpty && _customSpeciesError != 'already_in_list'
+                                                ? Colors.orange.shade400
+                                                : _validatedCustomSpecies.isNotEmpty
+                                                ? Colors.green.shade500
+                                                : _customSpeciesError == 'already_in_list'
+                                                ? Colors.blue.shade400
+                                                : ThemeColors.primaryBlue,
+                                            width: 2,
+                                          ),
+                                        ),
+
+                                        // Show error text for actual errors (not for "already in list")
+                                        errorText: _customSpeciesError.isNotEmpty && _customSpeciesError != 'already_in_list'
+                                            ? _getErrorMessage(_customSpeciesError)
+                                            : null,
+                                        errorStyle: TextStyle(
+                                          color: Colors.orange.shade700,  // Softer error color
+                                          fontSize: 12,
                                           fontWeight: FontWeight.w500,
                                         ),
+
+                                        // Helper text for success messages and "already in list"
+                                        helperText: _customSpeciesSuccess.isNotEmpty ? _customSpeciesSuccess : null,
+                                        helperMaxLines: 2,
+                                        helperStyle: TextStyle(
+                                          color: _isValidatingWithAI
+                                              ? Colors.blue.shade700
+                                              : _customSpeciesError == 'already_in_list'
+                                              ? Colors.blue.shade700  // Blue for "already in list"
+                                              : _customSpeciesSuccess.contains('Keep typing')
+                                              ? Colors.grey.shade600
+                                              : Colors.green.shade700,
+                                          fontWeight: _isValidatingWithAI || _validatedCustomSpecies.isNotEmpty
+                                              ? FontWeight.w600
+                                              : FontWeight.w500,
+                                          fontSize: 12.5,
+                                        ),
+
+                                        // Icon based on state
+                                        suffixIcon: _isValidatingWithAI
+                                            ? Padding(
+                                          padding: const EdgeInsets.all(12.0),
+                                          child: SizedBox(
+                                            width: 20,
+                                            height: 20,
+                                            child: CircularProgressIndicator(
+                                              strokeWidth: 2.5,
+                                              valueColor: AlwaysStoppedAnimation<Color>(
+                                                Colors.blue.shade600,
+                                              ),
+                                            ),
+                                          ),
+                                        )
+                                            : _validatedCustomSpecies.isNotEmpty
+                                            ? Icon(Icons.check_circle, color: Colors.green.shade600, size: 24)
+                                            : _customSpeciesError == 'already_in_list'
+                                            ? Icon(Icons.info_outline, color: Colors.blue.shade600, size: 24)
+                                            : _customSpeciesError.isNotEmpty
+                                            ? Icon(Icons.help_outline, color: Colors.orange.shade600, size: 24)
+                                            : null,
+
+                                        contentPadding: const EdgeInsets.symmetric(
+                                          horizontal: 16,
+                                          vertical: 14,
+                                        ),
                                       ),
+
                                       inputFormatters: [
                                         FilteringTextInputFormatter.allow(RegExp(r'[A-Za-z\s]')),
                                       ],
+
                                       onChanged: _validateCustomSpeciesRealtime,
+
                                       validator: (v) {
-                                        if (_showCustomSpeciesField && _validatedCustomSpecies.isEmpty) {
-                                          return 'Please enter a valid animal name';
+                                        if (_showCustomSpeciesField) {
+                                          if (v == null || v.trim().isEmpty) {
+                                            return 'Please enter an animal name';
+                                          }
+                                          if (_isValidatingWithAI) {
+                                            return 'Just a moment... validating';
+                                          }
+                                          if (_customSpeciesError == 'already_in_list') {
+                                            return 'Please select this species from the dropdown above';
+                                          }
+                                          if (_validatedCustomSpecies.isEmpty) {
+                                            return _getErrorMessage(_customSpeciesError);
+                                          }
                                         }
                                         return null;
                                       },
@@ -542,21 +710,15 @@ class _CreatePetViewState extends State<_CreatePetView> {
                               label: 'Gender *',
                               error: c.errors['gender'],
                               child: DropdownButtonFormField<String>(
-                                initialValue: (c.gender != null &&
-                                    c.gender!.isNotEmpty)
+                                initialValue: (c.gender != null && c.gender!.isNotEmpty)
                                     ? c.gender
                                     : null,
-                                onChanged: (value) =>
-                                    c.updateGender(value ?? ''),
+                                onChanged: (value) => c.updateGender(value ?? ''),
                                 decoration: const InputDecoration(
                                   hintText: 'Select gender',
                                   border: OutlineInputBorder(),
                                 ),
-                                items: const [
-                                  'Male',
-                                  'Female',
-                                  'Unknown'
-                                ].map((gender) {
+                                items: const ['Male', 'Female', 'Unknown'].map((gender) {
                                   return DropdownMenuItem<String>(
                                     value: gender,
                                     child: Text(gender),
@@ -581,17 +743,14 @@ class _CreatePetViewState extends State<_CreatePetView> {
                                     child: TextFormField(
                                       controller: ageController,
                                       onChanged: c.updateAgeMonths,
-                                      keyboardType: const TextInputType
-                                          .numberWithOptions(decimal: true),
+                                      keyboardType: const TextInputType.numberWithOptions(decimal: true),
                                       inputFormatters: [
                                         FilteringTextInputFormatter.allow(
                                           RegExp(r'^\d*\.?\d*$'),
                                         ),
                                       ],
-                                      decoration: const InputDecoration(
-                                          hintText: 'e.g., 0.5, 3, 12.75'),
-                                      validator: PetValidators
-                                          .validateAgeMonths,
+                                      decoration: const InputDecoration(hintText: 'e.g., 0.5, 3, 12.75'),
+                                      validator: PetValidators.validateAgeMonths,
                                     ),
                                   ),
                                 ),
@@ -602,12 +761,9 @@ class _CreatePetViewState extends State<_CreatePetView> {
                                     child: TextFormField(
                                       controller: weightController,
                                       onChanged: c.updateWeight,
-                                      keyboardType: const TextInputType
-                                          .numberWithOptions(decimal: true),
-                                      decoration: const InputDecoration(
-                                          hintText: 'e.g., 4.5'),
-                                      validator:
-                                      PetValidators.validateWeight,
+                                      keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                                      decoration: const InputDecoration(hintText: 'e.g., 4.5'),
+                                      validator: PetValidators.validateWeight,
                                     ),
                                   ),
                                 ),
@@ -623,10 +779,8 @@ class _CreatePetViewState extends State<_CreatePetView> {
                                 onChanged: c.updateMedicalInfo,
                                 maxLines: 2,
                                 maxLength: 500,
-                                decoration: const InputDecoration(
-                                    hintText: ''),
-                                validator:
-                                PetValidators.validateMedicalInfo,
+                                decoration: const InputDecoration(hintText: ''),
+                                validator: PetValidators.validateMedicalInfo,
                               ),
                             ),
 
@@ -663,21 +817,19 @@ class _CreatePetViewState extends State<_CreatePetView> {
                                     padding: const EdgeInsets.all(12),
                                     elevation: 0,
                                   ),
-                                  onPressed: !c.isSaving
+                                  onPressed: !c.isSaving && !_isValidatingWithAI
                                       ? () => savePet(context, c)
                                       : null,
                                   child: c.isSaving
                                       ? const SizedBox(
                                     width: 22,
                                     height: 22,
-                                    child:
-                                    CircularProgressIndicator(
+                                    child: CircularProgressIndicator(
                                       strokeWidth: 2,
                                       color: Colors.white,
                                     ),
                                   )
-                                      : const Icon(Icons.arrow_right_alt,
-                                      size: 28, color: Colors.white),
+                                      : const Icon(Icons.arrow_right_alt, size: 28, color: Colors.white),
                                 ),
                               ],
                             ),
